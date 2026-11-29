@@ -1528,7 +1528,7 @@ components:
     ServerMembershipAxis:
       type: object
       description: The platform runtime's own answer about this Server.
-      required: [platformId, nodeName, role, state, observedAt]
+      required: [platformId, nodeName, role, state, conditions, observedAt]
       properties:
         platformId:
           type: string
@@ -1541,8 +1541,36 @@ components:
         state:
           type: string
           description: The platform's own member state, for example `ready`.
+        conditions:
+          type: array
+          description: >-
+            The conditions the platform reports on the node besides its readiness, sorted by type;
+            for Kubernetes, every node condition but the kubelet's own. Empty when there are none.
+          items:
+            $ref: '#/components/schemas/ServerMembershipCondition'
         observedAt:
           $ref: '#/components/schemas/Timestamp'
+    ServerMembershipCondition:
+      type: object
+      required: [type, status, reason, message, lastTransitionTime]
+      properties:
+        type:
+          type: string
+          description: The platform's condition type, for example a Node Problem Detector type.
+        status:
+          type: string
+          enum: ['true', 'false', unknown]
+        reason:
+          type: string
+          description: The platform's reason; display text.
+        message:
+          type: string
+          description: The platform's message; display text.
+        lastTransitionTime:
+          nullable: true
+          description: When the status last changed; null when the platform did not say.
+          allOf:
+            - $ref: '#/components/schemas/Timestamp'
     ServerHealthAxis:
       type: object
       description: >-

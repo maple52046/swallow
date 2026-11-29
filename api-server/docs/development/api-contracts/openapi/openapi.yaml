@@ -15918,6 +15918,11 @@ components:
     ServerMembershipAxis:
       description: The platform runtime's own answer about this Server.
       properties:
+        conditions:
+          description: The conditions the platform reports on the node besides its readiness, sorted by type; for Kubernetes, every node condition but the kubelet's own. Empty when there are none.
+          items:
+            $ref: '#/components/schemas/ServerMembershipCondition'
+          type: array
         nodeName:
           description: The platform's own name for this machine.
           type: string
@@ -15936,7 +15941,37 @@ components:
         - nodeName
         - role
         - state
+        - conditions
         - observedAt
+      type: object
+    ServerMembershipCondition:
+      properties:
+        lastTransitionTime:
+          allOf:
+            - $ref: '#/components/schemas/Timestamp'
+          description: When the status last changed; null when the platform did not say.
+          nullable: true
+        message:
+          description: The platform's message; display text.
+          type: string
+        reason:
+          description: The platform's reason; display text.
+          type: string
+        status:
+          enum:
+            - "true"
+            - "false"
+            - unknown
+          type: string
+        type:
+          description: The platform's condition type, for example a Node Problem Detector type.
+          type: string
+      required:
+        - type
+        - status
+        - reason
+        - message
+        - lastTransitionTime
       type: object
     ServerMetricValues:
       properties:

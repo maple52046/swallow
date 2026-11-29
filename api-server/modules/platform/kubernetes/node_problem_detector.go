@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	platformdomain "github.com/maple52046/swallow/internal/core/platform/domain"
+	"github.com/maple52046/swallow/modules/platform/kubernetes/kubeapi"
 )
 
 // SettingNodeProblemDetector is the Kubernetes setting that runs the Node Problem Detector on every
@@ -43,7 +44,7 @@ var (
 
 // kubeletConditionTypes are the node condition types Kubernetes sets itself. A monitor that set one
 // would fight the kubelet, and a remediation mapping on one would remediate every healthy node.
-var kubeletConditionTypes = []string{"Ready", "MemoryPressure", "DiskPressure", "PIDPressure", "NetworkUnavailable"}
+var kubeletConditionTypes = kubeapi.KubeletConditionTypes()
 
 // detectorConditionTypes are the node condition types the detector's built-in monitors set: the
 // upstream ones every release runs (role node_problem_detector) and those of the GPU Operator's GPU

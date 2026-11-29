@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -100,12 +101,56 @@ type nodeListJSON struct {
 				Type    string `json:"type"`
 				Address string `json:"address"`
 			} `json:"addresses"`
-			Conditions []struct {
-				Type   string `json:"type"`
-				Status string `json:"status"`
-			} `json:"conditions"`
+			Conditions []nodeConditionJSON `json:"conditions"`
 		} `json:"status"`
 	} `json:"items"`
+}
+
+type nodeConditionJSON struct {
+	Type               string `json:"type"`
+	Status             string `json:"status"`
+	Reason             string `json:"reason"`
+	Message            string `json:"message"`
+	LastTransitionTime string `json:"lastTransitionTime"`
+}
+
+// kubeletConditionTypes are the node condition types Kubernetes sets itself: Ready, which is the
+// member's state, and the resource pressure and network types.
+var kubeletConditionTypes = []string{"Ready", "MemoryPressure", "DiskPressure", "PIDPressure", "NetworkUnavailable"}
+
+// KubeletConditionTypes returns the node condition types Kubernetes sets itself, which a member's
+// conditions leave out.
+func KubeletConditionTypes() []string {
+	return slices.Clone(kubeletConditionTypes)
+}
+
+// memberConditions are a node's conditions other than the kubelet's, sorted by type, with the
+// status in lower case. A status Kubernetes does not define reads unknown, and a transition time
+// that is missing or unparseable is left out rather than guessed.
+func memberConditions(conditions []nodeConditionJSON) []platformdomain.MemberCondition {
+	members := make([]platformdomain.MemberCondition, 0, len(conditions))
+	for _, condition := range conditions {
+		if condition.Type == "" || slices.Contains(kubeletConditionTypes, condition.Type) {
+			continue
+		}
+		member := platformdomain.MemberCondition{
+			Type: condition.Type, Status: platformdomain.MemberConditionUnknown,
+			Reason: condition.Reason, Message: condition.Message,
+		}
+		switch condition.Status {
+		case "True":
+			member.Status = platformdomain.MemberConditionTrue
+		case "False":
+			member.Status = platformdomain.MemberConditionFalse
+		}
+		if at, err := time.Parse(time.RFC3339, condition.LastTransitionTime); err == nil {
+			at = at.UTC()
+			member.LastTransitionTime = &at
+		}
+		members = append(members, member)
+	}
+	slices.SortFunc(members, func(a, b platformdomain.MemberCondition) int { return strings.Compare(a.Type, b.Type) })
+	return members
 }
 
 func (r *Reader) ListMembers(ctx context.Context) ([]platformdomain.Member, error) {
@@ -147,6 +192,7 @@ func (r *Reader) ListMembers(ctx context.Context) ([]platformdomain.Member, erro
 				member.Addresses = append(member.Addresses, address.Address)
 			}
 		}
+		member.Conditions = memberConditions(item.Status.Conditions)
 
 		seen[strings.ToLower(member.Name)] = true
 		members = append(members, member)

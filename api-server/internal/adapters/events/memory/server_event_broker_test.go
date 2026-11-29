@@ -95,6 +95,39 @@ func TestServerEventBrokerDeliversDeployedImageNameChange(t *testing.T) {
 	}
 }
 
+// A member's conditions change without its state, so the fingerprint must include them for the
+// fleet list and the Platform's members to show a new node problem live.
+func TestServerEventBrokerDeliversMembershipConditionChange(t *testing.T) {
+	broker := NewServerEventBroker()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	sub := broker.Subscribe(ctx, "")
+	defer sub.Close()
+
+	member := func(status string) *serverdomain.Server {
+		server := brokerTestServer("a", "s1", "deployed")
+		server.Membership = &serverdomain.MembershipStatus{PlatformID: "p1", NodeName: "a", Role: "worker", State: "ready",
+			Conditions: []serverdomain.MembershipCondition{{Type: "KernelDeadlock", Status: status}}}
+		return server
+	}
+	broker.PublishServerEvent(upsertEvent(member("false")))
+	select {
+	case <-sub.Events():
+	default:
+		t.Fatal("expected the initial upsert to be delivered")
+	}
+
+	broker.PublishServerEvent(upsertEvent(member("true")))
+	select {
+	case event := <-sub.Events():
+		if event.Server == nil || event.Server.Membership.Conditions[0].Status != "true" {
+			t.Fatalf("changed event = %#v, want the condition true", event)
+		}
+	default:
+		t.Fatal("expected a condition-only change to be delivered, not deduped")
+	}
+}
+
 // A Site-scoped subscriber must ignore another Site's upserts but still receive unscoped
 // removals, which carry no Site.
 func TestServerEventBrokerSiteScope(t *testing.T) {

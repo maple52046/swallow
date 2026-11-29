@@ -91,6 +91,44 @@ func TestListServers_ShapeAndAxes(t *testing.T) {
 	}
 }
 
+// membership.conditions is always an array: the platform's conditions in order, with an unknown
+// transition time as null, and empty for a membership that has none.
+func TestListServers_MembershipConditions(t *testing.T) {
+	f := setupPlatform(t)
+	observedAt := time.Date(2026, 11, 30, 2, 0, 0, 0, time.UTC)
+	since := time.Date(2026, 11, 30, 1, 2, 3, 0, time.UTC)
+	f.seedServer("srv-1", "gpu-node-01", "10.0.1.10", func(s *serverdomain.Server) {
+		s.Membership = &serverdomain.MembershipStatus{PlatformID: "platform-1", NodeName: "gpu-node-01", Role: "worker", State: "ready", ObservedAt: observedAt,
+			Conditions: []serverdomain.MembershipCondition{
+				{Type: "AMDGPUUnhealthy", Status: "unknown"},
+				{Type: "KernelDeadlock", Status: "false", Reason: "KernelHasNoDeadlock", Message: "kernel has no deadlock", LastTransitionTime: &since},
+			}}
+	})
+	f.seedServer("srv-2", "gpu-node-02", "10.0.1.11", func(s *serverdomain.Server) {
+		s.Membership = &serverdomain.MembershipStatus{PlatformID: "platform-1", NodeName: "gpu-node-02", Role: "worker", State: "ready", ObservedAt: observedAt}
+	})
+
+	resp := doRequest(t, f.app, "GET", "/api/v1/servers/", nil, f.adminAuth(t))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200, got %d", resp.StatusCode)
+	}
+	got := map[string]any{}
+	for _, raw := range parseBody(t, resp)["items"].([]any) {
+		item := raw.(map[string]any)
+		got[item["id"].(string)] = serverStatusOf(item)["membership"].(map[string]any)["conditions"]
+	}
+	want := []any{
+		map[string]any{"type": "AMDGPUUnhealthy", "status": "unknown", "reason": "", "message": "", "lastTransitionTime": nil},
+		map[string]any{"type": "KernelDeadlock", "status": "false", "reason": "KernelHasNoDeadlock", "message": "kernel has no deadlock", "lastTransitionTime": "2026-11-30T01:02:03Z"},
+	}
+	if !reflect.DeepEqual(got["srv-1"], want) {
+		t.Errorf("srv-1 conditions = %v, want %v", got["srv-1"], want)
+	}
+	if !reflect.DeepEqual(got["srv-2"], []any{}) {
+		t.Errorf("srv-2 conditions = %#v, want an empty array", got["srv-2"])
+	}
+}
+
 // Every listed Server is classified by the monitoring policy in one pass over the page: a Node
 // Exporter target by its sample, a covered Server without one as unknown, and the rest as
 // not_applicable.

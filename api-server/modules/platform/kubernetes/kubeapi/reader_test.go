@@ -16,7 +16,14 @@ import (
 const nodeListBody = `{
   "items": [
     {"metadata": {"name": "lab-compute-1", "labels": {}},
-     "status": {"conditions": [{"type": "Ready", "status": "True"}],
+     "status": {"conditions": [
+                  {"type": "Ready", "status": "True"},
+                  {"type": "MemoryPressure", "status": "False"},
+                  {"type": "KernelDeadlock", "status": "False", "reason": "KernelHasNoDeadlock",
+                   "message": "kernel has no deadlock", "lastTransitionTime": "2026-11-30T01:02:03+08:00"},
+                  {"type": "AMDGPUUnhealthy", "status": "True", "reason": "AMDGPUUnhealthy",
+                   "message": "GPU 2 is unhealthy", "lastTransitionTime": "not-a-time"},
+                  {"type": "FrequentKubeletRestart", "status": "Maybe"}],
                 "addresses": [{"type": "InternalIP", "address": "192.168.100.4"}]}},
     {"metadata": {"name": "lab-compute-2", "labels": {}},
      "status": {"conditions": [{"type": "Ready", "status": "False"}],
@@ -71,6 +78,48 @@ func TestListMembersNodesOnly(t *testing.T) {
 		if member.Role != "worker" {
 			t.Errorf("expected worker, got %q for %s", member.Role, member.Name)
 		}
+	}
+}
+
+func TestListMembersReadsConditionsOtherThanTheKubelets(t *testing.T) {
+	server := newTestServer(t, leaseListBody("2000-01-01T00:00:00Z"))
+	defer server.Close()
+
+	reader, err := NewReader(platformdomain.Connection{Endpoint: server.URL, Token: "token", Timeout: time.Second})
+	if err != nil {
+		t.Fatalf("NewReader: %v", err)
+	}
+	members, err := reader.ListMembers(context.Background())
+	if err != nil {
+		t.Fatalf("ListMembers: %v", err)
+	}
+	byName := map[string]platformdomain.Member{}
+	for _, member := range members {
+		byName[member.Name] = member
+	}
+
+	if got := byName["lab-compute-2"].Conditions; len(got) != 0 {
+		t.Errorf("a node with only Ready should report no conditions, got %+v", got)
+	}
+	got := byName["lab-compute-1"].Conditions
+	if len(got) != 3 {
+		t.Fatalf("expected the three non-kubelet conditions, got %+v", got)
+	}
+	gpu, restart, deadlock := got[0], got[1], got[2]
+	if gpu.Type != "AMDGPUUnhealthy" || restart.Type != "FrequentKubeletRestart" || deadlock.Type != "KernelDeadlock" {
+		t.Fatalf("conditions not sorted by type: %+v", got)
+	}
+	if gpu.Status != platformdomain.MemberConditionTrue || gpu.Message != "GPU 2 is unhealthy" || gpu.LastTransitionTime != nil {
+		t.Errorf("unhealthy GPU condition = %+v, want true with no transition time", gpu)
+	}
+	want := time.Date(2026, 11, 29, 17, 2, 3, 0, time.UTC)
+	if deadlock.Status != platformdomain.MemberConditionFalse || deadlock.Reason != "KernelHasNoDeadlock" ||
+		deadlock.LastTransitionTime == nil || !deadlock.LastTransitionTime.Equal(want) ||
+		deadlock.LastTransitionTime.Location() != time.UTC {
+		t.Errorf("kernel deadlock condition = %+v, want false since %s in UTC", deadlock, want)
+	}
+	if restart.Status != platformdomain.MemberConditionUnknown {
+		t.Errorf("a status Kubernetes does not define should read unknown, got %q", restart.Status)
 	}
 }
 

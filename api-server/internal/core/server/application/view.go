@@ -168,7 +168,19 @@ type MembershipAxisItem struct {
 	NodeName   string `json:"nodeName"`
 	Role       string `json:"role"`
 	State      string `json:"state"`
-	ObservedAt string `json:"observedAt"`
+	// Conditions is always an array, empty when the platform reports none.
+	Conditions []MembershipConditionItem `json:"conditions"`
+	ObservedAt string                    `json:"observedAt"`
+}
+
+// MembershipConditionItem is the published shape of a condition the platform reports on a member
+// node (servers-list.md, membership.conditions).
+type MembershipConditionItem struct {
+	Type               string  `json:"type"`
+	Status             string  `json:"status"`
+	Reason             string  `json:"reason"`
+	Message            string  `json:"message"`
+	LastTransitionTime *string `json:"lastTransitionTime"`
 }
 
 // HealthAxisItem is the published health axis (servers-list.md, Health): State is one of the
@@ -308,7 +320,16 @@ func toServerStatusItem(s *serverdomain.Server) ServerStatusItem {
 			NodeName:   m.NodeName,
 			Role:       m.Role,
 			State:      m.State,
+			Conditions: make([]MembershipConditionItem, 0, len(m.Conditions)),
 			ObservedAt: wire.Time(m.ObservedAt),
+		}
+		for _, c := range m.Conditions {
+			condition := MembershipConditionItem{Type: c.Type, Status: c.Status, Reason: c.Reason, Message: c.Message}
+			if c.LastTransitionTime != nil {
+				at := wire.Time(*c.LastTransitionTime)
+				condition.LastTransitionTime = &at
+			}
+			item.Membership.Conditions = append(item.Membership.Conditions, condition)
 		}
 	}
 

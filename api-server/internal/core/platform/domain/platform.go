@@ -148,7 +148,30 @@ type Member struct {
 	State string
 	// Addresses help match the member to a server when the name does not.
 	Addresses []string
+	// Conditions are the conditions the platform reports on the member besides its readiness,
+	// sorted by type; a platform that reports none leaves it empty.
+	Conditions []MemberCondition
 }
+
+// MemberCondition is one condition a platform reports on a member, such as a problem a node
+// problem detector found (servers-list.md, membership.conditions).
+type MemberCondition struct {
+	Type string
+	// Status is MemberConditionTrue, MemberConditionFalse, or MemberConditionUnknown.
+	Status string
+	// Reason and Message are the platform's own display text.
+	Reason  string
+	Message string
+	// LastTransitionTime is when Status last changed, nil when the platform did not say.
+	LastTransitionTime *time.Time
+}
+
+// The statuses of a MemberCondition.
+const (
+	MemberConditionTrue    = "true"
+	MemberConditionFalse   = "false"
+	MemberConditionUnknown = "unknown"
+)
 
 // PlatformReader reads live state from a platform's own API.
 //

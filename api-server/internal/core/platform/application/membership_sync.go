@@ -127,6 +127,7 @@ func (uc *MembershipSyncUseCase) sync(ctx context.Context, platform *platformdom
 			NodeName:   member.Name,
 			Role:       member.Role,
 			State:      member.State,
+			Conditions: membershipConditions(member.Conditions),
 			ObservedAt: now,
 		})
 		if err != nil {
@@ -164,6 +165,20 @@ func (uc *MembershipSyncUseCase) sync(ctx context.Context, platform *platformdom
 	})
 
 	return report
+}
+
+// membershipConditions carries a member's conditions onto the Server's membership axis.
+func membershipConditions(conditions []platformdomain.MemberCondition) []serverdomain.MembershipCondition {
+	if len(conditions) == 0 {
+		return nil
+	}
+	out := make([]serverdomain.MembershipCondition, len(conditions))
+	for i, c := range conditions {
+		out[i] = serverdomain.MembershipCondition{
+			Type: c.Type, Status: c.Status, Reason: c.Reason, Message: c.Message, LastTransitionTime: c.LastTransitionTime,
+		}
+	}
+	return out
 }
 
 // recordSyncState persists the platform sync projection. A failed projection write must
