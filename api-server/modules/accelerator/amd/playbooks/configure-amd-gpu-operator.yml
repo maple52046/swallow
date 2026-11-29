@@ -11,8 +11,9 @@
 # (swallow_amd_gpu_operator_node_problem_detector) and the exporter on, the managed nodes then get
 # the detector's release with AMD's GPU checks; otherwise that release leaves the nodes before the
 # exporter changes. With those checks on, swallow_amd_gpu_operator_auto_node_remediation lets the
-# operator remediate the nodes they report, which a target with an SR-IOV virtual function refuses
-# before anything changes. helm and every operator image come from where the
+# operator remediate the nodes they report. Remediation stays off when a target reaches its GPUs
+# through an SR-IOV virtual function, or the run refuses before anything changes when the spec
+# requires remediation. helm and every operator image come from where the
 # run's artifacts come from (swallow_artifacts): helm by its file URL, the images by their own
 # names, which with the Local Repository k0s's containerd resolves through its registry mirrors.
 
