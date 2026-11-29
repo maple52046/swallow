@@ -1,0 +1,55 @@
+{
+  "plugin": "custom",
+  "pluginConfig": {
+    "invoke_interval": "30s",
+    "timeout": "15s",
+    "max_output_length": 80,
+    "concurrency": 3,
+    "enable_message_change_based_condition_update": false
+  },
+  "source": "amdgpu-custom-plugin-monitor",
+  "metricsReporting": true,
+  "conditions": [
+    {
+      "type": "AMDGPUHardwareAssertionHwa",
+      "reason": "AMDGPUHasNoHardwareAssertion",
+      "message": "no fatal hardware assertion (AFID 30) is recorded"
+    },
+    {
+      "type": "AMDGPUDeviceInternalError",
+      "reason": "AMDGPUHasNoDeviceInternalError",
+      "message": "no fatal device internal error (AFID 25) is recorded"
+    },
+    {
+      "type": "AMDGPUUncorrectableEccError",
+      "reason": "AMDGPUHasNoUncorrectableEccError",
+      "message": "no uncorrectable ECC error is counted"
+    }
+  ],
+  "rules": [
+    {
+      "type": "permanent",
+      "condition": "AMDGPUHardwareAssertionHwa",
+      "reason": "AMDGPUHardwareAssertion",
+      "path": "/var/lib/amd-metrics-exporter/amdgpuhealth",
+      "args": ["query", "inband-ras-errors", "-s=CPER_SEVERITY_FATAL", "--afid=30", "-t=0"],
+      "timeout": "15s"
+    },
+    {
+      "type": "permanent",
+      "condition": "AMDGPUDeviceInternalError",
+      "reason": "AMDGPUDeviceInternalError",
+      "path": "/var/lib/amd-metrics-exporter/amdgpuhealth",
+      "args": ["query", "inband-ras-errors", "-s=CPER_SEVERITY_FATAL", "--afid=25", "-t=0"],
+      "timeout": "15s"
+    },
+    {
+      "type": "permanent",
+      "condition": "AMDGPUUncorrectableEccError",
+      "reason": "AMDGPUUncorrectableEccError",
+      "path": "/var/lib/amd-metrics-exporter/amdgpuhealth",
+      "args": ["query", "counter-metric", "-m=GPU_ECC_UNCORRECT_TOTAL", "-t=0"],
+      "timeout": "15s"
+    }
+  ]
+}

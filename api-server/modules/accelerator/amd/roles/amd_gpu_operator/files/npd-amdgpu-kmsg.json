@@ -1,0 +1,21 @@
+{
+  "plugin": "kmsg",
+  "logPath": "/dev/kmsg",
+  "lookback": "5m",
+  "bufferSize": 10,
+  "source": "amdgpu-kernel-monitor",
+  "conditions": [
+    {
+      "type": "AMDGPUKernelCrash",
+      "reason": "NoAMDGPUKernelCrash",
+      "message": "no AMD GPU kernel crash detected"
+    }
+  ],
+  "rules": [
+    {"type": "temporary", "reason": "AMDGPUHang", "pattern": "amdgpu.*GPU hang detected.*"},
+    {"type": "permanent", "condition": "AMDGPUKernelCrash", "reason": "AMDGPUPageFault", "pattern": "amdgpu.*GPU fault detected.*"},
+    {"type": "permanent", "condition": "AMDGPUKernelCrash", "reason": "AMDGPUHangPermanent", "pattern": "amdgpu.*GPU hang detected.*"},
+    {"type": "permanent", "condition": "AMDGPUKernelCrash", "reason": "AMDGPUReset", "pattern": "amdgpu.*GPU reset begin.*"},
+    {"type": "permanent", "condition": "AMDGPUKernelCrash", "reason": "AMDGPURASError", "pattern": "amdgpu.*RAS ERROR.*"}
+  ]
+}

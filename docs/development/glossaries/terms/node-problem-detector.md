@@ -15,7 +15,9 @@
   reports a problem does not fail the Platform's deployment: the deployment checks only that the
   detector runs and reports on every node, and lists the problems it found. Turning the detector
   off removes it and the condition types it reported. It needs no GPU, so a CPU-only Platform may
-  run it.
+  run it. When the Platform's GPU Operator runs its Device Metrics Exporter, the detector also
+  checks the AMD GPUs of the nodes the operator manages and reports `AMDGPUHardwareAssertionHwa`,
+  `AMDGPUDeviceInternalError`, `AMDGPUUncorrectableEccError`, and `AMDGPUKernelCrash` there.
 - Disallowed meaning: Not Managed Software — the deploy target is the Platform's cluster, not one
   Server. Not swallow's monitoring: the Site Prometheus does not scrape it, and a node condition
   does not change a Server's health in swallow. Not a remediation: it reports problems and acts on
@@ -29,4 +31,5 @@
   types from every node."
 - Related terms: Platform, Condition, GPU Operator, Workflow, Task, Change Plan.
 - Change note: Added 2026-11-29 when swallow started running the Node Problem Detector as an
-  optional component of a Kubernetes Platform, independent of the GPU Operator.
+  optional component of a Kubernetes Platform, independent of the GPU Operator. 2026-11-30: the
+  AMD GPU condition types reported on the GPU Operator's managed nodes.

@@ -1,7 +1,8 @@
 ---
 # Install or remove the Kubernetes Platform's Node Problem Detector (platform-deployment.md §2.3.4):
-# the pinned deliveryhero chart in the cluster, a DaemonSet on every node that reports kernel and
-# filesystem problems as node conditions. Intent arrives only through trusted variables:
+# the base release of the pinned deliveryhero chart in the cluster, a DaemonSet that reports kernel
+# and filesystem problems as node conditions on every node no other release covers (shared role
+# node_problem_detector). Intent arrives only through trusted variables:
 #   swallow_k0s_node_problem_detector_controller_id  the controller helm runs on (the initial controller)
 #   swallow_k0s_node_problem_detector_enabled        true installs or keeps it, false removes it
 # The inventory is the Platform's deployment targets. helm and the detector's image come from where

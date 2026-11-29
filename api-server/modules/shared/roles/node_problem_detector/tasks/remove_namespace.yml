@@ -1,0 +1,55 @@
+---
+# Takes the last of the Node Problem Detector off the cluster: uninstalls any release Swallow
+# installed that is still in its namespace, removes the coverage label from every node, and deletes
+# the namespace when Swallow created it. Run after each release was removed with its conditions.
+
+- name: List the releases Swallow installed that are left
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_helm }} list -a -n {{ node_problem_detector_namespace }}
+      -l swallow-managed=true -o json
+  environment: "{{ node_problem_detector_helm_env }}"
+  register: node_problem_detector_left
+  changed_when: false
+
+- name: Uninstall them
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_helm }} uninstall {{ item }} -n {{ node_problem_detector_namespace }}
+      --wait --timeout {{ node_problem_detector_helm_timeout }}
+  environment: "{{ node_problem_detector_helm_env }}"
+  loop: "{{ (node_problem_detector_left.stdout | default('[]', true) | from_json) | map(attribute='name') | list }}"
+  changed_when: true
+
+- name: Read the nodes another release covered
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_kubectl }} get nodes -l {{ node_problem_detector_coverage_label }}
+      -o jsonpath={.items[*].metadata.name}
+  register: node_problem_detector_labelled
+  changed_when: false
+
+- name: Remove the coverage label
+  ansible.builtin.command:
+    cmd: "{{ node_problem_detector_kubectl }} label node {{ item }} {{ node_problem_detector_coverage_label }}-"
+  loop: "{{ node_problem_detector_labelled.stdout.split() }}"
+  changed_when: true
+
+- name: Read the Node Problem Detector namespace
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_kubectl }} get namespace {{ node_problem_detector_namespace }}
+      --ignore-not-found -o json
+  register: node_problem_detector_namespace_read
+  changed_when: false
+
+- name: Delete the Node Problem Detector namespace Swallow created
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_kubectl }} delete namespace {{ node_problem_detector_namespace }}
+      --ignore-not-found --wait=true --timeout={{ node_problem_detector_helm_timeout }}
+  changed_when: true
+  when: >-
+    node_problem_detector_namespace_read.stdout | trim | length > 0
+    and ((node_problem_detector_namespace_read.stdout | from_json).metadata.labels | default({}))
+        [node_problem_detector_owner_label] | default('') == node_problem_detector_owner_value

@@ -72,6 +72,43 @@ amd_gpu_operator_metrics_labels:
   - KFD_PROCESS_ID
   - DEPLOYMENT_MODE
 
+# The Node Problem Detector's AMD GPU checks (platform-deployment.md §2.3.4). With the detector
+# (swallow_amd_gpu_operator_node_problem_detector) and the exporter both on, the managed nodes run
+# their own release of the shared node_problem_detector chart instead of its base release: the
+# upstream monitors plus files/npd-amdgpu-health.json (amdgpuhealth checks) and
+# files/npd-amdgpu-kmsg.json (amdgpu messages in the kernel log), mounted at /custom-config.
+# amdgpuhealth is the checker the exporter copies into its host directory; it finds the node's
+# exporter through the Kubernetes API, which the RBAC rules allow, and exits 0 healthy, 1 problem,
+# or 2 not determined (Unknown). The conditions are the types those files set.
+amd_gpu_operator_node_problem_detector: "{{ swallow_amd_gpu_operator_node_problem_detector | default(false) | bool }}"
+amd_gpu_operator_npd_release: node-problem-detector-amd-gpu
+amd_gpu_operator_npd_conditions:
+  - AMDGPUHardwareAssertionHwa
+  - AMDGPUDeviceInternalError
+  - AMDGPUUncorrectableEccError
+  - AMDGPUKernelCrash
+amd_gpu_operator_metrics_host_dir: /var/lib/amd-metrics-exporter
+# Results other than healthy are logged at --v=2, so a check that cannot run shows in the logs.
+amd_gpu_operator_npd_extra_args: --v=2
+amd_gpu_operator_npd_values:
+  rbac:
+    clusterRole:
+      extraRules:
+        - apiGroups: [""]
+          resources: [pods, services]
+          verbs: [get, list, watch]
+        - nonResourceURLs: [/metrics, /gpumetrics, /inbandraserrors]
+          verbs: [get]
+  extraVolumes:
+    - name: amd-metrics-exporter
+      hostPath:
+        path: "{{ amd_gpu_operator_metrics_host_dir }}"
+        type: DirectoryOrCreate
+  extraVolumeMounts:
+    - name: amd-metrics-exporter
+      mountPath: "{{ amd_gpu_operator_metrics_host_dir }}"
+      readOnly: true
+
 # Every managed node gets the shared post-boot amdgpu loader (role amdgpu_loader), and the k0s
 # units on it are ordered after it with the drop-in, so a node whose image keeps amdgpu out of the
 # boot path still exposes its GPUs after a reboot. Loading many GPUs can exceed systemd's default

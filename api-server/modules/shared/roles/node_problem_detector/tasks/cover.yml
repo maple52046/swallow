@@ -1,0 +1,34 @@
+---
+# Hands node_problem_detector_cover_nodes to node_problem_detector_release, and every other node
+# that release covered back to the base release, by setting or removing the coverage label. A
+# DaemonSet deletes its pod from a node whose labels stop matching it, so a node changes release
+# without running two detectors. The nodes that went back are recorded as
+# node_problem_detector_handed_back, for the caller to verify.
+
+- name: Read the nodes the release covers
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_kubectl }} get nodes
+      -l {{ node_problem_detector_coverage_label }}={{ node_problem_detector_release }}
+      -o jsonpath={.items[*].metadata.name}
+  register: node_problem_detector_covered
+  changed_when: false
+
+- name: Remember the nodes that go back to the base release
+  ansible.builtin.set_fact:
+    node_problem_detector_handed_back: >-
+      {{ node_problem_detector_covered.stdout.split() | difference(node_problem_detector_cover_nodes) }}
+
+- name: Hand the nodes to the release
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_kubectl }} label node {{ item }}
+      {{ node_problem_detector_coverage_label }}={{ node_problem_detector_release }} --overwrite
+  loop: "{{ node_problem_detector_cover_nodes | difference(node_problem_detector_covered.stdout.split()) }}"
+  changed_when: true
+
+- name: Hand the other nodes back to the base release
+  ansible.builtin.command:
+    cmd: "{{ node_problem_detector_kubectl }} label node {{ item }} {{ node_problem_detector_coverage_label }}-"
+  loop: "{{ node_problem_detector_handed_back }}"
+  changed_when: true

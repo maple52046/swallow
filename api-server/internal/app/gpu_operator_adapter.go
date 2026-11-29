@@ -8,6 +8,7 @@ import (
 	platformdomain "github.com/maple52046/swallow/internal/core/platform/domain"
 	workflowapp "github.com/maple52046/swallow/internal/core/workflow/application"
 	workflowdomain "github.com/maple52046/swallow/internal/core/workflow/domain"
+	"github.com/maple52046/swallow/modules/platform/kubernetes"
 )
 
 // GPU Operator composition (decision 062). The same ansible Task installs, changes, or removes the
@@ -21,6 +22,10 @@ const (
 	// gpuOperatorMetricsPortVar is the host port the operator's Device Metrics Exporter listens on:
 	// the platform domain's exporter port, which the Site metrics store scrapes it at.
 	gpuOperatorMetricsPortVar = "swallow_amd_gpu_operator_metrics_exporter_port"
+	// gpuOperatorNodeProblemDetectorVar is true when the spec turns the Kubernetes module's Node
+	// Problem Detector on; with the exporter on, the playbook then runs the detector's release with
+	// AMD's GPU checks on the managed nodes (platform-deployment.md §2.3.4).
+	gpuOperatorNodeProblemDetectorVar = "swallow_amd_gpu_operator_node_problem_detector"
 )
 
 // gpuOperatorTask builds the ansible Task that applies GPU Operator settings. Its gpu-operator-state
@@ -51,13 +56,15 @@ func gpuOperatorTask(
 // with the operation layer's catalog, credential, policy, and lock checks. provisionFirst lets a
 // deploy's preceding provision-os Tasks satisfy the deployed-state requirement. The exporter port is
 // added here, beside the use case's settings, so the playbook and the exporter inventory read one
-// constant.
+// constant; so is whether spec, the Platform spec the Task realizes (nil for none), turns the Node
+// Problem Detector on, which the Kubernetes module owns.
 func prepareGPUOperatorStep(
 	ctx context.Context,
 	operations *workflowapp.ExecutionService,
 	operationID, platformID, intent string,
 	targets []string,
 	trustedVars map[string]any,
+	spec *platformdomain.PlatformSpec,
 	requestedBy string,
 	provisionFirst bool,
 ) (*workflowapp.PreparedAnsibleStep, error) {
@@ -66,6 +73,14 @@ func prepareGPUOperatorStep(
 		trustedVars = map[string]any{}
 	}
 	trustedVars[gpuOperatorMetricsPortVar] = platformdomain.DeviceMetricsExporterPort
+	detector := kubernetes.NodeProblemDetector{}
+	if spec != nil {
+		var err error
+		if detector, err = kubernetes.NodeProblemDetectorOf(*spec); err != nil {
+			return nil, err
+		}
+	}
+	trustedVars[gpuOperatorNodeProblemDetectorVar] = detector.Enabled
 	return operations.PrepareAnsibleStep(ctx, workflowapp.CreateExecutionInput{
 		Kind: string(workflowdomain.WorkflowKindConfigureGPUOperator), PlaybookName: gpuOperatorPlaybook,
 		Intent: intent, TargetServerIDs: targets, PlatformID: platformID,
@@ -95,7 +110,7 @@ func (l gpuOperatorLauncher) PrepareGPUOperator(ctx context.Context, launch plat
 		stepName = "Uninstall AMD GPU Operator"
 	}
 	prepared, err := prepareGPUOperatorStep(ctx, l.operations, launch.WorkflowID, launch.Platform.ID, summary,
-		launch.TargetServerIDs, launch.TrustedVars, launch.RequestedBy, false)
+		launch.TargetServerIDs, launch.TrustedVars, launch.Platform.Spec, launch.RequestedBy, false)
 	if err != nil {
 		return nil, err
 	}

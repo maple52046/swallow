@@ -3,7 +3,8 @@
 # prepared. It refuses what swallow must not touch, then either brings the release, the managed
 # nodes, and the allocation mode to the point where the new DeviceConfig can be applied (state
 # present), or removes the operator entirely (state absent). The cluster-level checks pass before
-# anything changes. The managed nodes are the ones the chart's Node Feature Discovery marks as AMD
+# anything changes; then, when the Node Problem Detector's AMD GPU checks are not wanted, they leave
+# the nodes before the exporter they query does. The managed nodes are the ones the chart's Node Feature Discovery marks as AMD
 # GPU nodes, so they are known only after the release is installed; this play records them as
 # amd_gpu_operator_desired_nodes for the host and apply plays.
 
@@ -14,6 +15,9 @@
 - name: Resolve the run's intent
   ansible.builtin.set_fact:
     amd_gpu_operator_present: "{{ swallow_amd_gpu_operator_state == 'present' }}"
+    amd_gpu_operator_npd_wanted: >-
+      {{ swallow_amd_gpu_operator_state == 'present' and swallow_amd_gpu_operator_metrics_exporter | bool
+         and amd_gpu_operator_node_problem_detector | bool }}
     amd_gpu_operator_desired_nodes: []
     amd_gpu_operator_helm: "{{ helm_binary }}"
     amd_gpu_operator_helm_env:
@@ -130,6 +134,12 @@
       which Swallow did not create. Delete it first.
   when: amd_gpu_operator_foreign_deviceconfigs | length > 0
 
+- name: Refuse a Node Problem Detector Swallow did not install
+  ansible.builtin.include_role:
+    name: node_problem_detector
+    tasks_from: preflight
+  when: amd_gpu_operator_npd_wanted | bool
+
 - name: Resolve the current allocation mode
   ansible.builtin.set_fact:
     amd_gpu_operator_current_mode: >-
@@ -217,6 +227,12 @@
       would take GPUs from {{ amd_gpu_operator_blocking[:10] | join(', ') }}{{ ' and more' if amd_gpu_operator_blocking | length > 10 else '' }}.
       Stop that work first.
   when: amd_gpu_operator_blocking | length > 0
+
+# --- The Node Problem Detector's AMD GPU checks, while the exporter still answers -----------------
+
+- name: Take the Node Problem Detector's AMD GPU checks off the nodes
+  ansible.builtin.include_tasks: npd_remove.yml
+  when: not amd_gpu_operator_npd_wanted | bool
 
 # --- State absent: remove the operator ----------------------------------------------------------
 

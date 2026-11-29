@@ -1,0 +1,100 @@
+---
+# Installs or upgrades node_problem_detector_release in Swallow's namespace and waits for its pods
+# on the nodes it covers. Idempotent: helm runs only when the release is not deployed at the pinned
+# chart with exactly these values.
+
+- name: Create Swallow's Node Problem Detector directories
+  ansible.builtin.file:
+    path: "{{ node_problem_detector_home }}/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - charts
+    - config
+
+- name: Copy the bundled chart
+  ansible.builtin.copy:
+    src: "node-problem-detector-{{ node_problem_detector_chart_version }}.tgz"
+    dest: "{{ node_problem_detector_chart }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Read the chart's checksum
+  ansible.builtin.stat:
+    path: "{{ node_problem_detector_chart }}"
+    checksum_algorithm: sha256
+  register: node_problem_detector_chart_stat
+
+- name: Refuse a chart archive that is not the pinned one
+  ansible.builtin.fail:
+    msg: >-
+      [node_problem_detector_chart_mismatch] {{ node_problem_detector_chart }} has SHA-256
+      {{ node_problem_detector_chart_stat.stat.checksum }}, not the pinned {{ node_problem_detector_chart_sha256 }}
+  when: node_problem_detector_chart_stat.stat.checksum != node_problem_detector_chart_sha256
+
+- name: Render the Node Problem Detector namespace
+  ansible.builtin.template:
+    src: namespace.yaml.j2
+    dest: "{{ node_problem_detector_home }}/config/namespace.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Apply the Node Problem Detector namespace
+  ansible.builtin.command:
+    cmd: "{{ node_problem_detector_kubectl }} apply -f {{ node_problem_detector_home }}/config/namespace.yaml"
+  register: node_problem_detector_namespace_apply
+  changed_when: "'unchanged' not in node_problem_detector_namespace_apply.stdout"
+
+- name: Compose the release's values
+  ansible.builtin.include_tasks: values.yml
+
+- name: Write the release's values
+  ansible.builtin.copy:
+    content: "{{ node_problem_detector_values | to_nice_yaml(indent=2) }}"
+    dest: "{{ node_problem_detector_home }}/config/{{ node_problem_detector_release }}-values.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Read the deployed release
+  # A namespace without the release answers non-zero, which means it is not installed.
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_helm }} get metadata {{ node_problem_detector_release }}
+      -n {{ node_problem_detector_namespace }} -o json
+  environment: "{{ node_problem_detector_helm_env }}"
+  register: node_problem_detector_release_metadata
+  changed_when: false
+  failed_when: false
+
+- name: Read the deployed values
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_helm }} get values {{ node_problem_detector_release }}
+      -n {{ node_problem_detector_namespace }} -o json
+  environment: "{{ node_problem_detector_helm_env }}"
+  register: node_problem_detector_release_values_read
+  changed_when: false
+  failed_when: false
+  when: node_problem_detector_release_metadata.rc == 0
+
+- name: Install or upgrade the release
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_helm }} upgrade --install {{ node_problem_detector_release }}
+      {{ node_problem_detector_chart }} -n {{ node_problem_detector_namespace }} --version {{ node_problem_detector_chart_version }}
+      -f {{ node_problem_detector_home }}/config/{{ node_problem_detector_release }}-values.yaml
+      --labels swallow-managed=true --wait --timeout {{ node_problem_detector_helm_timeout }}
+  environment: "{{ node_problem_detector_helm_env }}"
+  changed_when: true
+  when: >-
+    not (node_problem_detector_release_metadata.rc == 0
+         and (node_problem_detector_release_metadata.stdout | from_json).status | default('') == 'deployed'
+         and (node_problem_detector_release_metadata.stdout | from_json).version | default('')
+             == node_problem_detector_chart_version
+         and (node_problem_detector_release_values_read.stdout | default('{}', true) | from_json)
+             == node_problem_detector_values)

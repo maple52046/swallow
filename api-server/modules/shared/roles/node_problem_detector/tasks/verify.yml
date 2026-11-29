@@ -1,0 +1,134 @@
+---
+# A node is covered by exactly one release: the one its coverage label names, or the base release.
+# The detector runs and reports on a node when the node has a Ready pod of that release, no pod of
+# another release, and carries every condition type that release sets. Only a node where it does
+# not run or does not report fails the run: a condition that is True or Unknown is what the
+# detector found, and the run lists each one.
+
+- name: List the cluster's nodes
+  ansible.builtin.command:
+    cmd: "{{ node_problem_detector_kubectl }} get nodes -o json"
+  register: node_problem_detector_nodes_read
+  changed_when: false
+
+- name: Resolve the release that covers each node checked
+  ansible.builtin.set_fact:
+    node_problem_detector_coverage: >-
+      {%- set coverage = {} -%}
+      {%- for node in (node_problem_detector_nodes_read.stdout | from_json)['items']
+             if node_problem_detector_verify_nodes is none or node.metadata.name in node_problem_detector_verify_nodes -%}
+      {%- set release = (node.metadata.labels | default({}))[node_problem_detector_coverage_label]
+                        | default(node_problem_detector_base_release) -%}
+      {%- set _ = coverage.update({node.metadata.name: {
+            'release': release,
+            'conditions': node_problem_detector_conditions + node_problem_detector_release_conditions[release] | default([])}}) -%}
+      {%- endfor -%}
+      {{ coverage }}
+
+- name: Wait for the detector on every node checked
+  vars:
+    # Nodes without a Ready pod of the release that covers them.
+    node_problem_detector_podless: >-
+      {%- set ready = [] -%}
+      {%- for pod in (node_problem_detector_pods_read.stdout | default('{}', true) | from_json).get('items', [])
+             if pod.metadata.deletionTimestamp is not defined -%}
+      {%- set node = node_problem_detector_coverage[pod.spec.nodeName | default('')] | default({}) -%}
+      {%- for condition in pod.status.conditions | default([])
+             if condition.type == 'Ready' and condition.status == 'True'
+             and (pod.metadata.labels | default({}))['app.kubernetes.io/instance'] | default('') == node.release | default('') -%}
+      {%- set _ = ready.append(pod.spec.nodeName) -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ node_problem_detector_coverage.keys() | list | difference(ready) | sort }}
+    # Nodes where a pod of another release still runs, each with that release.
+    node_problem_detector_crowded: >-
+      {%- set found = [] -%}
+      {%- for pod in (node_problem_detector_pods_read.stdout | default('{}', true) | from_json).get('items', [])
+             if pod.metadata.deletionTimestamp is not defined -%}
+      {%- set release = (pod.metadata.labels | default({}))['app.kubernetes.io/instance'] | default('') -%}
+      {%- set node = node_problem_detector_coverage[pod.spec.nodeName | default('')] | default(none) -%}
+      {%- if node is not none and release != node.release -%}
+      {%- set _ = found.append(pod.spec.nodeName ~ ' (' ~ release ~ ')') -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ found | unique | sort }}
+    # Nodes that do not carry every condition type of their release, each with the types it lacks.
+    node_problem_detector_unreported: >-
+      {%- set found = [] -%}
+      {%- set nodes = (node_problem_detector_conditions_read.stdout | default('{}', true) | from_json).get('items', []) -%}
+      {%- for name, node in node_problem_detector_coverage | dictsort -%}
+      {%- set types = [] -%}
+      {%- for item in nodes if item.metadata.name == name -%}
+      {%- for condition in item.status.conditions | default([]) -%}
+      {%- set _ = types.append(condition.type) -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {%- set lacking = node.conditions | difference(types) -%}
+      {%- if lacking | length > 0 -%}
+      {%- set _ = found.append(name ~ ' (' ~ lacking | join(', ') ~ ')') -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ found }}
+  block:
+    - name: Wait for exactly one Ready detector pod on every node checked
+      ansible.builtin.command:
+        cmd: >-
+          {{ node_problem_detector_kubectl }} -n {{ node_problem_detector_namespace }} get pods
+          -l {{ node_problem_detector_pod_selector }} -o json
+      register: node_problem_detector_pods_read
+      changed_when: false
+      failed_when: false
+      until: >-
+        node_problem_detector_pods_read.rc == 0
+        and node_problem_detector_podless | length == 0
+        and node_problem_detector_crowded | length == 0
+      retries: "{{ node_problem_detector_wait_retries }}"
+      delay: "{{ node_problem_detector_wait_delay }}"
+
+    - name: Wait for every node checked to carry its release's conditions
+      ansible.builtin.command:
+        cmd: "{{ node_problem_detector_kubectl }} get nodes -o json"
+      register: node_problem_detector_conditions_read
+      changed_when: false
+      failed_when: false
+      until: >-
+        node_problem_detector_conditions_read.rc == 0
+        and node_problem_detector_unreported | length == 0
+      retries: "{{ node_problem_detector_wait_retries }}"
+      delay: "{{ node_problem_detector_wait_delay }}"
+      when: node_problem_detector_podless | length == 0 and node_problem_detector_crowded | length == 0
+
+    - name: Refuse a node where the detector does not run or does not report
+      ansible.builtin.fail:
+        msg: >-
+          [node_problem_detector_not_ready] the Node Problem Detector does not run or does not report on
+          every node after {{ node_problem_detector_wait_retries | int * node_problem_detector_wait_delay | int }}
+          seconds.
+          {% if node_problem_detector_podless | length > 0 %}Nodes without a Ready detector pod:
+          {{ node_problem_detector_podless | join(', ') }}.{% endif %}
+          {% if node_problem_detector_crowded | length > 0 %}Nodes where another release's detector still runs:
+          {{ node_problem_detector_crowded | join(', ') }}.{% endif %}
+          {% if node_problem_detector_podless | length == 0 and node_problem_detector_crowded | length == 0 %}Nodes that
+          lack condition types: {{ node_problem_detector_unreported | join(', ') }}.{% endif %}
+      when: >-
+        node_problem_detector_podless | length > 0
+        or node_problem_detector_crowded | length > 0
+        or node_problem_detector_unreported | length > 0
+
+- name: Report the conditions the detector found
+  # Each condition the detector sets that is True (a problem) or Unknown (not determined), node by
+  # node, with the detector's reason and message.
+  ansible.builtin.debug:
+    msg: "{{ node_problem_detector_findings if node_problem_detector_findings | length > 0 else 'No node reports a problem.' }}"
+  vars:
+    node_problem_detector_findings: >-
+      {%- set found = [] -%}
+      {%- for node in (node_problem_detector_conditions_read.stdout | from_json)['items']
+             if node.metadata.name in node_problem_detector_coverage -%}
+      {%- for condition in node.status.conditions | default([])
+             if condition.type in node_problem_detector_coverage[node.metadata.name].conditions and condition.status != 'False' -%}
+      {%- set _ = found.append(node.metadata.name ~ ': ' ~ condition.type ~ ' is ' ~ condition.status
+                               ~ ' (' ~ condition.reason | default('') ~ '): ' ~ condition.message | default('')) -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ found }}

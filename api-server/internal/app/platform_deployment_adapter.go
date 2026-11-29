@@ -260,7 +260,7 @@ func (l platformDeploymentLauncher) prepareKubernetes(ctx context.Context, launc
 	if launch.GPUOperatorVars != nil {
 		gpuPrepared, err = prepareGPUOperatorStep(ctx, l.operations, operationID, launch.Platform.ID,
 			"Install AMD GPU Operator on "+launch.Platform.Name, launch.TargetServerIDs,
-			launch.GPUOperatorVars, launch.RequestedBy, provisionFirst)
+			launch.GPUOperatorVars, launch.Spec, launch.RequestedBy, provisionFirst)
 		if err != nil {
 			return nil, err
 		}

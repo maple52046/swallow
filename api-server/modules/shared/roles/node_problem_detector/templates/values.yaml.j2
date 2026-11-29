@@ -1,0 +1,45 @@
+image:
+  repository: {{ node_problem_detector_image.repository }}
+  tag: "{{ node_problem_detector_image.tag }}@sha256:{{ node_problem_detector_image.sha256 }}"
+  digest: ""
+  pullPolicy: IfNotPresent
+settings:
+  log_monitors: {{ (node_problem_detector_log_monitors + node_problem_detector_release_log_monitors) | to_json }}
+  custom_plugin_monitors: {{ node_problem_detector_release_custom_plugin_monitors | to_json }}
+{% if node_problem_detector_release_definitions %}
+  # Each definition is a file body in a ConfigMap, so a JSON file Ansible read into a structure is
+  # serialized back to text.
+  custom_monitor_definitions:
+{% for name, body in node_problem_detector_release_definitions | dictsort %}
+    {{ name | to_json }}: {{ (body if body is string else body | to_json(indent=2)) | to_json }}
+{% endfor %}
+{% else %}
+  custom_monitor_definitions: {}
+{% endif %}
+  # The chart joins extraArgs without separators, so every flag is in one element. The detector
+  # names the node it patches after the Kubernetes node, which the chart passes as NODE_NAME, not
+  # after the host's own name.
+  extraArgs:
+    - {{ ('--hostname-override=${NODE_NAME} ' ~ node_problem_detector_release_extra_args) | trim | to_json }}
+# The detector reports on every node, including tainted and unschedulable ones.
+tolerations:
+  - operator: Exists
+    effect: NoSchedule
+  - operator: Exists
+    effect: NoExecute
+{% if node_problem_detector_release == node_problem_detector_base_release %}
+# The base release covers every node no other release was handed.
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: {{ node_problem_detector_coverage_label }}
+              operator: DoesNotExist
+{% else %}
+nodeSelector:
+  {{ node_problem_detector_coverage_label }}: {{ node_problem_detector_release }}
+{% endif %}
+# The detector's Prometheus port stays at the chart default; nothing scrapes it.
+metrics:
+  enabled: false
