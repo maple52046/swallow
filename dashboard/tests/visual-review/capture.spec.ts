@@ -822,7 +822,8 @@ test.describe('AMD GPU Operator visual review', () => {
   test('gpu-operator', async ({ page }, testInfo) => {
     const appearance = testInfo.project.name.endsWith('-dark') ? 'dark' : 'light'
     const mobile = testInfo.project.name.startsWith('mobile-')
-    await installApiFixtures(page, { freePlatformCandidates: true })
+    // The Platform's exporter is on so its section and dialog show Auto Node Remediation too.
+    await installApiFixtures(page, { freePlatformCandidates: true, platformGPUOperatorSettings: { metricsExporter: true } })
     await setAppearance(page, appearance)
 
     await page.goto('/platforms/deploy/kubernetes?site=site-a')
@@ -932,13 +933,14 @@ test.describe('Kubernetes Platform Grafana visual review', () => {
 /**
  * Captures the Kubernetes Node Problem Detector (platforms.md "Node Problem Detector"): its card
  * turned on in a deploy's Features step, its Configuration section on a Platform that runs it, and
- * the destructive confirmation that turns it off.
+ * the destructive confirmation that turns it off, which also stops the GPU Operator's Auto Node
+ * Remediation there.
  */
 test.describe('Kubernetes Node Problem Detector visual review', () => {
   test('kubernetes-node-problem-detector', async ({ page }, testInfo) => {
     const appearance = testInfo.project.name.endsWith('-dark') ? 'dark' : 'light'
     const mobile = testInfo.project.name.startsWith('mobile-')
-    await installApiFixtures(page, { freePlatformCandidates: true, nodeProblemDetectorPlatforms: ['platform-a'] })
+    await installApiFixtures(page, { freePlatformCandidates: true, nodeProblemDetectorPlatforms: ['platform-a'], platformGPUOperatorSettings: { metricsExporter: true } })
     await setAppearance(page, appearance)
 
     await page.goto('/platforms/deploy/kubernetes?site=site-a')

@@ -82,6 +82,45 @@ test('a deployed Kubernetes Platform turns the Node Problem Detector on from Con
   await expect(section).toContainText('Wait for the running change to finish.')
 })
 
+// With the GPU Operator's exporter on, the detector brings Auto Node Remediation with it either way,
+// so the confirmation says so; the write is the same and carries the approval.
+test('the Node Problem Detector switch names the Auto Node Remediation that comes and goes with it', async ({ page }) => {
+  const writes: Array<{ settings: Record<string, unknown>; approved: boolean }> = []
+  await installApiFixtures(page, {
+    platformGPUOperatorSettings: { metricsExporter: true },
+    onNodeProblemDetectorRequest: (_platformId, settings, approved) => { writes.push({ settings, approved }) },
+  })
+  await page.goto('/platforms/platform-a/configuration?site=site-a')
+
+  const section = page.getByRole('region', { name: 'Node Problem Detector' })
+  await section.getByRole('switch', { name: 'Run the Node Problem Detector' }).locator('..').click()
+  const dialog = page.getByRole('alertdialog', { name: 'Turn on the Node Problem Detector' })
+  await expect(dialog).toContainText('this also turns on Auto Node Remediation')
+  await expect(dialog).toContainText('reboots it unless it runs from RAM')
+  await dialog.getByRole('button', { name: 'Turn on' }).click()
+
+  await expect(dialog).toHaveCount(0)
+  expect(writes).toEqual([expect.objectContaining({ approved: true })])
+  expect(writes[0].settings.nodeProblemDetector).toEqual({ enabled: true })
+  expect(writes[0].settings.gpuOperator).not.toHaveProperty('autoNodeRemediation')
+})
+
+for (const remediationOff of [false, true]) {
+  test(`turning the detector off ${remediationOff ? 'says nothing of' : 'says it stops'} Auto Node Remediation ${remediationOff ? 'the spec turned off' : 'that runs with it'}`, async ({ page }) => {
+    await installApiFixtures(page, {
+      nodeProblemDetectorPlatforms: ['platform-a'],
+      platformGPUOperatorSettings: { metricsExporter: true, ...(remediationOff ? { autoNodeRemediation: false } : {}) },
+    })
+    await page.goto('/platforms/platform-a/configuration?site=site-a')
+    const section = page.getByRole('region', { name: 'Node Problem Detector' })
+    await section.getByRole('switch', { name: 'Run the Node Problem Detector' }).locator('..').click()
+    const dialog = page.getByRole('alertdialog', { name: 'Turn off the Node Problem Detector' })
+    await expect(dialog).toContainText('Whatever acts on node conditions then no longer sees node problems.')
+    if (remediationOff) await expect(dialog).not.toContainText('Auto Node Remediation')
+    else await expect(dialog).toContainText('Auto Node Remediation stops with it')
+  })
+}
+
 // Turning it off is destructive: the confirmation names the consequence and is the approval, so the
 // write carries approve=true and the redeploy starts at once.
 test('turning the Node Problem Detector off asks first and approves its Change Plan with the write', async ({ page }) => {

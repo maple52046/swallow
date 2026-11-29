@@ -566,6 +566,11 @@ export interface FixtureOptions {
   /** Removes platform-a's seeded GPU Operator, modelling a Platform that never had one. */
   withoutPlatformGPUOperator?: boolean
   /**
+   * Overrides platform-a's GPU Operator: `metricsExporter` in its record and spec, and
+   * `autoNodeRemediation` in its spec only, which is the only place the API carries it.
+   */
+  platformGPUOperatorSettings?: { metricsExporter?: boolean; autoNodeRemediation?: boolean }
+  /**
    * Seeds no Platform Claims, modelling Servers no Platform's deployment targets, for journeys
    * that exercise Server Release or Delete mechanics rather than Platform ownership. By default
    * every non-uninstalled deployed Platform claims its deployment targets (decision 067), so the
@@ -2211,8 +2216,13 @@ export async function installApiFixtures(page: Page, options: FixtureOptions = {
         }
       : {}),
   })).map((platform) => {
+    const operatorSettings = platform.id === 'platform-a' ? options.platformGPUOperatorSettings : undefined
+    if (operatorSettings?.metricsExporter !== undefined && platform.gpuOperator) platform.gpuOperator.metricsExporter = operatorSettings.metricsExporter
     const spec = fixturePlatformSpec(platform)
     if (options.nodeProblemDetectorPlatforms?.includes(platform.id)) spec.settings.nodeProblemDetector = { enabled: true }
+    if (operatorSettings?.autoNodeRemediation !== undefined && spec.settings.gpuOperator) {
+      (spec.settings.gpuOperator as Record<string, unknown>).autoNodeRemediation = operatorSettings.autoNodeRemediation
+    }
     // A planned Platform's install has not run, so no deployment Workflow records its topology yet.
     const deployment = platform.lifecycleState === 'planned' ? null : platform.deployment
     const seeded = {

@@ -26,6 +26,19 @@ export function nodeProblemDetectorWanted(spec: PlatformSpec | null): boolean {
 }
 
 /**
+ * Whether the GPU Operator's Auto Node Remediation runs exactly while the detector does
+ * (platforms.md "Auto Node Remediation"): the spec runs the operator with its Device Metrics
+ * Exporter and does not turn remediation off. Turning the detector on then also lets the operator
+ * drain and reboot nodes, and turning it off stops that, so both directions go through a Change Plan.
+ */
+export function autoNodeRemediationFollowsDetector(spec: PlatformSpec | null): boolean {
+  const operator = spec?.settings.gpuOperator
+  if (operator === null || typeof operator !== 'object' || Array.isArray(operator)) return false
+  const settings = operator as Record<string, unknown>
+  return settings.enabled === true && settings.metricsExporter === true && settings.autoNodeRemediation !== false
+}
+
+/**
  * What the Node Problem Detector switch on a Kubernetes Platform's Configuration route shows:
  * `wanted` is the desired spec's setting, which the switch shows; `status` and `summary` describe
  * what the cluster runs, which is the applied spec's setting.

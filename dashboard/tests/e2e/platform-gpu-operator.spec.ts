@@ -77,6 +77,7 @@ test('the deploy wizard proposes the AMD GPU Operator with GPU monitoring for AM
     'DRA driver': 'v1.0.1',
     'Node Labeller': 'On',
     'GPU monitoring': 'Device Metrics Exporter, collected by the Site Prometheus',
+    'Auto Node Remediation': 'On while the Node Problem Detector runs',
     ...CLOCK_CHECK_REVIEW,
   })
   await page.getByRole('button', { name: 'Deploy Kubernetes Platform' }).click()
@@ -119,6 +120,65 @@ test('a click turns off the GPU Operator metrics exporter and its node labeller'
     enabled: true, allocationMode: 'device-plugin', resourceNaming: 'single',
     nodeLabeller: false, metricsExporter: false,
   })
+})
+
+// Auto Node Remediation comes with the exporter it needs and is left to the API's default, which
+// turns it on only where it applies; turning it off is the one value the wizard sends. The text
+// says what the operator then does on its own, and why the switch cannot know about SR-IOV nodes.
+test('Auto Node Remediation is proposed with the exporter and is sent only when turned off', async ({ page }) => {
+  let submitted: Record<string, unknown> | undefined
+  await installApiFixtures(page, { freePlatformCandidates: true, onPlatformDeploymentRequest: (body) => { submitted = body } })
+  await startKubernetesDeploy(page, ['gpu-node-02', 'gpu-node-03'])
+
+  const remediation = page.getByRole('switch', { name: 'Auto Node Remediation' })
+  await expect(remediation).toBeChecked()
+  await expect(page.getByText(/outside Swallow's workflows\. It stays off when a node uses an SR-IOV virtual function\. On a Platform that runs from RAM the reboot is skipped\./)).toBeVisible()
+  const exporter = page.getByRole('switch', { name: 'Device Metrics Exporter' })
+  await exporter.locator('xpath=following-sibling::*[1]').click()
+  await expect(remediation).toHaveCount(0)
+  await exporter.locator('xpath=following-sibling::*[1]').click()
+  await remediation.locator('xpath=following-sibling::*[1]').click()
+  await expect(remediation).not.toBeChecked()
+
+  expect(await reviewFeatures(page)).toMatchObject({ 'Auto Node Remediation': 'Off' })
+  await page.getByRole('button', { name: 'Deploy Kubernetes Platform' }).click()
+  await expectPlatformInstallStarted(page)
+  expect(submitted?.gpuOperator).toEqual({
+    enabled: true, allocationMode: 'device-plugin', resourceNaming: 'single',
+    nodeLabeller: true, metricsExporter: true, autoNodeRemediation: false,
+  })
+})
+
+// The record does not carry Auto Node Remediation, so the section and the dialog read it from the
+// desired spec; on RAM-deployed members both say the reboot is skipped. Turning it back on drops the
+// field rather than sending true, which the API refuses without the Node Problem Detector.
+test('a Platform shows Auto Node Remediation from its spec and turns it back on by omitting it', async ({ page }) => {
+  const requests: Array<Record<string, unknown>> = []
+  await installApiFixtures(page, {
+    platformGPUOperatorSettings: { metricsExporter: true, autoNodeRemediation: false },
+    ephemeralServerIds: ['srv-1', 'srv-2', 'srv-3'],
+    onGPUOperatorRequest: (_, body) => { requests.push(body) },
+  })
+  await page.goto('/platforms/platform-a/configuration?site=site-a')
+  const section = page.getByRole('region', { name: 'AMD GPU Operator' })
+  await expect(section.getByRole('definition').filter({ hasText: /^Off$/ })).toHaveCount(1)
+  await expect(section.getByRole('term').filter({ hasText: 'Auto Node Remediation' })).toBeVisible()
+
+  await section.getByRole('button', { name: 'Configure' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Configure AMD GPU Operator' })
+  const remediation = dialog.getByRole('switch', { name: 'Auto Node Remediation' })
+  await expect(remediation).not.toBeChecked()
+  await expect(dialog.getByText(/This Platform runs from RAM, so the reboot is skipped\./)).toBeVisible()
+  await remediation.locator('xpath=following-sibling::*[1]').click()
+  await expect(remediation).toBeChecked()
+  await dialog.getByRole('button', { name: 'Apply changes' }).click()
+
+  await expect(dialog).toBeHidden()
+  expect(requests).toEqual([{
+    enabled: true, version: 'v1.5.1', allocationMode: 'device-plugin', resourceNaming: 'single',
+    nodeLabeller: true, metricsExporter: true,
+  }])
+  await expect(section.getByRole('definition').filter({ hasText: 'On while the Node Problem Detector runs, without the reboot step' })).toBeVisible()
 })
 
 test('the GPU Operator is not proposed and cannot be chosen without an AMD workload node', async ({ page }) => {
