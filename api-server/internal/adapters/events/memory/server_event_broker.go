@@ -175,7 +175,10 @@ func serverFingerprintJSON(s *serverdomain.Server) string {
 		// power button reads it.
 		PowerControl string
 	}
-	type membership struct{ PlatformID, NodeName, Role, State string }
+	type membership struct {
+		PlatformID, NodeName, Role, State string
+		Conditions                        []serverdomain.MembershipCondition
+	}
 	type deployment struct {
 		State, Code, Stage, StatusReason, OperationID, StepID string
 		Attempt                                               int
@@ -230,7 +233,7 @@ func serverFingerprintJSON(s *serverdomain.Server) string {
 	if s.Membership != nil {
 		fp.Membership = &membership{
 			PlatformID: s.Membership.PlatformID, NodeName: s.Membership.NodeName,
-			Role: s.Membership.Role, State: s.Membership.State,
+			Role: s.Membership.Role, State: s.Membership.State, Conditions: s.Membership.Conditions,
 		}
 	}
 	if s.Deployment != nil {

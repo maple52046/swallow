@@ -199,11 +199,20 @@ func provisioningStateQuery(state string) any {
 }
 
 type membershipDoc struct {
-	PlatformID string    `bson:"platformId"`
-	NodeName   string    `bson:"nodeName"`
-	Role       string    `bson:"role,omitempty"`
-	State      string    `bson:"state,omitempty"`
-	ObservedAt time.Time `bson:"observedAt"`
+	PlatformID string                   `bson:"platformId"`
+	NodeName   string                   `bson:"nodeName"`
+	Role       string                   `bson:"role,omitempty"`
+	State      string                   `bson:"state,omitempty"`
+	Conditions []membershipConditionDoc `bson:"conditions,omitempty"`
+	ObservedAt time.Time                `bson:"observedAt"`
+}
+
+type membershipConditionDoc struct {
+	Type               string     `bson:"type"`
+	Status             string     `bson:"status"`
+	Reason             string     `bson:"reason,omitempty"`
+	Message            string     `bson:"message,omitempty"`
+	LastTransitionTime *time.Time `bson:"lastTransitionTime,omitempty"`
 }
 
 type MongoServerRepo struct {
@@ -522,13 +531,19 @@ func (r *MongoServerRepo) SetMembership(ctx context.Context, id string, membersh
 	if membership == nil {
 		update["$unset"] = bson.M{"membership": ""}
 	} else {
-		update["$set"].(bson.M)["membership"] = membershipDoc{
+		doc := membershipDoc{
 			PlatformID: membership.PlatformID,
 			NodeName:   membership.NodeName,
 			Role:       membership.Role,
 			State:      membership.State,
 			ObservedAt: membership.ObservedAt,
 		}
+		for _, c := range membership.Conditions {
+			doc.Conditions = append(doc.Conditions, membershipConditionDoc{
+				Type: c.Type, Status: c.Status, Reason: c.Reason, Message: c.Message, LastTransitionTime: c.LastTransitionTime,
+			})
+		}
+		update["$set"].(bson.M)["membership"] = doc
 	}
 
 	result, err := r.col.UpdateOne(ctx, bson.M{"_id": id}, update)
@@ -1226,6 +1241,11 @@ func toServer(doc *serverDoc) *serverdomain.Server {
 			Role:       m.Role,
 			State:      m.State,
 			ObservedAt: m.ObservedAt,
+		}
+		for _, c := range m.Conditions {
+			s.Membership.Conditions = append(s.Membership.Conditions, serverdomain.MembershipCondition{
+				Type: c.Type, Status: c.Status, Reason: c.Reason, Message: c.Message, LastTransitionTime: c.LastTransitionTime,
+			})
 		}
 	}
 

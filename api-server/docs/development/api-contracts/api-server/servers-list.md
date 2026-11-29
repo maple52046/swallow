@@ -149,6 +149,9 @@ default (`1` and `20`) instead of being refused.
           "nodeName": "gpu-42",
           "role": "worker",
           "state": "ready",
+          "conditions": [
+            {"type": "KernelDeadlock", "status": "false", "reason": "KernelHasNoDeadlock", "message": "kernel has no deadlock", "lastTransitionTime": "2026-05-02T14:30:00Z"}
+          ],
           "observedAt": "2026-05-02T15:00:00Z"
         },
         "health": {"state": "up", "observedAt": "2026-05-02T15:00:00Z"},
@@ -212,6 +215,17 @@ with a definition), which is never part of the spec ([server-tags.md](server-tag
 Pool), and `providerPod` the provisioner VM host of a virtual machine (empty for bare metal); all are
 display only. `membership.nodeName`
 is the platform's own name for the machine.
+
+`membership.conditions` lists the conditions the platform reports on the node besides its
+readiness, as it reported them at the last membership sync, sorted by `type`. Each has the
+platform's `type`; a `status` of `true`, `false`, or `unknown`; the platform's `reason` and
+`message`, which are display text; and `lastTransitionTime`, when `status` last changed (`null`
+when the platform did not say). For a Kubernetes Platform they are the node's conditions other than
+the kubelet's own: `Ready`, which `state` already reflects, and `MemoryPressure`, `DiskPressure`,
+`PIDPressure`, and `NetworkUnavailable`. On a swallow-deployed Platform these are the
+[Node Problem Detector](platforms.md#node-problem-detector)'s, where `false` means the node does not
+have the problem the type names. A Slurm Platform reports none. The list is always present, empty
+when there are none, and it changes neither `state` nor [`health`](#health).
 
 ### GPU inventory
 
@@ -426,6 +440,9 @@ gains them at the next reconcile or refresh of the Server.
 absence (a projection stored before then gains it at the next reconcile or refresh) and treat an
 unknown value like an absent one. The same day a Server without a power driver stopped reading
 `powerState` `error` (it reads `unknown`); no client branched on that combination.
+
+`membership.conditions` was added on 2026-11-30. It is always present; a membership recorded before
+then reads an empty list until the next membership sync of its Platform.
 
 `gpus[].kind` was added on 2026-10-06. It is additive for clients that ignore unknown fields;
 the server always emits it, including for inventory stored before the field existed by deriving

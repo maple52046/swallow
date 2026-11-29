@@ -507,8 +507,10 @@ Grafana 一樣是叢集內的 platform 元件，由 deploy 收斂，不是 Manag
   與 `gpu` 的自訂 type（detector 仍開啟時保留 `all` 的，base 在那裡設定它們）。trusted vars 是
   `swallow_amd_gpu_operator_node_problem_detector` 與 `swallow_amd_gpu_operator_npd_custom_monitors`（§4.2），部署與部署後調整
   都由 launcher 從 Platform 的 spec 帶入。
-- node condition 不改變 swallow 的 Server health（[monitoring.md](monitoring.md) §8）。detector 被外部移除不會被發現，直到下一次
-  deploy 重跑。
+- node condition 是 observed：membership sync 經 Kubernetes module 的 node reader 讀回 kubelet 以外的每種 condition，記在
+  Server 的 `status.membership.conditions`（§4.4 的 k0s membership 來源），API、dashboard 的 Platform members 與 CLI 都讀它。
+  它不改變 membership 的 state，也不改變 swallow 的 Server health（[monitoring.md](monitoring.md) §8）。detector 被外部移除不會
+  被發現，直到下一次 deploy 重跑。
 
 ### 2.3.5 選用功能：Auto Node Remediation
 
@@ -903,8 +905,10 @@ playbook 若需回傳結果（例如叢集 credential），寫入 runner 提供�
   `hardwareCounters.nodes`：每台 compute 一筆 `{serverId, state, reason}`，`state` 是 `collecting` 或 `unavailable`，`reason`
   是 `unavailable` 的原因（glossary Omnistat Hardware Counters），`collecting` 時是空字串。Task 宣告的結果類完成行為
   `omnistat-hardware-counters` 以 record id 為 fence 把它記在 Platform 的 Omnistat 上（§6.3）。
-- **k0s membership 來源**：worker 與帶 `--enable-worker` 的 controller 從 `/api/v1/nodes` 讀，只回報一次；dedicated
-  controller 不是 node，改從 `kube-node-lease` 的 `k0s-ctrl-*` Lease 讀。Lease 讀取是 per-Integration 設定
+- **k0s membership 來源**：worker 與帶 `--enable-worker` 的 controller 從 `/api/v1/nodes` 讀，只回報一次；node 的
+  condition 除了 kubelet 自己設定的（`Ready`、`MemoryPressure`、`DiskPressure`、`PIDPressure`、`NetworkUnavailable`）都帶進
+  member 的 conditions，依 type 排序、status 轉成小寫（Kubernetes 沒定義的值是 `unknown`）。dedicated
+  controller 不是 node，改從 `kube-node-lease` 的 `k0s-ctrl-*` Lease 讀，沒有 condition。Lease 讀取是 per-Integration 設定
   （`controllerLeaseDiscovery`），因為 lease 命名是 k0s 的實作細節，不能假設每個 Kubernetes 叢集都有；swallow 部署的
   Integration 一律開啟。runtime 仍是自身 membership 的權威（[decision 002](../decisions/002-server-identity.md)（server identity）），
   swallow 不另存 controller 清單。

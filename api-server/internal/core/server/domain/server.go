@@ -399,10 +399,24 @@ type MembershipStatus struct {
 	PlatformID string
 	// NodeName is the platform's own name for this machine, which is how in-platform
 	// metrics are joined back to a server.
-	NodeName   string
-	Role       string
-	State      string
+	NodeName string
+	Role     string
+	State    string
+	// Conditions are the conditions the platform reports on the node besides its readiness, as of
+	// ObservedAt (servers-list.md, membership.conditions); they never change State or health.
+	Conditions []MembershipCondition
 	ObservedAt time.Time
+}
+
+// MembershipCondition is one condition a platform reports on a member node. Status is "true",
+// "false", or "unknown"; Reason and Message are the platform's display text; LastTransitionTime is
+// nil when the platform did not say when Status last changed.
+type MembershipCondition struct {
+	Type               string
+	Status             string
+	Reason             string
+	Message            string
+	LastTransitionTime *time.Time
 }
 
 // HealthStatus is the health axis: swallow's monitoring answer for the Server (Server Status;

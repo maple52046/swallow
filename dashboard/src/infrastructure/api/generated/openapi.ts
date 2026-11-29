@@ -7253,6 +7253,8 @@ export interface components {
         };
         /** @description The platform runtime's own answer about this Server. */
         ServerMembershipAxis: {
+            /** @description The conditions the platform reports on the node besides its readiness, sorted by type; for Kubernetes, every node condition but the kubelet's own. Empty when there are none. */
+            conditions: components["schemas"]["ServerMembershipCondition"][];
             /** @description The platform's own name for this machine. */
             nodeName: string;
             observedAt: components["schemas"]["Timestamp"];
@@ -7261,6 +7263,18 @@ export interface components {
             role: string;
             /** @description The platform's own member state, for example `ready`. */
             state: string;
+        };
+        ServerMembershipCondition: {
+            /** @description When the status last changed; null when the platform did not say. */
+            lastTransitionTime: components["schemas"]["Timestamp"] | null;
+            /** @description The platform's message; display text. */
+            message: string;
+            /** @description The platform's reason; display text. */
+            reason: string;
+            /** @enum {string} */
+            status: "true" | "false" | "unknown";
+            /** @description The platform's condition type, for example a Node Problem Detector type. */
+            type: string;
         };
         ServerMetricValues: {
             /** @description The values the backend answered, by metric name. A metric with no data is absent, never zero. */

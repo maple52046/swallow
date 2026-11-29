@@ -1054,6 +1054,11 @@ release swallow left in the namespace, removes the node label, and deletes the n
 created. Uninstalling the Platform removes the detector with the cluster. Node conditions do not
 change a Server's health in swallow.
 
+The conditions appear on the Platform's members: [Sync Membership](#sync-membership) reads each
+node's conditions with the node, and every member Server shows the detector's (with any other
+condition that is not the kubelet's own) in `status.membership.conditions`
+([servers-list.md](servers-list.md#spec-and-status)), as of that sync.
+
 The Task fails (`ansible_failed`) with a message that starts with a bracketed code:
 
 | Code | Meaning |
@@ -1909,8 +1914,10 @@ people; a client must not parse it.
 
 `POST /api/v1/platforms/sync` syncs every Platform that has a recorded credential Integration
 (the others are skipped) and returns an array of these reports. One failing platform does
-not stop the rest. For Kubernetes, nodes are read from `/api/v1/nodes`; enabled k0s
-control-plane lease discovery also reads dedicated controllers from `k0s-ctrl-*` leases.
+not stop the rest. For Kubernetes, nodes are read from `/api/v1/nodes`, with the conditions each
+member Server then shows in `status.membership.conditions`
+([servers-list.md](servers-list.md#spec-and-status)); enabled k0s control-plane lease discovery also
+reads dedicated controllers from `k0s-ctrl-*` leases, which report no conditions.
 
 ## Read Slurm Cluster State
 
