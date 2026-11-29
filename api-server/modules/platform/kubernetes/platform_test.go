@@ -103,6 +103,11 @@ func TestChangesFollowTheClassification(t *testing.T) {
 	if err != nil || !created.Destructive() || len(created.Actions) != 3 {
 		t.Errorf("creation = %+v, %v; want install plus a join per member, destructive", created, err)
 	}
+	malformed := applied.Clone()
+	malformed.Settings[SettingNodeProblemDetector] = "yes"
+	if _, err := (Platform{}).Changes(nil, malformed); !errors.Is(err, platformdomain.ErrInvalidSpec) {
+		t.Errorf("a malformed nodeProblemDetector at creation: err = %v, want ErrInvalidSpec", err)
+	}
 	absent := applied.Clone()
 	absent.Desired = platformdomain.PlatformAbsent
 	if uninstall, _ := (Platform{}).Changes(&applied, absent); !uninstall.Destructive() || uninstall.Actions[0].Action != "uninstall" {

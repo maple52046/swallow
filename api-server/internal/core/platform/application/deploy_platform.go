@@ -554,6 +554,7 @@ func (s *DeployService) deployKubernetes(ctx context.Context, input DeployPlatfo
 	}
 	launch := platformdomain.DeploymentLaunch{
 		Platform:        platform,
+		Spec:            input.spec,
 		OperationID:     operationID,
 		TargetServerIDs: targetIDs,
 		TrustedVars:     trustedVars,

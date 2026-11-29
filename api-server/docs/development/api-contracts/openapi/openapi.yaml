@@ -12096,6 +12096,11 @@ components:
           default: true
           description: Give the Platform its own read-only Grafana in the cluster, at node port 30300 of the workload nodes, showing only its members' series through the Platform metrics gateway. Turning it on later is carried out; turning it off after deployment is 409.
           type: boolean
+        nodeProblemDetector:
+          anyOf:
+            - type: boolean
+            - $ref: '#/components/schemas/NodeProblemDetectorSettings'
+          description: Run the Node Problem Detector on every node of the cluster. A boolean is accepted for `{enabled}`; omitted or null is off. Turning it on later is carried out; turning it off is destructive and goes through a Change Plan.
         podCidr:
           default: 10.244.0.0/16
           type: string
@@ -13138,6 +13143,15 @@ components:
         - disabledReason
         - suggestion
         - network
+      type: object
+    NodeProblemDetectorSettings:
+      description: The Node Problem Detector settings of a Kubernetes Platform; any other field is 400.
+      properties:
+        enabled:
+          description: True installs or keeps the detector; false removes it.
+          type: boolean
+      required:
+        - enabled
       type: object
     NodeRole:
       description: The part a Server plays in a Platform.

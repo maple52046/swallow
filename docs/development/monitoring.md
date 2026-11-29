@@ -226,6 +226,9 @@ Server 的 health 是 swallow 依自己的監控政策做的分類，不是等�
 - **讀取失敗的語意**：讀 Prometheus 是 best-effort，失敗只讓讀不到的 target 變成 `unknown`，不讓 request 失敗；
   Software Assignment 與 Site automation 是 swallow 自己的紀錄，讀不到時 request 失敗，不顯示沒有算出來的 health。
 - **只看 node-exporter**：GPU 與其他 exporter 的狀態不影響 health。
+- **node condition 不影響 health**：Kubernetes Platform 的 Node Problem Detector（[platform-deployment.md](platform-deployment.md)
+  §2.3.4）把節點的問題回報成 Kubernetes 的 node condition，給叢集內作用在 node condition 上的元件使用，不是 swallow 的監控
+  資料，所以不改變 Server 的 health。
 - **Server 的 SSE stream 不分類 health**：事件中的 health 是 null（未解析），consumer 保留先前讀到的值，需要時重新讀取
   Server（[servers-stream.md](../../api-server/docs/development/api-contracts/api-server/servers-stream.md)）。
 

@@ -236,8 +236,9 @@ func (l platformDeploymentLauncher) PersistDeployment(ctx context.Context, prepa
 }
 
 // prepareKubernetes plans the k0s deployment: the ensure-os Job, the install and health-validation
-// Tasks, the optional GPU Operator Job, and the Platform Grafana Job when the Platform has its own
-// monitoring dashboards, under the Workflow id the deploy use case preassigned.
+// Tasks, the optional GPU Operator Job, the Node Problem Detector Job when the spec installs or
+// removes it, and the Platform Grafana Job when the Platform has its own monitoring dashboards,
+// under the Workflow id the deploy use case preassigned.
 func (l platformDeploymentLauncher) prepareKubernetes(ctx context.Context, launch platformdomain.DeploymentLaunch) (*preparedPlatformDeployment, error) {
 	provisionFirst := launch.MachinePreparation.Mode == platformdomain.MachinePreparationProvisionOS
 	launch.TrustedVars = l.ntp.withCheckVars(launch.TrustedVars, launch.TimeSyncCheck)
@@ -300,6 +301,14 @@ func (l platformDeploymentLauncher) prepareKubernetes(ctx context.Context, launc
 		steps = append(steps, gpuOperatorTask(gpuPrepared, launch.Platform.ID, operationID,
 			last, "Install AMD GPU Operator"))
 		last = []string{gpuOperatorStepID}
+	}
+	detector, err := l.planKubernetesNodeProblemDetector(ctx, launch, operationID, provisionFirst, last)
+	if err != nil {
+		return nil, err
+	}
+	if detector != nil {
+		steps = append(steps, *detector)
+		last = []string{detector.ID}
 	}
 	// The Platform Grafana comes last: it shows the GPU Operator's exporter when there is one.
 	composed, err := l.planKubernetesGrafana(ctx, launch, operationID, provisionFirst, last)

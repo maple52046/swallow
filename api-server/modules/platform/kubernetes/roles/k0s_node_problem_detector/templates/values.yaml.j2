@@ -1,0 +1,26 @@
+image:
+  repository: {{ k0s_node_problem_detector_image.repository }}
+  tag: "{{ k0s_node_problem_detector_image.tag }}@sha256:{{ k0s_node_problem_detector_image.sha256 }}"
+  digest: ""
+  pullPolicy: IfNotPresent
+settings:
+  log_monitors:
+{% for monitor in k0s_node_problem_detector_log_monitors %}
+    - {{ monitor }}
+{% endfor %}
+  custom_plugin_monitors: []
+  custom_monitor_definitions: {}
+  # The chart joins extraArgs without separators, so every flag is in one element. The detector
+  # names the node it patches after the Kubernetes node, which the chart passes as NODE_NAME, not
+  # after the host's own name.
+  extraArgs:
+    - "--hostname-override=${NODE_NAME}"
+# The detector reports on every node, including tainted and unschedulable ones.
+tolerations:
+  - operator: Exists
+    effect: NoSchedule
+  - operator: Exists
+    effect: NoExecute
+# The detector's Prometheus port stays at the chart default; nothing scrapes it.
+metrics:
+  enabled: false

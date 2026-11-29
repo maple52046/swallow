@@ -5585,6 +5585,8 @@ export interface components {
              * @default true
              */
             monitoringDashboards: boolean;
+            /** @description Run the Node Problem Detector on every node of the cluster. A boolean is accepted for `{enabled}`; omitted or null is off. Turning it on later is carried out; turning it off is destructive and goes through a Change Plan. */
+            nodeProblemDetector?: boolean | components["schemas"]["NodeProblemDetectorSettings"];
             /** @default 10.244.0.0/16 */
             podCidr: string;
             /** @default 10.96.0.0/12 */
@@ -6012,6 +6014,11 @@ export interface components {
             };
             serverId: string;
             suggestion: components["schemas"]["NetworkInspectionSuggestion"];
+        };
+        /** @description The Node Problem Detector settings of a Kubernetes Platform; any other field is 400. */
+        NodeProblemDetectorSettings: {
+            /** @description True installs or keeps the detector; false removes it. */
+            enabled: boolean;
         };
         /**
          * @description The part a Server plays in a Platform.

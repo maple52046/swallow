@@ -1,0 +1,84 @@
+package app
+
+import (
+	"slices"
+	"testing"
+
+	platformdomain "github.com/maple52046/swallow/internal/core/platform/domain"
+	"github.com/maple52046/swallow/modules/platform/kubernetes"
+)
+
+// kubernetesSpec is the spec of kubernetesLaunch's Platform: controller c1, workers w1 and w2, and
+// the given settings.
+func kubernetesSpec(settings map[string]any) *platformdomain.PlatformSpec {
+	return &platformdomain.PlatformSpec{
+		Desired: platformdomain.PlatformPresent,
+		Members: []platformdomain.PlatformMember{
+			{ServerID: "c1", Roles: []string{kubernetes.RoleControlPlane}},
+			{ServerID: "w1", Roles: []string{kubernetes.RoleWorker}},
+			{ServerID: "w2", Roles: []string{kubernetes.RoleWorker}},
+		},
+		Settings: settings,
+	}
+}
+
+// A spec that turns the detector on gets its Job between the GPU Operator and the Platform Grafana:
+// the module's playbook over every target, helm on the initial controller, installing.
+func TestKubernetesDeploymentComposesTheNodeProblemDetectorBeforeTheGrafana(t *testing.T) {
+	launcher := kubernetesGrafanaLauncher(t)
+	launch := kubernetesLaunch(&platformdomain.MonitoringDashboardsLaunch{ServerID: "c1", EndpointServerIDs: []string{"w1", "w2"}},
+		map[string]any{"swallow_amd_gpu_operator_state": "present"})
+	launch.Spec = kubernetesSpec(map[string]any{kubernetes.SettingNodeProblemDetector: map[string]any{"enabled": true}})
+	steps := preparedKubernetes(t, launcher, launch).workflow.Steps
+
+	detector := findTask(t, steps, nodeProblemDetectorInstallID)
+	if detector.Job != jobConfigureNodeProblemDetector || !slices.Equal(detector.DependsOn, []string{gpuOperatorStepID}) ||
+		!slices.Equal(detector.Targets, serverRefs("c1", "w1", "w2")) || detector.Parameters["playbook"] != nodeProblemDetectorPlaybook {
+		t.Errorf("detector Task = Job %s DependsOn %v Targets %v playbook %v", detector.Job, detector.DependsOn, detector.Targets, detector.Parameters["playbook"])
+	}
+	vars := extraVars(t, detector)
+	if vars[varK0sNodeProblemDetectorControllerID] != "c1" || vars[varK0sNodeProblemDetectorEnabled] != true {
+		t.Errorf("detector vars = controller %v, enabled %v; want c1, true",
+			vars[varK0sNodeProblemDetectorControllerID], vars[varK0sNodeProblemDetectorEnabled])
+	}
+	if grafana := findTask(t, steps, kubernetesGrafanaStepID); !slices.Equal(grafana.DependsOn, []string{nodeProblemDetectorInstallID}) {
+		t.Errorf("Grafana Task DependsOn %v, want the detector", grafana.DependsOn)
+	}
+	if _, ok := workflowJobLabels(testModules(t).software)[jobConfigureNodeProblemDetector]; !ok {
+		t.Errorf("Job %s has no label", jobConfigureNodeProblemDetector)
+	}
+}
+
+// A spec that turns the detector off over an applied spec that had it removes it, right after the
+// health gate when there is no GPU Operator; a Platform that never had it, or a deployment not
+// written from a spec, gets no detector Job.
+func TestKubernetesDeploymentRemovesTheNodeProblemDetectorOnlyWhenItWasApplied(t *testing.T) {
+	launcher := kubernetesGrafanaLauncher(t)
+	launch := kubernetesLaunch(nil, nil)
+	launch.Spec = kubernetesSpec(map[string]any{})
+	launch.Platform.Status.Applied = kubernetesSpec(map[string]any{kubernetes.SettingNodeProblemDetector: true})
+	steps := preparedKubernetes(t, launcher, launch).workflow.Steps
+
+	removal := findTask(t, steps, nodeProblemDetectorRemoveID)
+	if !slices.Equal(removal.DependsOn, []string{"validate-platform"}) || extraVars(t, removal)[varK0sNodeProblemDetectorEnabled] != false {
+		t.Errorf("removal Task = DependsOn %v, enabled %v", removal.DependsOn, extraVars(t, removal)[varK0sNodeProblemDetectorEnabled])
+	}
+	if slices.Contains(taskIDs(steps), nodeProblemDetectorInstallID) {
+		t.Errorf("Tasks %v install the detector the spec turned off", taskIDs(steps))
+	}
+
+	for name, launch := range map[string]platformdomain.DeploymentLaunch{
+		"never had it": func() platformdomain.DeploymentLaunch {
+			launch := kubernetesLaunch(nil, nil)
+			launch.Spec = kubernetesSpec(map[string]any{kubernetes.SettingNodeProblemDetector: false})
+			launch.Platform.Status.Applied = kubernetesSpec(map[string]any{})
+			return launch
+		}(),
+		"no spec": kubernetesLaunch(nil, nil),
+	} {
+		ids := taskIDs(preparedKubernetes(t, launcher, launch).workflow.Steps)
+		if slices.Contains(ids, nodeProblemDetectorInstallID) || slices.Contains(ids, nodeProblemDetectorRemoveID) {
+			t.Errorf("%s: Tasks %v, want no detector Task", name, ids)
+		}
+	}
+}
