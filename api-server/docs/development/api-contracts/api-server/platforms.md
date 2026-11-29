@@ -1014,19 +1014,42 @@ initial controller. `install-node-problem-detector` installs or upgrades the pin
 `swallow-node-problem-detector`:
 
 - A DaemonSet runs the detector's image (`v1.35.1`, pinned by digest and fetched from the Local
-  Repository when the Site uses one) on every node, tolerating every `NoSchedule` and `NoExecute`
-  taint. It names each node by its Kubernetes node name.
+  Repository when the Site uses one) on every node that the AMD GPU checks below do not cover,
+  tolerating every `NoSchedule` and `NoExecute` taint. It names each node by its Kubernetes node
+  name.
 - It runs the detector's upstream kernel monitor (conditions `KernelDeadlock`, `XfsShutdown`,
   `CperHardwareErrorFatal`), filesystem monitor (`ReadonlyFilesystem`), and systemd monitor (events
   only). The detector's metrics port is not scraped.
-- The Task succeeds when every node has a Ready detector pod and carries each of these four
-  condition types. A condition that is `True` (a problem) or `Unknown` does not fail the Task: the
-  Task output lists each one with its node, type, status, reason, and message.
+- The Task succeeds when every node has a Ready pod of the release that covers it, no pod of another
+  release, and carries each of these four condition types. A condition that is `True` (a problem) or
+  `Unknown` does not fail the Task: the Task output lists each one with its node, type, status,
+  reason, and message.
+
+When the Platform's [GPU Operator](#manage-the-gpu-operator) runs with `metricsExporter` on, the
+detector also checks the AMD GPUs of the nodes the operator manages. The GPU Operator's Task
+(during the deploy or a later `configure-gpu-operator` Workflow) installs a second release,
+`node-problem-detector-amd-gpu`, in the same namespace and moves those nodes to it with the node
+label `swallow.dev/node-problem-detector=node-problem-detector-amd-gpu`; that release runs the four
+upstream condition types plus:
+
+| Condition type | Reported from |
+| --- | --- |
+| `AMDGPUHardwareAssertionHwa` | a fatal in-band RAS error with AFID 30, read through the Device Metrics Exporter every 30 seconds |
+| `AMDGPUDeviceInternalError` | a fatal in-band RAS error with AFID 25, read the same way |
+| `AMDGPUUncorrectableEccError` | a non-zero uncorrectable ECC count, read the same way |
+| `AMDGPUKernelCrash` | an `amdgpu` page fault, hang, reset, or RAS error in the kernel log |
+
+A condition read through the exporter is `Unknown` while the exporter cannot be reached. The GPU
+Operator's Task succeeds only when every managed node, and every node it gave back to the first
+release, passes the check above with the types of the release that covers it. Turning
+`metricsExporter`, the GPU Operator, or the detector off gives the nodes back to the first release
+and removes the second release and its four AMD condition types.
 
 Approving the plan that turns it off runs the same Job with `remove-node-problem-detector`, which
-uninstalls the release, deletes the namespace swallow created, and removes those four condition
-types from every node. Uninstalling the Platform removes the detector with the cluster. Node
-conditions do not change a Server's health in swallow.
+uninstalls the release, removes those four condition types from every node, uninstalls any other
+release swallow left in the namespace, removes the node label, and deletes the namespace swallow
+created. Uninstalling the Platform removes the detector with the cluster. Node conditions do not
+change a Server's health in swallow.
 
 The Task fails (`ansible_failed`) with a message that starts with a bracketed code:
 
@@ -1034,7 +1057,9 @@ The Task fails (`ansible_failed`) with a message that starts with a bracketed co
 | --- | --- |
 | `node_problem_detector_unmanaged` | the cluster already runs a Node Problem Detector that swallow did not install; reported before the Task changes anything (not retryable) |
 | `node_problem_detector_chart_mismatch` | the chart archive on the initial controller is not the one this release pins (not retryable) |
-| `node_problem_detector_not_ready` | a node has no Ready detector pod, or lacks one of the condition types, within the timeout; the message names the nodes (retryable) |
+| `node_problem_detector_not_ready` | a node has no Ready pod of the release that covers it, still runs another release's pod, or lacks one of the condition types, within the timeout; the message names the nodes (retryable) |
+
+The GPU Operator's Task reports the same codes for the AMD GPU checks.
 
 ## Container Runtime
 
@@ -1401,6 +1426,9 @@ exporter is turned off), so the same dashboards read it; while the GPU Operator 
 the exporter on, the Site Prometheus scrapes it on every workload member whose GPU Inventory lists
 AMD compute GPUs ([discovery-prometheus.md](discovery-prometheus.md)). Uninstalling removes the `DeviceConfig`, the Helm release,
 the node labels, the DRA links, and the amdgpu loader; the Platform stays `active`.
+With the Platform's [Node Problem Detector](#node-problem-detector) and `metricsExporter` both on,
+the Task finally installs the detector's AMD GPU checks on the managed nodes, and removes them when
+either is off; it reports the detector's codes listed there.
 
 `gpuOperator.state` follows the Task: `installing` / `uninstalling` while it waits or runs,
 `ready` / `absent` when it succeeds, and `failed` when it fails, needs attention, or is canceled.
@@ -1774,7 +1802,8 @@ transport/auth failures return `provider_unavailable`; provider rejection return
   and installs or removes the [Node Problem Detector](#node-problem-detector) with it. A create or spec
   write whose `nodeProblemDetector` is neither a boolean nor `{ "enabled": <boolean> }` is now
   `400 validation_error`; before, the field was ignored.
-- Since 2026-11-16 `status.realizingChange` names what `status.realizingWorkflowId` carries out
+- Since 2026-11-30 the GPU Operator's Task also installs or removes the Node Problem Detector's AMD
+  GPU checks (additive behavior, no new field) and may fail with the detector's codes.- Since 2026-11-16 `status.realizingChange` names what `status.realizingWorkflowId` carries out
   (additive); it is `null` for a Workflow started before the field existed.
 - Since 2026-11-16 adding Slurm compute members runs a `scale-out-slurm` Workflow that installs and
   validates only them, and the Platform stays `active` (it used to run a `configure-slurm` Workflow over

@@ -1,0 +1,42 @@
+---
+# Runs on the controller after every managed node's exporter answers (state present, with the
+# detector and the exporter on). Installs the release with AMD's checks, hands it exactly the
+# managed nodes, and proves it runs and reports on them; a node that stopped being managed goes
+# back to the base release, which must then run there.
+
+- name: Read the AMD GPU checks
+  # Resolved here, so the shared role receives the content rather than lookups it would resolve
+  # against its own files.
+  ansible.builtin.set_fact:
+    amd_gpu_operator_npd_files:
+      amdgpu-health.json: "{{ lookup('ansible.builtin.file', 'npd-amdgpu-health.json') }}"
+      amdgpu-kmsg.json: "{{ lookup('ansible.builtin.file', 'npd-amdgpu-kmsg.json') }}"
+    amd_gpu_operator_npd_chart_values: "{{ amd_gpu_operator_npd_values }}"
+
+- name: Install or upgrade the release with the AMD GPU checks
+  ansible.builtin.include_role:
+    name: node_problem_detector
+    tasks_from: release
+  vars:
+    node_problem_detector_release: "{{ amd_gpu_operator_npd_release }}"
+    node_problem_detector_release_log_monitors: [/custom-config/amdgpu-kmsg.json]
+    node_problem_detector_release_custom_plugin_monitors: [/custom-config/amdgpu-health.json]
+    node_problem_detector_release_definitions: "{{ amd_gpu_operator_npd_files }}"
+    node_problem_detector_release_extra_args: "{{ amd_gpu_operator_npd_extra_args }}"
+    node_problem_detector_release_values: "{{ amd_gpu_operator_npd_chart_values }}"
+
+- name: Hand the managed nodes to the release
+  ansible.builtin.include_role:
+    name: node_problem_detector
+    tasks_from: cover
+  vars:
+    node_problem_detector_release: "{{ amd_gpu_operator_npd_release }}"
+    node_problem_detector_cover_nodes: "{{ amd_gpu_operator_desired_nodes }}"
+
+- name: Prove the detector runs and reports on the managed nodes and on those that left
+  ansible.builtin.include_role:
+    name: node_problem_detector
+    tasks_from: verify
+  vars:
+    node_problem_detector_verify_nodes: "{{ amd_gpu_operator_desired_nodes + node_problem_detector_handed_back }}"
+    node_problem_detector_release_conditions: "{{ {amd_gpu_operator_npd_release: amd_gpu_operator_npd_conditions} }}"

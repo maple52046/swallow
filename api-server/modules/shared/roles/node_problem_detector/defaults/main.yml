@@ -1,0 +1,76 @@
+---
+# A Kubernetes Platform's Node Problem Detector (platform-deployment.md §2.3.4): releases of the
+# pinned deliveryhero Helm chart in one namespace, installed with the shared pinned helm from a
+# controller. Every node runs exactly one release: the base release, unless the node carries
+# node_problem_detector_coverage_label, whose value names the release that covers it instead. A
+# module that adds checks for some nodes installs its own release (tasks_from release) and hands
+# it those nodes (tasks_from cover); the base release leaves a node as soon as it is labelled.
+# Callers run the shared helm role first and include the task files below:
+#   preflight         refuse a detector Swallow did not install; changes nothing
+#   release           install or upgrade node_problem_detector_release
+#   cover             label exactly node_problem_detector_cover_nodes for node_problem_detector_release
+#   verify            prove a detector runs and reports on the nodes, and report what it found
+#   remove            uninstall node_problem_detector_release and delete its conditions
+#   remove_namespace  uninstall what is left, unlabel every node, and delete the namespace
+
+node_problem_detector_kubectl: /usr/local/bin/k0s kubectl
+# k0s writes the cluster-admin kubeconfig here on every controller; helm reads it.
+node_problem_detector_kubeconfig: /var/lib/k0s/pki/admin.conf
+node_problem_detector_helm: "{{ helm_binary }}"
+node_problem_detector_helm_env:
+  KUBECONFIG: "{{ node_problem_detector_kubeconfig }}"
+node_problem_detector_home: /usr/local/lib/swallow/node-problem-detector
+node_problem_detector_namespace: swallow-node-problem-detector
+node_problem_detector_base_release: node-problem-detector
+node_problem_detector_coverage_label: swallow.dev/node-problem-detector
+node_problem_detector_owner_label: app.kubernetes.io/managed-by
+node_problem_detector_owner_value: swallow
+# The chart labels its pods with its name and the release.
+node_problem_detector_pod_selector: app.kubernetes.io/name=node-problem-detector
+
+# The chart archive ships with the role (files/node-problem-detector-<version>.tgz, pulled from
+# oci://ghcr.io/deliveryhero/helm-charts/node-problem-detector). The image is the chart's default
+# release, pinned by digest so the cluster never resolves a tag; the chart renders the tag as given,
+# so the tag carries the digest. The kubernetes module declares it.
+node_problem_detector_chart_version: 2.4.2
+node_problem_detector_chart_sha256: a171b0a1077927255bafb02e8b263b8cd241c2a193325f1a8050f0db47b22a8b
+node_problem_detector_chart: "{{ node_problem_detector_home }}/charts/node-problem-detector-{{ node_problem_detector_chart_version }}.tgz"
+node_problem_detector_image:
+  repository: registry.k8s.io/node-problem-detector/node-problem-detector
+  tag: v1.35.1
+  sha256: c380751accc5e15973f7bf98a3725c3c30826b36ae407903c34297be47b73bc6
+
+# The upstream monitors the image ships under /config, which every release runs, and the node
+# condition types they set. journald's systemd monitor sets none and only records events.
+node_problem_detector_log_monitors:
+  - /config/kernel-monitor.json
+  - /config/readonly-monitor.json
+  - /config/systemd-monitor.json
+node_problem_detector_conditions:
+  - KernelDeadlock
+  - XfsShutdown
+  - CperHardwareErrorFatal
+  - ReadonlyFilesystem
+
+# The release a task file acts on, and what that release adds to the upstream monitors: monitor
+# files mounted at /custom-config, the extra detector flags (one string), and chart values the
+# role does not set itself (RBAC rules, volumes).
+node_problem_detector_release: "{{ node_problem_detector_base_release }}"
+node_problem_detector_release_log_monitors: []
+node_problem_detector_release_custom_plugin_monitors: []
+node_problem_detector_release_definitions: {}
+node_problem_detector_release_extra_args: ""
+node_problem_detector_release_values: {}
+# cover: the nodes the release covers; every other node it covered goes back to the base release.
+node_problem_detector_cover_nodes: []
+# verify: the nodes to check (null checks every node), and the condition types each release sets
+# beyond node_problem_detector_conditions.
+node_problem_detector_verify_nodes: null
+node_problem_detector_release_conditions: {}
+# remove: the condition types to delete from the nodes.
+node_problem_detector_remove_conditions: "{{ node_problem_detector_conditions }}"
+
+# Bounded waits (retries x delay seconds).
+node_problem_detector_wait_retries: 60
+node_problem_detector_wait_delay: 5
+node_problem_detector_helm_timeout: 10m

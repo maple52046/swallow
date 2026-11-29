@@ -1,0 +1,32 @@
+---
+# Runs on the controller after the cluster-level checks, before the operator or its exporter
+# changes, whenever the AMD GPU checks are not wanted: the detector or the exporter is off, or the
+# operator is removed. Hands the nodes back to the base release (which must then run there while
+# the detector stays on), uninstalls the release, and deletes the conditions only it sets.
+# Idempotent: a cluster that never had the release changes nothing.
+
+- name: Hand every node back to the base release
+  ansible.builtin.include_role:
+    name: node_problem_detector
+    tasks_from: cover
+  vars:
+    node_problem_detector_release: "{{ amd_gpu_operator_npd_release }}"
+    node_problem_detector_cover_nodes: []
+
+- name: Prove the base release runs and reports on those nodes
+  ansible.builtin.include_role:
+    name: node_problem_detector
+    tasks_from: verify
+  vars:
+    node_problem_detector_verify_nodes: "{{ node_problem_detector_handed_back }}"
+  when:
+    - amd_gpu_operator_node_problem_detector | bool
+    - node_problem_detector_handed_back | length > 0
+
+- name: Remove the release with the AMD GPU checks and its conditions
+  ansible.builtin.include_role:
+    name: node_problem_detector
+    tasks_from: remove
+  vars:
+    node_problem_detector_release: "{{ amd_gpu_operator_npd_release }}"
+    node_problem_detector_remove_conditions: "{{ amd_gpu_operator_npd_conditions }}"

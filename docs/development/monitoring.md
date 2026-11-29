@@ -228,7 +228,8 @@ Server 的 health 是 swallow 依自己的監控政策做的分類，不是等�
 - **只看 node-exporter**：GPU 與其他 exporter 的狀態不影響 health。
 - **node condition 不影響 health**：Kubernetes Platform 的 Node Problem Detector（[platform-deployment.md](platform-deployment.md)
   §2.3.4）把節點的問題回報成 Kubernetes 的 node condition，給叢集內作用在 node condition 上的元件使用，不是 swallow 的監控
-  資料，所以不改變 Server 的 health。
+  資料，所以不改變 Server 的 health；GPU Operator 的 exporter 開啟時，detector 經 Device Metrics Exporter 回報的 AMD GPU
+  condition 也一樣。
 - **Server 的 SSE stream 不分類 health**：事件中的 health 是 null（未解析），consumer 保留先前讀到的值，需要時重新讀取
   Server（[servers-stream.md](../../api-server/docs/development/api-contracts/api-server/servers-stream.md)）。
 

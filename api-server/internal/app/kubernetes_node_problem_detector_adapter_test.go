@@ -1,10 +1,12 @@
 package app
 
 import (
+	"context"
 	"slices"
 	"testing"
 
 	platformdomain "github.com/maple52046/swallow/internal/core/platform/domain"
+	workflowapp "github.com/maple52046/swallow/internal/core/workflow/application"
 	"github.com/maple52046/swallow/modules/platform/kubernetes"
 )
 
@@ -46,6 +48,42 @@ func TestKubernetesDeploymentComposesTheNodeProblemDetectorBeforeTheGrafana(t *t
 	}
 	if _, ok := workflowJobLabels(testModules(t).software)[jobConfigureNodeProblemDetector]; !ok {
 		t.Errorf("Job %s has no label", jobConfigureNodeProblemDetector)
+	}
+}
+
+// The GPU Operator Task says whether the spec it realizes turns the detector on, in a deployment and
+// in a later GPU Operator change, so the AMD playbook runs its checks only beside the detector.
+func TestGPUOperatorTaskCarriesTheNodeProblemDetectorSetting(t *testing.T) {
+	detectorOn := kubernetesSpec(map[string]any{kubernetes.SettingNodeProblemDetector: map[string]any{"enabled": true}})
+	gpuVars := map[string]any{"swallow_amd_gpu_operator_state": "present"}
+
+	for name, tc := range map[string]struct {
+		spec *platformdomain.PlatformSpec
+		want bool
+	}{
+		"detector on":  {spec: detectorOn, want: true},
+		"detector off": {spec: kubernetesSpec(map[string]any{}), want: false},
+		"no spec":      {want: false},
+	} {
+		launch := kubernetesLaunch(nil, gpuVars)
+		launch.Spec = tc.spec
+		steps := preparedKubernetes(t, kubernetesGrafanaLauncher(t), launch).workflow.Steps
+		if got := extraVars(t, findTask(t, steps, gpuOperatorStepID))[gpuOperatorNodeProblemDetectorVar]; got != tc.want {
+			t.Errorf("deployment, %s: %s = %v, want %v", name, gpuOperatorNodeProblemDetectorVar, got, tc.want)
+		}
+	}
+
+	launcher := gpuOperatorLauncher{operations: kubernetesGrafanaLauncher(t).operations, orchestrations: &workflowapp.WorkflowService{}}
+	platform := &platformdomain.Platform{ID: "plat-1", Name: "lab", Type: platformdomain.PlatformTypeKubernetes, Spec: detectorOn}
+	prepared, err := launcher.PrepareGPUOperator(context.Background(), platformdomain.GPUOperatorLaunch{
+		WorkflowID: "wf-1", Platform: platform, TargetServerIDs: []string{"c1", "w1", "w2"}, TrustedVars: gpuVars, RequestedBy: "admin",
+	})
+	if err != nil {
+		t.Fatalf("PrepareGPUOperator() error = %v", err)
+	}
+	steps := prepared.(*preparedPlatformDeployment).workflow.Steps
+	if got := extraVars(t, findTask(t, steps, gpuOperatorStepID))[gpuOperatorNodeProblemDetectorVar]; got != true {
+		t.Errorf("GPU Operator change: %s = %v, want true", gpuOperatorNodeProblemDetectorVar, got)
 	}
 }
 

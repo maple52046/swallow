@@ -7,7 +7,10 @@
 # load-bearing: the cluster-level checks pass before anything changes, the old allocation mode is
 # switched off before the DRA links are removed, the driver and links are ready before the
 # DeviceConfig starts the operands, and with the metrics exporter on every managed node's exporter
-# answers on its address before the run succeeds. helm and every operator image come from where the
+# answers on its address before the run succeeds. With the Platform's Node Problem Detector on
+# (swallow_amd_gpu_operator_node_problem_detector) and the exporter on, the managed nodes then get
+# the detector's release with AMD's GPU checks; otherwise that release leaves the nodes before the
+# exporter changes. helm and every operator image come from where the
 # run's artifacts come from (swallow_artifacts): helm by its file URL, the images by their own
 # names, which with the Local Repository k0s's containerd resolves through its registry mirrors.
 
@@ -109,6 +112,17 @@
       when:
         - amd_gpu_operator_managed | bool
         - swallow_amd_gpu_operator_metrics_exporter | bool
+
+- name: Run the Node Problem Detector's AMD GPU checks on the managed nodes
+  hosts: amd_gpu_operator_controller
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Install the release with the AMD GPU checks and hand it the managed nodes
+      ansible.builtin.include_role:
+        name: amd_gpu_operator
+        tasks_from: npd_install
+      when: amd_gpu_operator_npd_wanted | bool
 
 - name: Release the OS's automatic package maintenance
   hosts: all

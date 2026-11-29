@@ -1,48 +1,6 @@
 ---
-# The Kubernetes Platform's Node Problem Detector (platform-deployment.md §2.3.4): the deliveryhero
-# Helm chart in the cluster, installed with the shared pinned helm on the initial controller. Intent
-# arrives only as the trusted swallow_k0s_node_problem_detector_* vars; the rest is fixed here.
-
-k0s_node_problem_detector_kubectl: /usr/local/bin/k0s kubectl
-# k0s writes the cluster-admin kubeconfig here on every controller; helm reads it.
-k0s_node_problem_detector_kubeconfig: /var/lib/k0s/pki/admin.conf
-k0s_node_problem_detector_home: /usr/local/lib/swallow/node-problem-detector
-k0s_node_problem_detector_namespace: swallow-node-problem-detector
-k0s_node_problem_detector_release: node-problem-detector
-k0s_node_problem_detector_owner_label: app.kubernetes.io/managed-by
-k0s_node_problem_detector_owner_value: swallow
-# The chart labels its pods with its name and the release; the release tells this one apart from
-# another release of the same chart.
-k0s_node_problem_detector_pod_selector: >-
-  app.kubernetes.io/name=node-problem-detector,app.kubernetes.io/instance={{ k0s_node_problem_detector_release }}
-
-# The chart archive ships with the role (files/node-problem-detector-<version>.tgz, pulled from
-# oci://ghcr.io/deliveryhero/helm-charts/node-problem-detector). The image is the chart's default
-# release, pinned by digest so the cluster never resolves a tag; the chart renders the tag as given,
-# so the tag carries the digest.
-k0s_node_problem_detector_chart_version: 2.4.2
-k0s_node_problem_detector_chart_sha256: a171b0a1077927255bafb02e8b263b8cd241c2a193325f1a8050f0db47b22a8b
-k0s_node_problem_detector_image:
-  repository: registry.k8s.io/node-problem-detector/node-problem-detector
-  tag: v1.35.1
-  sha256: c380751accc5e15973f7bf98a3725c3c30826b36ae407903c34297be47b73bc6
-
-# The upstream monitors the image ships under /config, and the node condition types they set. A
-# node runs the detector and reports when every one of these conditions is on it; journald's
-# systemd monitor sets none and only records events.
-k0s_node_problem_detector_log_monitors:
-  - /config/kernel-monitor.json
-  - /config/readonly-monitor.json
-  - /config/systemd-monitor.json
-k0s_node_problem_detector_conditions:
-  - KernelDeadlock
-  - XfsShutdown
-  - CperHardwareErrorFatal
-  - ReadonlyFilesystem
+# The Kubernetes Platform's Node Problem Detector (platform-deployment.md §2.3.4), built on the
+# shared node_problem_detector role. Intent arrives only as the trusted
+# swallow_k0s_node_problem_detector_* vars.
 
 k0s_node_problem_detector_enabled: "{{ swallow_k0s_node_problem_detector_enabled | default(false) | bool }}"
-
-# Bounded waits (retries x delay seconds).
-k0s_node_problem_detector_wait_retries: 60
-k0s_node_problem_detector_wait_delay: 5
-k0s_node_problem_detector_helm_timeout: 10m

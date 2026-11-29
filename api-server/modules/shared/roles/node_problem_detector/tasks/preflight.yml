@@ -1,0 +1,40 @@
+---
+# Refuses a Node Problem Detector Swallow did not install: two detectors would both set the same
+# condition types on a node and overwrite each other. A DaemonSet is Swallow's when it belongs to
+# a release Swallow installed in its namespace, whichever release that is. Changes nothing.
+
+- name: List the cluster's DaemonSets
+  ansible.builtin.command:
+    cmd: "{{ node_problem_detector_kubectl }} get daemonsets -A -o json"
+  register: node_problem_detector_daemonsets
+  changed_when: false
+
+- name: List the Node Problem Detector releases Swallow installed
+  # A namespace that does not exist yet lists none.
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_helm }} list -a -n {{ node_problem_detector_namespace }}
+      -l swallow-managed=true -o json
+  environment: "{{ node_problem_detector_helm_env }}"
+  register: node_problem_detector_owned_releases
+  changed_when: false
+
+- name: Refuse a Node Problem Detector that Swallow did not install
+  ansible.builtin.fail:
+    msg: >-
+      [node_problem_detector_unmanaged] the DaemonSet {{ node_problem_detector_foreign | join(', ') }}
+      already runs a Node Problem Detector on this cluster. Remove it, or turn nodeProblemDetector off.
+  vars:
+    node_problem_detector_foreign: >-
+      {%- set owned = (node_problem_detector_owned_releases.stdout | default('[]', true) | from_json) | map(attribute='name') | list -%}
+      {%- set found = [] -%}
+      {%- for daemonset in (node_problem_detector_daemonsets.stdout | from_json)['items'] -%}
+      {%- set ours = daemonset.metadata.namespace == node_problem_detector_namespace
+             and (daemonset.metadata.annotations | default({}))['meta.helm.sh/release-name'] | default('') in owned -%}
+      {%- for container in daemonset.spec.template.spec.containers | default([]) if not ours
+             and '/node-problem-detector' in container.image | default('') -%}
+      {%- set _ = found.append(daemonset.metadata.namespace ~ '/' ~ daemonset.metadata.name) -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ found | unique }}
+  when: node_problem_detector_foreign | length > 0

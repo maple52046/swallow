@@ -1,0 +1,10 @@
+---
+# Sets node_problem_detector_values, the chart values of node_problem_detector_release: the upstream
+# monitors, the release's own monitors and flags, and its placement by the coverage label, under the
+# chart values the release adds.
+
+- name: Compose the release's values
+  ansible.builtin.set_fact:
+    node_problem_detector_values: >-
+      {{ lookup('ansible.builtin.template', 'values.yaml.j2') | from_yaml
+         | combine(node_problem_detector_release_values, recursive=True) }}

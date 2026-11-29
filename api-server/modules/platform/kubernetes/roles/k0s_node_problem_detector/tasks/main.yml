@@ -1,35 +1,40 @@
 ---
-# Runs on the initial controller: installs the Node Problem Detector release, or removes it, as
+# Runs on the initial controller: installs the Node Problem Detector's base release, which runs on
+# every node no other release covers, or removes the detector from the cluster, as
 # swallow_k0s_node_problem_detector_enabled says. Removing the Platform's cluster removes the
-# release with it.
+# detector with it.
 
 - name: Install the pinned helm
   ansible.builtin.include_role:
     name: helm
 
-- name: Resolve the run's paths
-  ansible.builtin.set_fact:
-    k0s_node_problem_detector_helm: "{{ helm_binary }}"
-    k0s_node_problem_detector_helm_env:
-      KUBECONFIG: "{{ k0s_node_problem_detector_kubeconfig }}"
-    k0s_node_problem_detector_chart: >-
-      {{ k0s_node_problem_detector_home }}/charts/node-problem-detector-{{ k0s_node_problem_detector_chart_version }}.tgz
-
-- name: Read the deployed release
-  # A namespace without the release answers non-zero, which means it is not installed.
-  ansible.builtin.command:
-    cmd: >-
-      {{ k0s_node_problem_detector_helm }} get metadata {{ k0s_node_problem_detector_release }}
-      -n {{ k0s_node_problem_detector_namespace }} -o json
-  environment: "{{ k0s_node_problem_detector_helm_env }}"
-  register: k0s_node_problem_detector_release_metadata
-  changed_when: false
-  failed_when: false
-
 - name: Install the Node Problem Detector
-  ansible.builtin.include_tasks: install.yml
   when: k0s_node_problem_detector_enabled | bool
+  block:
+    - name: Refuse a Node Problem Detector Swallow did not install
+      ansible.builtin.include_role:
+        name: node_problem_detector
+        tasks_from: preflight
+
+    - name: Install or upgrade the base release
+      ansible.builtin.include_role:
+        name: node_problem_detector
+        tasks_from: release
+
+    - name: Prove the detector runs and reports on every node
+      ansible.builtin.include_role:
+        name: node_problem_detector
+        tasks_from: verify
 
 - name: Remove the Node Problem Detector
-  ansible.builtin.include_tasks: remove.yml
   when: not k0s_node_problem_detector_enabled | bool
+  block:
+    - name: Remove the base release and its conditions
+      ansible.builtin.include_role:
+        name: node_problem_detector
+        tasks_from: remove
+
+    - name: Remove the rest of the detector and its namespace
+      ansible.builtin.include_role:
+        name: node_problem_detector
+        tasks_from: remove_namespace
