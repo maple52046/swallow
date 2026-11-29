@@ -709,6 +709,7 @@ swallow platforms gpu-operator releases                       # AMD GPU Operator
 swallow platforms gpu-operator set plat1 -f gpu-operator.yaml --approve  # install or change the operator
 swallow platforms gpu-operator uninstall plat1 --approve                 # remove it; the platform keeps running
 swallow platforms node-problem-detector enable plat1              # report node problems as node conditions
+swallow platforms node-problem-detector enable plat1 --npd-rules-file rules.yaml   # replace its custom rules
 swallow platforms node-problem-detector disable plat1 --approve   # remove it and the conditions it set
 swallow platforms hardware-counters enable plat1      # turn on Omnistat's GPU hardware counters (today VALUBusy)
 swallow platforms hardware-counters disable plat1     # every compute node runs Omnistat without the counters
@@ -846,7 +847,32 @@ filesystem, as node conditions. A node that already reports a problem does not f
 the `install-node-problem-detector` Task lists it. On a deployed platform,
 `swallow platforms node-problem-detector enable <platformId>` turns it on at once, and `disable`
 proposes a Change Plan that removes it and the node conditions it set (`--approve` approves it with
-the write).
+the write). Both keep the detector's custom rules.
+
+Custom rules are checks of your own that the detector runs next to its built-in ones, each setting
+node conditions of its own (the platforms contract's `nodeProblemDetector.customMonitors`).
+`enable --npd-rules-file rules.yaml` replaces them with the file's list; `[]` removes them. While
+the detector runs, the change deploys it again without a Change Plan: its pods restart and nodes
+keep running. A script rule's scripts run as root in a privileged container on the nodes, so only
+an owner of the platform's Pool or an admin may change the rules; rules edited in the cluster are
+replaced by the next deploy:
+
+```yaml
+- name: nic-link
+  kind: custom-plugin        # or system-log, which matches kmsg, journald, or file lines
+  target: all                # or gpu: only the nodes the GPU Operator's AMD GPU checks cover
+  config:                    # the detector's monitor configuration
+    plugin: custom
+    pluginConfig: {invoke_interval: 30s, timeout: 10s}
+    source: nic-link-monitor
+    conditions: [{type: NicLinkDown, reason: NicLinkUp, message: The NIC link is up}]
+    rules: [{type: permanent, condition: NicLinkDown, reason: NicLinkDown, path: /custom-config/check-nic.sh}]
+  scripts:                   # mounted executable at /custom-config/<name>
+    - name: check-nic.sh
+      content: |
+        #!/bin/sh
+        ip link show eth0 | grep -q "state UP"
+```
 
 With the detector and `gpuOperator.metricsExporter` both on, the GPU Operator's Auto Node
 Remediation is on unless `gpuOperator.autoNodeRemediation: false`: when a node's AMD GPU checks
@@ -854,6 +880,13 @@ report a problem, the operator taints and drains the node, reboots it (not on a 
 from RAM), and tests its GPUs, on its own and outside swallow's workflows. It stays off on a node
 that uses an SR-IOV virtual function. Turning it on or off is a Change Plan, so an `enable` that
 turns it on proposes one too, and `--approve` approves it with the write.
+
+`gpuOperator.remediationMappings` in `gpu-operator.yaml` changes how the operator repairs a node
+condition, or makes it repair one more, such as a custom rule's: each mapping names its
+`nodeCondition` and may set `skipRebootStep`, `physicalActionNeeded`, `notifyRemediationMessage`,
+`recoveryPolicy`, and `validationTestsProfile` (platforms.md "Remediation Mappings"). A
+`gpu-operator set` file without the field, and `gpu-operator uninstall`, keep the stored mappings;
+`remediationMappings: []` removes them. Changing them while remediation runs proposes a Change Plan.
 
 The run then followed the deployment, switched the operator, removed it, and released the
 Servers:

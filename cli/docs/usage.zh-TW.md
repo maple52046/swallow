@@ -679,6 +679,7 @@ swallow platforms gpu-operator releases                       # Swallow 提供�
 swallow platforms gpu-operator set plat1 -f gpu-operator.yaml --approve  # 安裝或調整 operator
 swallow platforms gpu-operator uninstall plat1 --approve                 # 移除 operator，平台照常運作
 swallow platforms node-problem-detector enable plat1              # 把節點問題回報成 node condition
+swallow platforms node-problem-detector enable plat1 --npd-rules-file rules.yaml   # 取代它的自訂規則
 swallow platforms node-problem-detector disable plat1 --approve   # 移除它與它設下的 condition
 swallow platforms hardware-counters enable plat1      # 開啟 Omnistat 的 GPU hardware counters（目前收集 VALUBusy）
 swallow platforms hardware-counters disable plat1     # 每台 compute node 改跑不含 counters 的 Omnistat
@@ -792,12 +793,40 @@ network 上以 port `5001` 執行，由 Site 的 Prometheus 收集，Grafana 也
 `nodeProblemDetector: true`（預設關閉，不需要 GPU）時，Node Problem Detector 在每個節點上執行，把 kernel 與檔案系統的
 問題（例如 kernel deadlock 或唯讀的檔案系統）回報成 node condition。已經回報問題的節點不會讓部署失敗，
 `install-node-problem-detector` Task 會列出它。已部署的平台以 `swallow platforms node-problem-detector enable <platformId>`
-立即開啟它；`disable` 會提出一份 Change Plan，移除它與它設下的 node condition（`--approve` 在寫入時一併核准）。
+立即開啟它；`disable` 會提出一份 Change Plan，移除它與它設下的 node condition（`--approve` 在寫入時一併核准）。兩者都會保留偵測器的自訂規則。
+
+自訂規則是你自己寫的檢查，偵測器會在內建檢查之外執行它們，每條規則設下自己的 node condition（平台契約的
+`nodeProblemDetector.customMonitors`）。`enable --npd-rules-file rules.yaml` 以檔案裡的清單取代它們；`[]` 會移除它們。偵測器
+執行中時，變更會不經 Change Plan 重新部署偵測器：它的 pod 會重啟，節點照常運作。腳本規則的腳本以 root 身分在節點上的
+privileged container 裡執行，所以只有平台所屬 Pool 的 owner 或 admin 可以修改規則；在叢集裡直接改的規則會在下次部署時被取代：
+
+```yaml
+- name: nic-link
+  kind: custom-plugin        # 或 system-log：比對 kmsg、journald 或檔案的內容
+  target: all                # 或 gpu：只在 GPU Operator 的 AMD GPU 檢查涵蓋的節點上
+  config:                    # 偵測器的 monitor 設定
+    plugin: custom
+    pluginConfig: {invoke_interval: 30s, timeout: 10s}
+    source: nic-link-monitor
+    conditions: [{type: NicLinkDown, reason: NicLinkUp, message: The NIC link is up}]
+    rules: [{type: permanent, condition: NicLinkDown, reason: NicLinkDown, path: /custom-config/check-nic.sh}]
+  scripts:                   # 以可執行檔掛在 /custom-config/<name>
+    - name: check-nic.sh
+      content: |
+        #!/bin/sh
+        ip link show eth0 | grep -q "state UP"
+```
 
 偵測器與 `gpuOperator.metricsExporter` 都開啟時，除非寫了 `gpuOperator.autoNodeRemediation: false`，GPU Operator 的
 Auto Node Remediation 就會開啟：某個節點的 AMD GPU 檢查回報問題時，operator 會自行把節點加上 taint 並 drain、重開機
 （從 RAM 執行的平台不重開機），再測試它的 GPU，這些都在 swallow 的 workflow 之外。使用 SR-IOV virtual function 的節點上
 它維持關閉。開啟或關閉它都是 Change Plan，所以會連帶開啟它的 `enable` 也會提出一份，`--approve` 在寫入時一併核准。
+
+`gpu-operator.yaml` 裡的 `gpuOperator.remediationMappings` 會改變 operator 修復某個 node condition 的方式，或讓它多修復一種，
+例如自訂規則的 condition：每個 mapping 寫出它的 `nodeCondition`，並可設定 `skipRebootStep`、`physicalActionNeeded`、
+`notifyRemediationMessage`、`recoveryPolicy` 與 `validationTestsProfile`（platforms.md「Remediation Mappings」）。沒寫這個欄位的
+`gpu-operator set` 檔案，以及 `gpu-operator uninstall`，都會保留已儲存的 mapping；`remediationMappings: []` 會移除它們。
+remediation 執行中時變更它們會提出一份 Change Plan。
 
 接著追蹤部署、切換 operator、移除 operator，最後 release Server：
 

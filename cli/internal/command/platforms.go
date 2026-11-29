@@ -77,17 +77,26 @@ func platformsGPUOperatorCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return changePlatformSetting(cmd, args[0], "gpuOperator", body)
+			return updatePlatformSetting(cmd, args[0], "gpuOperator", func(current any) (any, error) {
+				return keepRemediationMappings(current, body), nil
+			})
 		},
 	}
-	addFileFlag(set, "GPU Operator settings (enabled, version, allocationMode, draDriverVersion, resourceNaming, nodeLabeller, metricsExporter, autoNodeRemediation)")
+	set.Long += "\n\n" +
+		"remediationMappings changes how Auto Node Remediation repairs each node condition, or makes\n" +
+		"it repair one more, such as a custom rule's (platforms.md \"Remediation Mappings\"). A body\n" +
+		"without it keeps the stored mappings; [] removes them. Changing them while remediation runs\n" +
+		"answers with a Change Plan."
+	addFileFlag(set, "GPU Operator settings (enabled, version, allocationMode, draDriverVersion, resourceNaming, nodeLabeller, metricsExporter, autoNodeRemediation, remediationMappings)")
 	addApproveFlag(set)
 	uninstall := &cobra.Command{
 		Use:   "uninstall <platformId>",
 		Short: "Uninstall the GPU Operator; the platform keeps running (answers with a Change Plan)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return changePlatformSetting(cmd, args[0], "gpuOperator", map[string]any{"enabled": false})
+			return updatePlatformSetting(cmd, args[0], "gpuOperator", func(current any) (any, error) {
+				return keepRemediationMappings(current, map[string]any{"enabled": false}), nil
+			})
 		},
 	}
 	addApproveFlag(uninstall)
@@ -95,43 +104,111 @@ func platformsGPUOperatorCmd() *cobra.Command {
 	return cmd
 }
 
+// keepRemediationMappings returns the gpuOperator setting a write sends: next, with the stored
+// setting's remediationMappings carried over when next is an object that does not name them, so
+// set and uninstall never drop them by omission. Anything else is sent as given for the API to judge.
+func keepRemediationMappings(current, next any) any {
+	stored, _ := current.(map[string]any)
+	written, ok := next.(map[string]any)
+	if !ok || stored["remediationMappings"] == nil {
+		return next
+	}
+	if _, named := written["remediationMappings"]; named {
+		return next
+	}
+	kept := make(map[string]any, len(written)+1)
+	for key, value := range written {
+		kept[key] = value
+	}
+	kept["remediationMappings"] = stored["remediationMappings"]
+	return kept
+}
+
 // platformsNodeProblemDetectorCmd turns the Node Problem Detector of a Kubernetes Platform on or off
-// (platforms.md "Node Problem Detector"). It is the spec's settings.nodeProblemDetector: `enable` and
-// `disable` read the Platform and write its spec back with that setting replaced, at the generation
-// they read. Turning it off answers with a Change Plan; so does turning it on when that also turns
-// the GPU Operator's Auto Node Remediation on. --approve approves either with the write.
+// and sets its custom rules (platforms.md "Node Problem Detector", "Custom Monitors"). It is the
+// spec's settings.nodeProblemDetector: `enable` and `disable` read the Platform and write its spec
+// back with that setting changed, at the generation they read, keeping its custom monitors unless
+// `enable --npd-rules-file` replaces them. Turning it off answers with a Change Plan; so does turning
+// it on when that also turns the GPU Operator's Auto Node Remediation on. --approve approves either
+// with the write.
 func platformsNodeProblemDetectorCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "node-problem-detector",
-		Short: "Turn a Kubernetes platform's Node Problem Detector on or off",
+		Short: "Turn a Kubernetes platform's Node Problem Detector on or off, and set its custom rules",
 		Long: "Turn a Kubernetes platform's Node Problem Detector on or off. The detector runs on every\n" +
 			"node of the cluster and reports kernel and filesystem problems as node conditions.\n\n" +
 			"Either change deploys the platform again; nodes and workloads keep running. Turning it\n" +
 			"off also removes the node conditions it set, so it answers with a Change Plan. Turning it\n" +
 			"on answers with one too when the platform's GPU Operator runs its Device Metrics Exporter\n" +
 			"and leaves autoNodeRemediation to its default: the operator then remediates the nodes the\n" +
-			"detector's AMD GPU checks report.",
+			"detector's AMD GPU checks report. Both keep the detector's custom rules.",
 	}
 	enable := &cobra.Command{
 		Use:   "enable <platformId>",
-		Short: "Install the Node Problem Detector on every node",
-		Args:  cobra.ExactArgs(1),
+		Short: "Install the Node Problem Detector on every node, optionally replacing its custom rules",
+		Long: "Install the Node Problem Detector on every node, or keep it on.\n\n" +
+			"--npd-rules-file replaces the detector's custom rules with a JSON/YAML list of custom\n" +
+			"monitors, the customMonitors of the platforms contract: each has a name, a kind\n" +
+			"(system-log or custom-plugin), a target (all or gpu), config (the detector's monitor\n" +
+			"configuration), and for custom-plugin the scripts it runs, mounted at /custom-config/<name>.\n" +
+			"[] removes them. Changing the rules of a running detector deploys it again without a\n" +
+			"Change Plan. The scripts run as root in a privileged container on the nodes, so only an\n" +
+			"owner of the platform's Pool or an admin may change them; rules edited in the cluster are\n" +
+			"replaced by the next deploy.",
+		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return changePlatformSetting(cmd, args[0], "nodeProblemDetector", map[string]any{"enabled": true})
+			rules, replace, err := readDocumentFlag(cmd, "npd-rules-file")
+			if err != nil {
+				return err
+			}
+			monitors, isList := rules.([]any)
+			if replace && !isList {
+				return fmt.Errorf("--npd-rules-file must hold a list of custom monitors")
+			}
+			return updatePlatformSetting(cmd, args[0], "nodeProblemDetector", func(current any) (any, error) {
+				detector := detectorSetting(current)
+				detector["enabled"] = true
+				switch {
+				case !replace:
+				case len(monitors) == 0:
+					delete(detector, "customMonitors")
+				default:
+					detector["customMonitors"] = monitors
+				}
+				return detector, nil
+			})
 		},
 	}
+	enable.Flags().String("npd-rules-file", "", "JSON/YAML list of custom monitors that replaces the detector's custom rules ('-' for stdin)")
 	addApproveFlag(enable)
 	disable := &cobra.Command{
 		Use:   "disable <platformId>",
 		Short: "Remove the Node Problem Detector and its node conditions (answers with a Change Plan)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return changePlatformSetting(cmd, args[0], "nodeProblemDetector", map[string]any{"enabled": false})
+			return updatePlatformSetting(cmd, args[0], "nodeProblemDetector", func(current any) (any, error) {
+				detector := detectorSetting(current)
+				detector["enabled"] = false
+				return detector, nil
+			})
 		},
 	}
 	addApproveFlag(disable)
 	cmd.AddCommand(enable, disable)
 	return cmd
+}
+
+// detectorSetting reads a stored nodeProblemDetector setting as the object a write sends: the older
+// bare boolean becomes {enabled}, and a missing or other value an empty object.
+func detectorSetting(current any) map[string]any {
+	switch setting := current.(type) {
+	case map[string]any:
+		return setting
+	case bool:
+		return map[string]any{"enabled": setting}
+	default:
+		return map[string]any{}
+	}
 }
 
 // platformsHardwareCountersCmd switches Omnistat's GPU hardware counters (glossary Omnistat Hardware
@@ -178,16 +255,11 @@ func platformsHardwareCountersCmd() *cobra.Command {
 	return cmd
 }
 
-// changePlatformSetting reads a Platform and writes its spec back with one setting replaced, at the
-// generation it read, and prints the result (the Platform and the Change Plan, if any) and what
-// happens to the plan. The calling command registers --approve.
-func changePlatformSetting(cmd *cobra.Command, platformID, key string, value any) error {
-	return updatePlatformSetting(cmd, platformID, key, func(any) (any, error) { return value, nil })
-}
-
-// updatePlatformSetting is changePlatformSetting with the new value computed from the stored one
-// (nil when the spec has no such setting); an error from change refuses the write before anything is
-// sent. Every other part of the spec is written back as read.
+// updatePlatformSetting reads a Platform and writes its spec back with one setting replaced by what
+// change computes from the stored one (nil when the spec has no such setting), at the generation it
+// read, and prints the result (the Platform and the Change Plan, if any) and what happens to the
+// plan. An error from change refuses the write before anything is sent. Every other part of the
+// spec is written back as read. The calling command registers --approve.
 func updatePlatformSetting(cmd *cobra.Command, platformID, key string, change func(current any) (any, error)) error {
 	c, err := newClient()
 	if err != nil {
