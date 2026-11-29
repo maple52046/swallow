@@ -139,6 +139,18 @@ detector 與它設下的 condition 會從每個節點移除。確認對話框就
 **Change Plans** 等待。CLI 以 `swallow platforms node-problem-detector enable` 與 `disable` 做同樣的事。swallow 不會
 接管手動安裝的 Node Problem Detector。
 
+開關下方的 **Custom rules** 列出為這個 Platform 寫的檢查，detector 會在內建檢查之外執行它們；每條規則設下自己的
+node condition，節點正常時為 `False`。**Add rule** 會詢問規則的名稱、種類（**Script** 執行你寫的腳本，**Log pattern**
+比對 kernel log、journald 或檔案的內容）、執行的位置（每個節點，或只在 GPU Operator 的 AMD GPU 檢查涵蓋的 GPU 節點）、
+以 JSON 寫的 detector monitor 設定，以及腳本規則的腳本。規則不能取代內建檢查，也不能沿用它的 condition 類型。detector
+執行中時儲存，會不經 Change Plan 重新佈署它：它的 pod 會重啟，新的 condition 隨之出現；移除規則也會移除它設下的
+condition。detector 關閉時，規則會保留到它再開啟。CLI 以 `swallow platforms node-problem-detector enable --npd-rules-file`
+取代它們。
+
+腳本規則的腳本以 root 身分在節點上的 privileged container 裡執行，所以只有 Platform 所屬 Pool 的 owner 或 admin
+可以修改規則。Pool 的每個成員都讀得到它們，不要在裡面放機密。規則是 Platform spec 的一部分：重新佈署會保留它們，
+直接在叢集裡修改的規則會被取代。
+
 ## Slurm
 
 Slurm workspace 可獨立指派 controller、compute 與 login roles，並依 topology 與 feature

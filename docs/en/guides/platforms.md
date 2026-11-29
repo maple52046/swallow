@@ -184,6 +184,25 @@ on **Change Plans**. The CLI does the same with
 `swallow platforms node-problem-detector enable` and `disable`. swallow does not
 take over a Node Problem Detector that was installed by hand.
 
+Below the switch, **Custom rules** lists checks written for this Platform, which
+the detector runs next to its built-in ones; each sets node conditions of its
+own, `False` while the node is healthy. **Add rule** asks for the rule's name, its
+kind (**Script**, which runs scripts you write, or **Log pattern**, which matches
+kernel log, journald, or file lines), where it runs (every node, or only the GPU
+nodes the GPU Operator's AMD GPU checks cover), the detector's monitor
+configuration as JSON, and for a script rule its scripts. A rule cannot replace a
+built-in check or reuse its condition types. Saving while the detector runs
+deploys it again without a Change Plan: its pods restart and the new conditions
+appear; removing a rule also removes the conditions it set. While the detector is
+off, the rules are kept for when it is turned on. The CLI replaces them with
+`swallow platforms node-problem-detector enable --npd-rules-file`.
+
+A script rule's scripts run as root in a privileged container on the nodes, so
+only an owner of the Platform's Pool or an admin can change the rules. Every
+member of the Pool can read them; keep secrets out of them. The rules are part of
+the Platform's spec: a redeploy keeps them, and a rule edited directly in the
+cluster is replaced.
+
 ## Slurm
 
 The Slurm workspace assigns controller, compute, and login roles independently,
