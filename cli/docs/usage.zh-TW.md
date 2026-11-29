@@ -678,6 +678,8 @@ swallow platforms slurm-requirements set -f slurm-req.yaml
 swallow platforms gpu-operator releases                       # Swallow 提供的 AMD GPU Operator 版本
 swallow platforms gpu-operator set plat1 -f gpu-operator.yaml --approve  # 安裝或調整 operator
 swallow platforms gpu-operator uninstall plat1 --approve                 # 移除 operator，平台照常運作
+swallow platforms node-problem-detector enable plat1              # 把節點問題回報成 node condition
+swallow platforms node-problem-detector disable plat1 --approve   # 移除它與它設下的 condition
 swallow platforms hardware-counters enable plat1      # 開啟 Omnistat 的 GPU hardware counters（目前收集 VALUBusy）
 swallow platforms hardware-counters disable plat1     # 每台 compute node 改跑不含 counters 的 Omnistat
 # Slurm compute 擴縮：節點群組從 Deployment Template 裝機，partition 在群組上排程
@@ -786,6 +788,11 @@ spec:
 節點的 node port `30300` 開放；它經 swallow 讀 Site 的 Prometheus，只顯示這個平台的 Server，平台會有 Monitoring Link
 `Platform Grafana`。`gpuOperator.metricsExporter: true` 時，operator 的 Device Metrics Exporter 在每個 GPU 節點的 host
 network 上以 port `5001` 執行，由 Site 的 Prometheus 收集，Grafana 也會加上它的 GPU dashboards。
+
+`nodeProblemDetector: true`（預設關閉，不需要 GPU）時，Node Problem Detector 在每個節點上執行，把 kernel 與檔案系統的
+問題（例如 kernel deadlock 或唯讀的檔案系統）回報成 node condition。已經回報問題的節點不會讓部署失敗，
+`install-node-problem-detector` Task 會列出它。已部署的平台以 `swallow platforms node-problem-detector enable <platformId>`
+立即開啟它；`disable` 會提出一份 Change Plan，移除它與它設下的 node condition（`--approve` 在寫入時一併核准）。
 
 接著追蹤部署、切換 operator、移除 operator，最後 release Server：
 
