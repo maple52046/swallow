@@ -234,7 +234,13 @@ func addFileFlag(cmd *cobra.Command, usage string) {
 // caller can decide whether the body is required. YAML is a JSON superset, so a
 // JSON file parses too.
 func readBodyFile(cmd *cobra.Command) (any, bool, error) {
-	path, _ := cmd.Flags().GetString("file")
+	return readDocumentFlag(cmd, "file")
+}
+
+// readDocumentFlag is readBodyFile for the JSON/YAML document named by another
+// string flag, for a command that takes a document besides its body.
+func readDocumentFlag(cmd *cobra.Command, flag string) (any, bool, error) {
+	path, _ := cmd.Flags().GetString(flag)
 	if path == "" {
 		return nil, false, nil
 	}
