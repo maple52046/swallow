@@ -304,6 +304,29 @@ test('turning the Node Problem Detector off keeps its custom rules', async ({ pa
   expect(writes.map((settings) => settings.nodeProblemDetector)).toEqual([{ enabled: false, customMonitors: [NIC_RULE] }])
 })
 
+// servers-list.md `membership.conditions`: the Cluster tab shows on each node the conditions membership
+// sync recorded on its Server, and Details lists them.
+test('the Cluster tab shows each node\'s conditions and lists them on request', async ({ page }) => {
+  await installApiFixtures(page)
+  await page.goto('/platforms/platform-a/cluster?site=site-a')
+  const nodes = page.getByRole('table', { name: 'Kubernetes nodes' })
+  const row = (node: string) => nodes.getByRole('row').filter({ hasText: node })
+  await expect(row('gpu-node-01')).toContainText('No problems')
+  await expect(row('gpu-node-02')).toContainText('1 problem')
+  await expect(row('gpu-node-02')).toContainText('AMDGPUUnhealthy')
+  await expect(row('gpu-node-03')).toContainText('None reported')
+  await expect(row('gpu-node-03').getByRole('button', { name: 'Show the conditions of gpu-node-03' })).toHaveCount(0)
+
+  await row('gpu-node-02').getByRole('button', { name: 'Show the conditions of gpu-node-02' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Conditions of gpu-node-02' })
+  await expect(dialog).toContainText('GPU 3 reports uncorrectable ECC errors')
+  await expect(dialog.getByText('FrequentKubeletRestart', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('KernelDeadlock', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('Not reported')).toHaveCount(3)
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(dialog).toHaveCount(0)
+})
+
 // Pool members read the rules, scripts included in the spec, but only those who may change the
 // Platform get the actions.
 test('a member of the Pool reads the custom rules without their actions', async ({ page }) => {

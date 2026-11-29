@@ -1,5 +1,5 @@
 import { expect, type Page, type Route } from 'playwright/test'
-import type { HealthState, Server, ServerHealthCounts } from '@/domain/server/types'
+import type { HealthState, MembershipCondition, Server, ServerHealthCounts } from '@/domain/server/types'
 import type { SoftwareAssignment, SoftwareCatalogEntry } from '@/domain/software/types'
 import { createAccessFixtures, type FixtureIdentity } from './accessFixtures'
 import { createValidationFixtures } from './validationFixtures'
@@ -8,6 +8,30 @@ const now = '2026-08-27T03:00:00Z'
 
 /** The id of the Workflow `controllerWorkflow` seeds; uuid-shaped like the ids the API assigns. */
 export const CONTROLLER_WORKFLOW_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7'
+
+/**
+ * The node conditions membership sync read for platform-a's members: gpu-node-01's detector checks
+ * are all clear, gpu-node-02 reports an unhealthy GPU and one check it could not determine, and
+ * gpu-node-03 reports none (no detector covers it).
+ */
+function memberConditions(ordinal: number): MembershipCondition[] {
+  const condition = (type: string, status: MembershipCondition['status'], reason: string, message: string): MembershipCondition =>
+    ({ type, status, reason, message, lastTransitionTime: now })
+  if (ordinal === 1) {
+    return [
+      condition('KernelDeadlock', 'false', 'KernelHasNoDeadlock', 'kernel has no deadlock'),
+      condition('ReadonlyFilesystem', 'false', 'FilesystemIsNotReadOnly', 'Filesystem is not read-only'),
+    ]
+  }
+  if (ordinal === 2) {
+    return [
+      condition('AMDGPUUnhealthy', 'true', 'AMDGPUUnhealthy', 'GPU 3 reports uncorrectable ECC errors'),
+      { type: 'FrequentKubeletRestart', status: 'unknown', reason: '', message: '', lastTransitionTime: null },
+      condition('KernelDeadlock', 'false', 'KernelHasNoDeadlock', 'kernel has no deadlock'),
+    ]
+  }
+  return []
+}
 
 /**
  * Builds fleet fixtures; Server four deliberately models an unobserved inventory. The stored
@@ -45,7 +69,7 @@ function makeServer(index: number): Server {
       ? { state: 'failed', operationId: 'op-deploy-failed', stepId: 'provision-srv-4', attempt: 1, code: 'deployment_address_unavailable', stage: 'ssh_readiness', statusReason: 'No provider address was observed after OS installation.', startedAt: now, finishedAt: now, updatedAt: now }
       : { state: 'succeeded', operationId: `op-os-${ordinal}`, stepId: `provision-srv-${ordinal}`, attempt: 1, code: '', stage: '', statusReason: '', startedAt: now, finishedAt: now, updatedAt: now },
     provisioning: { state: 'deployed', providerState: 'deployed', powerState: 'on', osSystem: 'ubuntu', distroSeries: '24.04', deployedImageName: 'Ubuntu 24.04 LTS', deployedImageDefaultUser: 'ubuntu', ephemeral: false, hweKernel: 'ga-24.04', locked: false, commissioningStatus: 'passed', testingStatus: 'passed', integrationId: 'maas-a', observedAt: now },
-    membership: ordinal <= 3 ? { platformId: 'platform-a', nodeName: `gpu-node-0${ordinal}`, role: 'control-plane', state: 'ready', observedAt: now } : null,
+    membership: ordinal <= 3 ? { platformId: 'platform-a', nodeName: `gpu-node-0${ordinal}`, role: 'control-plane', state: 'ready', conditions: memberConditions(ordinal), observedAt: now } : null,
     health: ordinal === 4 ? { state: 'down', observedAt: now } : { state: 'up', observedAt: now },
     defaultUser: { user: 'ubuntu', source: 'os_image' },
     absent: false, lastSeenAt: now, createdAt: '2026-08-01T00:00:00Z', updatedAt: now,
@@ -2282,7 +2306,7 @@ export async function installApiFixtures(page: Page, options: FixtureOptions = {
           fqdn: `${hostname}.lab.example`,
           addresses: [`192.168.60.${octet}`],
           membership: member
-            ? { platformId: 'platform-slurm-ha', nodeName: hostname, role: 'main', state: 'idle', observedAt: now }
+            ? { platformId: 'platform-slurm-ha', nodeName: hostname, role: 'main', state: 'idle', conditions: [], observedAt: now }
             : null,
           // Every node's Node Exporter fails its scrape, so the health axis reads "down" for each.
           // Controllers must not surface that monitoring "down" as their operational state.
@@ -4630,6 +4654,7 @@ export async function installApiFixtures(page: Page, options: FixtureOptions = {
           items: [
             { name: 'gpu-node-01', role: 'control-plane', ready: true, unschedulable: false, serverId: 'srv-1', addresses: ['192.168.40.21'], kubeletVersion: 'v1.30.2+k0s', gpu: { allocatable: { 'amd.com/gpu': 8 }, draDevices: 0 } },
             { name: 'gpu-node-02', role: 'worker', ready: true, unschedulable: false, serverId: 'srv-2', addresses: ['192.168.40.22'], kubeletVersion: 'v1.30.2+k0s', gpu: { allocatable: {}, draDevices: 0 } },
+            { name: 'gpu-node-03', role: 'worker', ready: true, unschedulable: false, serverId: 'srv-3', addresses: ['192.168.40.23'], kubeletVersion: 'v1.30.2+k0s', gpu: { allocatable: {}, draDevices: 0 } },
           ],
         })
       }

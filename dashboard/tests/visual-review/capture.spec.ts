@@ -1026,6 +1026,25 @@ test.describe('Kubernetes Node Problem Detector visual review', () => {
     await prepareCapture(page, appearance)
     await capture(page, testInfo, 'gpu-operator-remediation-mapping-dialog', false)
   })
+
+  // servers-list.md `membership.conditions`: the Cluster tab's Conditions column (clear, a present
+  // problem, none reported) and the dialog that lists one node's conditions.
+  test('kubernetes-cluster-member-conditions', async ({ page }, testInfo) => {
+    const appearance = testInfo.project.name.endsWith('-dark') ? 'dark' : 'light'
+    await installApiFixtures(page)
+    await setAppearance(page, appearance)
+
+    await page.goto('/platforms/platform-a/cluster?site=site-a')
+    const nodes = page.getByRole('table', { name: 'Kubernetes nodes' })
+    await expect(nodes.getByText('1 problem')).toBeVisible()
+    await prepareCapture(page, appearance)
+    await capture(page, testInfo, 'kubernetes-cluster-member-conditions')
+
+    await nodes.getByRole('button', { name: 'Show the conditions of gpu-node-02' }).click()
+    await expect(page.getByRole('dialog', { name: 'Conditions of gpu-node-02' })).toBeVisible()
+    await prepareCapture(page, appearance)
+    await capture(page, testInfo, 'kubernetes-cluster-member-conditions-dialog', false)
+  })
 })
 
 /**

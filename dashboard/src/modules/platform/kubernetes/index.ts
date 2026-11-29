@@ -34,11 +34,12 @@ export const kubernetesModule: PlatformModuleUI = {
         workflowId: platform.gpuOperator.lastWorkflowId,
       }]
     : [],
-  // Every explorer route, the reads included, is Pool operate (platforms-kubernetes.md).
+  // Every explorer route, the reads included, is Pool operate (platforms-kubernetes.md). Cluster
+  // also loads the member Servers, whose observed membership carries each node's conditions.
   tabs: [
     { value: 'applications', label: 'Applications', icon: AppWindow, available: explorerAvailable, requiresOperate: true, Content: KubernetesApplicationsTab },
     { value: 'namespaces', label: 'Namespaces', icon: Folders, available: explorerAvailable, requiresOperate: true, Content: KubernetesNamespacesTab },
-    { value: 'cluster', label: 'Cluster', icon: Server, available: explorerAvailable, requiresOperate: true, Content: KubernetesClusterTab },
+    { value: 'cluster', label: 'Cluster', icon: Server, available: explorerAvailable, requiresOperate: true, requiresMembers: true, Content: KubernetesClusterTab },
   ],
   configurationSections: [KubernetesNodeProblemDetectorSection],
   deploy: { icon: Boxes, namePlaceholder: 'lab-k0s', useForm: useKubernetesDeployForm },
