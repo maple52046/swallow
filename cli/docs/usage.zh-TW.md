@@ -794,6 +794,11 @@ network 上以 port `5001` 執行，由 Site 的 Prometheus 收集，Grafana 也
 `install-node-problem-detector` Task 會列出它。已部署的平台以 `swallow platforms node-problem-detector enable <platformId>`
 立即開啟它；`disable` 會提出一份 Change Plan，移除它與它設下的 node condition（`--approve` 在寫入時一併核准）。
 
+偵測器與 `gpuOperator.metricsExporter` 都開啟時，除非寫了 `gpuOperator.autoNodeRemediation: false`，GPU Operator 的
+Auto Node Remediation 就會開啟：某個節點的 AMD GPU 檢查回報問題時，operator 會自行把節點加上 taint 並 drain、重開機
+（從 RAM 執行的平台不重開機），再測試它的 GPU，這些都在 swallow 的 workflow 之外。使用 SR-IOV virtual function 的節點上
+它維持關閉。開啟或關閉它都是 Change Plan，所以會連帶開啟它的 `enable` 也會提出一份，`--approve` 在寫入時一併核准。
+
 接著追蹤部署、切換 operator、移除 operator，最後 release Server：
 
 ```bash
@@ -810,7 +815,7 @@ swallow platforms delete <platformId> --release-servers --approve # 直接 relea
 --approve-on-submit=false`），它們都會改為等待，由 `swallow plans approve <planId>` 開始。
 
 `gpu-operator.yaml` 用來調整已部署平台的 operator；沒寫的欄位採用契約的預設值（預設版本、`single` 資源命名、
-Node Labeller 開啟、Device Metrics Exporter 關閉）。檔案裡不列節點：operator 會納管 Node Feature Discovery
+Node Labeller 開啟、Device Metrics Exporter 關閉、Auto Node Remediation 在適用處開啟）。檔案裡不列節點：operator 會納管 Node Feature Discovery
 判定為 AMD GPU 節點的所有節點。仍有 Pod 使用 AMD GPU 時，切換分配方式會被拒絕。之後用 `swallow workflows get <workflowId>` 追蹤，或用 `swallow platforms get` 看 `gpuOperator.state`：
 
 ```yaml

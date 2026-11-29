@@ -64,10 +64,13 @@ func platformsGPUOperatorCmd() *cobra.Command {
 		Long: "Install or change the GPU Operator from a JSON/YAML settings body.\n\n" +
 			"The body is the gpuOperator setting of the platforms contract: enabled (required),\n" +
 			"version, allocationMode (device-plugin or dra), draDriverVersion, resourceNaming\n" +
-			"(single or mixed), nodeLabeller, and metricsExporter. Omitted fields take the\n" +
-			"documented defaults. No field names nodes: the operator manages every node its Node\n" +
-			"Feature Discovery marks as an AMD GPU node. Switching the allocation mode is refused\n" +
-			"while a Pod still uses an AMD GPU.",
+			"(single or mixed), nodeLabeller, metricsExporter, and autoNodeRemediation. Omitted\n" +
+			"fields take the documented defaults. No field names nodes: the operator manages every\n" +
+			"node its Node Feature Discovery marks as an AMD GPU node. Switching the allocation mode\n" +
+			"is refused while a Pod still uses an AMD GPU.\n\n" +
+			"Omitted, autoNodeRemediation lets the operator taint, drain, reboot, and test a node\n" +
+			"whose AMD GPU checks report a problem whenever metricsExporter and the platform's Node\n" +
+			"Problem Detector are both on; false turns it off. true is refused while either is off.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			body, err := requireBodyFile(cmd)
@@ -77,7 +80,7 @@ func platformsGPUOperatorCmd() *cobra.Command {
 			return changePlatformSetting(cmd, args[0], "gpuOperator", body)
 		},
 	}
-	addFileFlag(set, "GPU Operator settings (enabled, version, allocationMode, draDriverVersion, resourceNaming, nodeLabeller, metricsExporter)")
+	addFileFlag(set, "GPU Operator settings (enabled, version, allocationMode, draDriverVersion, resourceNaming, nodeLabeller, metricsExporter, autoNodeRemediation)")
 	addApproveFlag(set)
 	uninstall := &cobra.Command{
 		Use:   "uninstall <platformId>",
@@ -95,8 +98,8 @@ func platformsGPUOperatorCmd() *cobra.Command {
 // platformsNodeProblemDetectorCmd turns the Node Problem Detector of a Kubernetes Platform on or off
 // (platforms.md "Node Problem Detector"). It is the spec's settings.nodeProblemDetector: `enable` and
 // `disable` read the Platform and write its spec back with that setting replaced, at the generation
-// they read. Turning it on converges at once; turning it off answers with a Change Plan, which
-// --approve approves with the write.
+// they read. Turning it off answers with a Change Plan; so does turning it on when that also turns
+// the GPU Operator's Auto Node Remediation on. --approve approves either with the write.
 func platformsNodeProblemDetectorCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "node-problem-detector",
@@ -104,7 +107,10 @@ func platformsNodeProblemDetectorCmd() *cobra.Command {
 		Long: "Turn a Kubernetes platform's Node Problem Detector on or off. The detector runs on every\n" +
 			"node of the cluster and reports kernel and filesystem problems as node conditions.\n\n" +
 			"Either change deploys the platform again; nodes and workloads keep running. Turning it\n" +
-			"off also removes the node conditions it set, so it answers with a Change Plan.",
+			"off also removes the node conditions it set, so it answers with a Change Plan. Turning it\n" +
+			"on answers with one too when the platform's GPU Operator runs its Device Metrics Exporter\n" +
+			"and leaves autoNodeRemediation to its default: the operator then remediates the nodes the\n" +
+			"detector's AMD GPU checks report.",
 	}
 	enable := &cobra.Command{
 		Use:   "enable <platformId>",
@@ -114,6 +120,7 @@ func platformsNodeProblemDetectorCmd() *cobra.Command {
 			return changePlatformSetting(cmd, args[0], "nodeProblemDetector", map[string]any{"enabled": true})
 		},
 	}
+	addApproveFlag(enable)
 	disable := &cobra.Command{
 		Use:   "disable <platformId>",
 		Short: "Remove the Node Problem Detector and its node conditions (answers with a Change Plan)",
