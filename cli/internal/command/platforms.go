@@ -31,6 +31,7 @@ func newPlatformsCommand() *cobra.Command {
 		platformsSlurmCmd(),
 		platformsSlurmRequirementsCmd(),
 		platformsGPUOperatorCmd(),
+		platformsNodeProblemDetectorCmd(),
 		platformsHardwareCountersCmd(),
 		platformsNodesCmd(),
 		platformsGroupsCmd(),
@@ -88,6 +89,41 @@ func platformsGPUOperatorCmd() *cobra.Command {
 	}
 	addApproveFlag(uninstall)
 	cmd.AddCommand(set, uninstall)
+	return cmd
+}
+
+// platformsNodeProblemDetectorCmd turns the Node Problem Detector of a Kubernetes Platform on or off
+// (platforms.md "Node Problem Detector"). It is the spec's settings.nodeProblemDetector: `enable` and
+// `disable` read the Platform and write its spec back with that setting replaced, at the generation
+// they read. Turning it on converges at once; turning it off answers with a Change Plan, which
+// --approve approves with the write.
+func platformsNodeProblemDetectorCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "node-problem-detector",
+		Short: "Turn a Kubernetes platform's Node Problem Detector on or off",
+		Long: "Turn a Kubernetes platform's Node Problem Detector on or off. The detector runs on every\n" +
+			"node of the cluster and reports kernel and filesystem problems as node conditions.\n\n" +
+			"Either change deploys the platform again; nodes and workloads keep running. Turning it\n" +
+			"off also removes the node conditions it set, so it answers with a Change Plan.",
+	}
+	enable := &cobra.Command{
+		Use:   "enable <platformId>",
+		Short: "Install the Node Problem Detector on every node",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return changePlatformSetting(cmd, args[0], "nodeProblemDetector", map[string]any{"enabled": true})
+		},
+	}
+	disable := &cobra.Command{
+		Use:   "disable <platformId>",
+		Short: "Remove the Node Problem Detector and its node conditions (answers with a Change Plan)",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return changePlatformSetting(cmd, args[0], "nodeProblemDetector", map[string]any{"enabled": false})
+		},
+	}
+	addApproveFlag(disable)
+	cmd.AddCommand(enable, disable)
 	return cmd
 }
 

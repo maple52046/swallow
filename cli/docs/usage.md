@@ -708,6 +708,8 @@ swallow platforms slurm-requirements set -f slurm-req.yaml
 swallow platforms gpu-operator releases                       # AMD GPU Operator versions Swallow ships
 swallow platforms gpu-operator set plat1 -f gpu-operator.yaml --approve  # install or change the operator
 swallow platforms gpu-operator uninstall plat1 --approve                 # remove it; the platform keeps running
+swallow platforms node-problem-detector enable plat1              # report node problems as node conditions
+swallow platforms node-problem-detector disable plat1 --approve   # remove it and the conditions it set
 swallow platforms hardware-counters enable plat1      # turn on Omnistat's GPU hardware counters (today VALUBusy)
 swallow platforms hardware-counters disable plat1     # every compute node runs Omnistat without the counters
 # Slurm compute scaling: node groups install from a Deployment Template, partitions schedule over groups
@@ -837,6 +839,14 @@ Prometheus through swallow and shows only this platform's Servers; the platform 
 Monitoring Link `Platform Grafana`. With `gpuOperator.metricsExporter: true` the operator's Device
 Metrics Exporter runs on each GPU node's host network at port `5001`, where the Site Prometheus
 collects it, and the Grafana adds its GPU dashboards.
+
+With `nodeProblemDetector: true` (default off; it needs no GPU) the Node Problem Detector runs on
+every node and reports kernel and filesystem problems, such as a kernel deadlock or a read-only
+filesystem, as node conditions. A node that already reports a problem does not fail the deploy;
+the `install-node-problem-detector` Task lists it. On a deployed platform,
+`swallow platforms node-problem-detector enable <platformId>` turns it on at once, and `disable`
+proposes a Change Plan that removes it and the node conditions it set (`--approve` approves it with
+the write).
 
 The run then followed the deployment, switched the operator, removed it, and released the
 Servers:
