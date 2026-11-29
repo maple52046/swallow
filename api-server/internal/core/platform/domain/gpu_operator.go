@@ -217,8 +217,9 @@ var (
 	// maps it to 400 validation_error.
 	ErrInvalidGPUOperator = errors.New("invalid GPU operator settings")
 	// ErrGPUOperatorConflict means the request is valid but the Platform's current state does not
-	// allow it (not an active swallow-deployed Kubernetes Platform, nothing to uninstall, or a
-	// policy change that would contradict a managed operator); it maps to 409 conflict.
+	// allow it (not an active swallow-deployed Kubernetes Platform, nothing to uninstall, a policy
+	// change that would contradict a managed operator, or a target that still runs the standalone
+	// exporter the operator's exporter would replace); it maps to 409 conflict.
 	ErrGPUOperatorConflict = errors.New("GPU operator change conflicts with the platform state")
 )
 

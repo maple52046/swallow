@@ -253,6 +253,25 @@ func (a deviceMetricsExporterAssignments) MarkDeviceMetricsExporterRemoved(ctx c
 	return errors.Join(errs...)
 }
 
+// ServersWithDeviceMetricsExporter counts a record in any state but absent: one that is installing
+// or failed may already hold the exporter's port.
+func (a deviceMetricsExporterAssignments) ServersWithDeviceMetricsExporter(ctx context.Context, serverIDs []string) ([]string, error) {
+	var found []string
+	for _, serverID := range serverIDs {
+		existing, err := a.assignments.FindByServerAndKind(ctx, serverID, softwaredomain.KindDeviceMetricsExporter)
+		if errors.Is(err, softwaredomain.ErrAssignmentNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if existing.State != softwaredomain.StateAbsent {
+			found = append(found, serverID)
+		}
+	}
+	return found, nil
+}
+
 // kubernetesMembershipChecker reports whether a Server is a Kubernetes Platform member, which gates
 // the container-runtime software kinds. It reads the Server's membership axis for the platform id
 // and confirms that platform's type is kubernetes; a Slurm member or a non-member is allowed.

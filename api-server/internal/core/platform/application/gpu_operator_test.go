@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -155,6 +156,56 @@ func TestDeployGPUOperatorNeedsAnAMDWorkloadNode(t *testing.T) {
 
 	if _, err := service.Deploy(context.Background(), input); !errors.Is(err, platformdomain.ErrInvalidGPUOperator) {
 		t.Errorf("Deploy without AMD GPUs error = %v, want ErrInvalidGPUOperator", err)
+	}
+}
+
+// The GPU Operator's exporter needs the port the standalone exporter holds, and a target claimed by
+// the Platform can no longer have its standalone exporter uninstalled, so a deployment that turns
+// the operator's exporter on refuses targets that still run the standalone one, before anything is
+// written.
+func TestDeployGPUOperatorExporterRefusesTargetsWithTheStandaloneExporter(t *testing.T) {
+	tests := []struct {
+		name     string
+		exporter bool
+		running  []string
+		refused  bool
+	}{
+		{name: "the operator's exporter on a target with the standalone one", exporter: true, running: []string{"w1"}, refused: true},
+		{name: "the standalone exporter on a controller", exporter: true, running: []string{"c2"}, refused: true},
+		{name: "the operator without its exporter", exporter: false, running: []string{"w1"}},
+		{name: "no standalone exporter", exporter: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			servers := gpuServers()
+			service, launcher, platforms := newDeployHarness(servers...)
+			service.platformService.exporterAssignments = &recordingExporterAssignments{running: tc.running}
+			input := validDeployInput()
+			input.GPUStackOwner = ""
+			input.GPUOperator = &platformdomain.GPUOperatorSettings{Enabled: true, MetricsExporter: tc.exporter}
+
+			_, err := service.Deploy(context.Background(), input)
+			if !tc.refused {
+				if err != nil {
+					t.Fatalf("Deploy: %v", err)
+				}
+				return
+			}
+			if !errors.Is(err, platformdomain.ErrGPUOperatorConflict) {
+				t.Fatalf("Deploy error = %v, want ErrGPUOperatorConflict", err)
+			}
+			for _, server := range servers {
+				if server.ID == tc.running[0] && !strings.Contains(err.Error(), "still runs on "+server.DisplayName()+" ") {
+					t.Errorf("Deploy error = %v, want it to name %s", err, server.DisplayName())
+				}
+			}
+			if !strings.Contains(err.Error(), "uninstall it there first") {
+				t.Errorf("Deploy error = %v, want it to say what to do", err)
+			}
+			if launcher.launched != nil || len(platforms.platforms) != 0 {
+				t.Errorf("Deploy created %d platforms and launched %v, want nothing", len(platforms.platforms), launcher.launched)
+			}
+		})
 	}
 }
 

@@ -75,6 +75,23 @@ func TestDeviceMetricsExporterAssignmentsMarkLiveRecordsAbsent(t *testing.T) {
 	}
 }
 
+// A deployment whose GPU Operator runs its own exporter asks which targets still have the standalone
+// one: every record but an absent one counts, in the order asked.
+func TestDeviceMetricsExporterAssignmentsFindLiveRecords(t *testing.T) {
+	repo := &recordingAssignments{byServer: map[string]*softwaredomain.Assignment{
+		"s1": {ServerID: "s1", Kind: softwaredomain.KindDeviceMetricsExporter, State: softwaredomain.StateFailed},
+		"s2": {ServerID: "s2", Kind: softwaredomain.KindDeviceMetricsExporter, State: softwaredomain.StateAbsent},
+		"s4": {ServerID: "s4", Kind: softwaredomain.KindDeviceMetricsExporter, State: softwaredomain.StateInstalled},
+	}}
+	found, err := (deviceMetricsExporterAssignments{assignments: repo}).ServersWithDeviceMetricsExporter(context.Background(), []string{"s4", "s1", "s2", "s3"})
+	if err != nil {
+		t.Fatalf("ServersWithDeviceMetricsExporter() error = %v", err)
+	}
+	if want := []string{"s4", "s1"}; !slices.Equal(found, want) {
+		t.Errorf("found %v, want %v", found, want)
+	}
+}
+
 // A software Workflow's configure Job is labelled with what it does, since install and uninstall
 // share its name.
 func TestSoftwareWorkflowLabelsItsConfigureJobByDirection(t *testing.T) {

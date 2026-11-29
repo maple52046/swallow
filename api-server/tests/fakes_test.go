@@ -2076,6 +2076,10 @@ func (c *recordingPlatformCleanup) MarkDeviceMetricsExporterRemoved(_ context.Co
 	return nil
 }
 
+func (c *recordingPlatformCleanup) ServersWithDeviceMetricsExporter(context.Context, []string) ([]string, error) {
+	return nil, nil
+}
+
 // acceptingMachinePreparation accepts every provision_os target: the HTTP tests deploy Platforms
 // onto Servers that already run an OS, and provisioning preflight has its own tests.
 type acceptingMachinePreparation struct{}

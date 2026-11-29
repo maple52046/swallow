@@ -133,12 +133,17 @@ type DeviceMetricsExporterRecorder interface {
 // DeviceMetricsExporterAssignments is the software context's record of the exporter on a Platform's
 // Servers (their device-metrics-exporter Software Assignments, decision 068). The Slurm uninstall
 // removes the exporter from every target, so its successful completion marks those records absent
-// through this port; the platform context never reads Software Assignments itself.
+// through this port, and a deployment whose GPU Operator runs its own exporter reads through it which
+// targets still have the standalone one; the platform context never reads Software Assignments
+// itself.
 type DeviceMetricsExporterAssignments interface {
 	// MarkDeviceMetricsExporterRemoved marks the device-metrics-exporter Software Assignment of
 	// every Server in serverIDs absent. A Server without one, or whose one is already absent, is
 	// skipped, so a rerun is a no-op.
 	MarkDeviceMetricsExporterRemoved(ctx context.Context, serverIDs []string) error
+	// ServersWithDeviceMetricsExporter returns the Servers in serverIDs whose
+	// device-metrics-exporter Software Assignment is not absent, in serverIDs' order.
+	ServersWithDeviceMetricsExporter(ctx context.Context, serverIDs []string) ([]string, error)
 }
 
 var (
