@@ -157,6 +157,33 @@ switch, on by default, CPU-only Platforms included: a read-only Grafana in the
 cluster, reached at port 30300 of every workload node (see
 [Monitoring](monitoring.md#a-platforms-own-grafana)).
 
+### Node Problem Detector
+
+The **Features** step also has the **Node Problem Detector** switch, off by default.
+It needs no GPU, so CPU-only Platforms can use it too. Turned on, the
+Kubernetes Node Problem Detector runs on every node, problem nodes included, and
+reports kernel and filesystem problems, such as a kernel deadlock or a read-only
+filesystem, as node conditions (`KernelDeadlock`, `XfsShutdown`,
+`CperHardwareErrorFatal`, `ReadonlyFilesystem`). Anything in the cluster that acts
+on node conditions can then see them. The **Review** step lists it under
+**Monitoring**.
+
+The deployment checks that the detector runs and reports on every node. A node
+that already reports a problem does not fail it: the
+`install-node-problem-detector` Task of the Workflow lists each such node with
+the condition, its status, reason, and message. Node conditions do not change a
+Server's health in swallow, and the Site Prometheus does not collect the detector.
+
+After deployment, the **Node Problem Detector** section of the Platform's
+**Configuration** tab turns it on or off. Turning it on deploys the Platform
+again at once; nodes and workloads keep running. Turning it off is a Change Plan,
+because whatever acts on node conditions then no longer sees node problems: the
+detector and the conditions it set are removed from every node. Confirming the
+dialog approves it and the change starts, unless the safety switch makes it wait
+on **Change Plans**. The CLI does the same with
+`swallow platforms node-problem-detector enable` and `disable`. swallow does not
+take over a Node Problem Detector that was installed by hand.
+
 ## Slurm
 
 The Slurm workspace assigns controller, compute, and login roles independently,
@@ -262,7 +289,7 @@ the arrow keys move between tabs.
 - **Configuration** shows the applied specification, desired generation and drift, Conditions,
   member roles, OS preparation, Integration, module settings, and accelerator contributions.
   It is read-only except for module actions that already have a supported Workflow, such as
-  AMD GPU Operator management, and the Pool: **Platform details** shows the Pool the Platform
+  AMD GPU Operator management and the Node Problem Detector switch, and the Pool: **Platform details** shows the Pool the Platform
   belongs to (N/A when its Servers are in no Pool or in different Pools), and an admin moves
   the Platform with all its Servers to another Pool with the pencil button beside it. The move
   keeps each Server's Zone and changes who may use them at once; the hosts and the Platform
