@@ -121,6 +121,24 @@ port 與指標名稱都和 swallow 管理的其他 Device Metrics Exporter 相�
 Kubernetes workspace 的 **Features** step 也有 **Platform Grafana** 開關，預設開啟，CPU-only 的 Platform 也一樣：
 叢集內的唯讀 Grafana，以每個 workload 節點的 port 30300 開放（見[監控](monitoring.md#platform-自己的-grafana)）。
 
+### Node Problem Detector
+
+**Features** step 也有 **Node Problem Detector** 開關，預設關閉。它不需要 GPU，CPU-only 的 Platform 也能用。
+開啟時，Kubernetes 的 Node Problem Detector 在每個節點上執行（有問題的節點也一樣），把 kernel 與檔案系統的問題
+（例如 kernel deadlock 或唯讀的檔案系統）回報成 node condition（`KernelDeadlock`、`XfsShutdown`、
+`CperHardwareErrorFatal`、`ReadonlyFilesystem`），叢集裡作用在 node condition 上的元件就看得到它們。**Review**
+step 把它列在 **Monitoring** 之下。
+
+佈署會確認 detector 在每個節點上執行並回報。已經回報問題的節點不會讓佈署失敗：Workflow 的
+`install-node-problem-detector` Task 會逐一列出這些節點與 condition、它的 status、reason 與 message。node condition
+不會改變 Server 在 swallow 的 health，Site 的 Prometheus 也不收集 detector。
+
+佈署完成後，Platform **Configuration** 分頁的 **Node Problem Detector** 區塊可以開啟或關閉它。開啟會立即重新佈署
+Platform，節點與 workload 照常運作。關閉是一份 Change Plan，因為作用在 node condition 上的元件之後就看不到節點的問題：
+detector 與它設下的 condition 會從每個節點移除。確認對話框就核准它、變更立即開始，除非安全開關讓它在
+**Change Plans** 等待。CLI 以 `swallow platforms node-problem-detector enable` 與 `disable` 做同樣的事。swallow 不會
+接管手動安裝的 Node Problem Detector。
+
 ## Slurm
 
 Slurm workspace 可獨立指派 controller、compute 與 login roles，並依 topology 與 feature
@@ -197,7 +215,7 @@ controller 與 login node 不能增減：分頁會說明原因，因為移動叢
   network、driver 或 node 設定。
 - **Configuration** 顯示已套用的 specification、desired generation 與 drift、Conditions、member
   roles、OS preparation、Integration、module settings 與 accelerator contributions。除了已有支援
-  Workflow 的 module action（例如 AMD GPU Operator 管理）與 Pool 之外，這一頁是唯讀的：**Platform details**
+  Workflow 的 module action（例如 AMD GPU Operator 管理與 Node Problem Detector 開關）與 Pool 之外，這一頁是唯讀的：**Platform details**
   顯示 Platform 所屬的 Pool（它的 Server 不在任何 Pool 或分屬不同 Pool 時是 N/A），admin 以旁邊的鉛筆按鈕把
   Platform 連同所有 Server 搬到另一個 Pool。搬動時每台 Server 保留原本的 Zone，誰能使用它們立即改變；主機與 Platform
   本身不受影響。這是 Platform 的 Server 換 Pool 的唯一方式。
