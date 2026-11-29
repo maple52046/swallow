@@ -1,10 +1,22 @@
-{% set mappings = [] %}
-{% for condition in amd_gpu_operator_npd_conditions %}
-{% set _ = mappings.append({'nodeCondition': condition} | combine(amd_gpu_operator_remediation_mapping,
-     {'skipRebootStep': amd_gpu_operator_remediation_skip_reboot | bool})) %}
-{% endfor %}
+{#- The spec's mappings are decoded here and nowhere else: text a template renders is not templated
+    again. Each condition the detector's AMD GPU checks set keeps its built-in mapping unless the
+    spec maps it; a spec mapping takes the built-in values for the fields it omits. A node that runs
+    from RAM never reboots. -#}
+{%- set user = (amd_gpu_operator_remediation_user_mappings | b64decode | from_json)
+               if amd_gpu_operator_remediation_user_mappings | length > 0 else [] -%}
+{%- set mapped = user | map(attribute='nodeCondition') | list -%}
+{%- set mappings = [] -%}
+{%- for condition in amd_gpu_operator_npd_conditions if condition not in mapped -%}
+{%- set _ = mappings.append({'nodeCondition': condition} | combine(amd_gpu_operator_remediation_mapping,
+     {'skipRebootStep': amd_gpu_operator_remediation_skip_reboot | bool})) -%}
+{%- endfor -%}
+{%- for mapping in user -%}
+{%- set _ = mappings.append(amd_gpu_operator_remediation_mapping | combine(mapping, recursive=True)
+     | combine({'skipRebootStep': mapping.skipRebootStep | default(false) or amd_gpu_operator_remediation_skip_reboot | bool})) -%}
+{%- endfor %}
 # Rendered by Swallow. The DeviceConfig names this ConfigMap, and the operator reads it as it is:
-# each condition the Node Problem Detector's AMD GPU checks set starts the Workflow it maps to.
+# each condition the Node Problem Detector's AMD GPU checks or a remediation mapping names starts
+# the Workflow it maps to.
 apiVersion: v1
 kind: ConfigMap
 metadata:

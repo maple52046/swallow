@@ -2,6 +2,7 @@ package ansible
 
 import (
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -12,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 // The Kubernetes Platform's Node Problem Detector (platform-deployment.md §2.3.4) is releases of one
@@ -37,12 +40,15 @@ func TestNodeProblemDetectorContentHonoursTheContract(t *testing.T) {
 		},
 		{
 			path:     filepath.Join("roles", "k0s_node_problem_detector", "defaults", "main.yml"),
-			required: []string{"swallow_k0s_node_problem_detector_enabled"},
+			required: []string{"swallow_k0s_node_problem_detector_enabled", "swallow_k0s_node_problem_detector_custom_monitors | default([])"},
 		},
 		{
 			path: filepath.Join("roles", "k0s_node_problem_detector", "tasks", "main.yml"),
 			required: []string{"name: helm", "tasks_from: preflight", "tasks_from: release", "tasks_from: verify",
-				"tasks_from: remove\n", "tasks_from: remove_namespace"},
+				"tasks_from: remove\n", "tasks_from: remove_namespace",
+				"node_problem_detector_custom_monitors: \"{{ k0s_node_problem_detector_custom_monitors }}\"",
+				"tasks_from: prune", "node_problem_detector_prune_conditions: \"{{ node_problem_detector_dropped_conditions }}\"",
+				"node_problem_detector_prune_covered: true"},
 		},
 		{
 			path: filepath.Join(shared, "defaults", "main.yml"),
@@ -57,32 +63,44 @@ func TestNodeProblemDetectorContentHonoursTheContract(t *testing.T) {
 			required: []string{"[node_problem_detector_unmanaged]", "list -a -n {{ node_problem_detector_namespace }}", "-l swallow-managed=true"},
 		},
 		{
-			path: filepath.Join(shared, "tasks", "release.yml"),
+			path:     filepath.Join(shared, "tasks", "release.yml"),
+			required: []string{"[node_problem_detector_chart_mismatch]", "include_tasks: upgrade.yml"},
+		},
+		{
+			path: filepath.Join(shared, "tasks", "upgrade.yml"),
 			required: []string{
-				"[node_problem_detector_chart_mismatch]",
+				"include_tasks: values.yml",
 				"upgrade --install",
+				"-f {{ node_problem_detector_values_file }}",
 				"--labels swallow-managed=true",
 				"--wait --timeout",
-				"include_tasks: values.yml",
+				"rollout restart",
 			},
 		},
 		{
-			path:     filepath.Join(shared, "tasks", "values.yml"),
-			required: []string{"lookup('ansible.builtin.template', 'values.yaml.j2') | from_yaml"},
+			// The values hold the custom monitors' decoded text, which a fact would template again.
+			path:      filepath.Join(shared, "tasks", "values.yml"),
+			required:  []string{"ansible.builtin.template:", "src: values.yaml.j2", "dest: \"{{ node_problem_detector_values_file }}\""},
+			forbidden: []string{"set_fact", "lookup("},
 		},
 		{
 			path:     filepath.Join(shared, "tasks", "verify.yml"),
-			required: []string{"[node_problem_detector_not_ready]"},
+			required: []string{"[node_problem_detector_not_ready]", "node_problem_detector_custom_conditions"},
 		},
 		{
 			path:     filepath.Join(shared, "tasks", "remove.yml"),
-			required: []string{"uninstall {{ node_problem_detector_release }}", "--subresource=status", "'$patch': 'delete'"},
+			required: []string{"uninstall {{ node_problem_detector_release }}", "include_tasks: prune.yml", "swallowCustomConditions"},
+		},
+		{
+			path:     filepath.Join(shared, "tasks", "prune.yml"),
+			required: []string{"--subresource=status", "'$patch': 'delete'"},
 		},
 		{
 			path: filepath.Join(shared, "templates", "values.yaml.j2"),
 			required: []string{
 				"tag: \"{{ node_problem_detector_image.tag }}@sha256:{{ node_problem_detector_image.sha256 }}\"",
 				"effect: NoSchedule", "effect: NoExecute",
+				"monitor.definition | b64decode", "script.content | b64decode", "swallowCustomConditions",
 			},
 			// The chart's default docker monitor reads a log no k0s node writes.
 			forbidden: []string{"docker-monitor"},
@@ -100,6 +118,8 @@ func TestNodeProblemDetectorContentHonoursTheContract(t *testing.T) {
 			required: []string{
 				"swallow_amd_gpu_operator_node_problem_detector",
 				"amd_gpu_operator_npd_release: node-problem-detector-amd-gpu",
+				"swallow_amd_gpu_operator_npd_custom_monitors | default([])",
+				"swallow_amd_gpu_operator_remediation_mappings | default('')",
 			},
 		},
 		{
@@ -116,11 +136,15 @@ func TestNodeProblemDetectorContentHonoursTheContract(t *testing.T) {
 				"node_problem_detector_release_log_monitors: [/custom-config/amdgpu-kmsg.json]",
 				"node_problem_detector_release_custom_plugin_monitors: [/custom-config/amdgpu-health.json]",
 				"node_problem_detector_cover_nodes: \"{{ amd_gpu_operator_desired_nodes }}\"",
+				"node_problem_detector_custom_monitors: \"{{ amd_gpu_operator_npd_custom_monitors }}\"",
+				"tasks_from: prune",
+				"node_problem_detector_prune_nodes: \"{{ node_problem_detector_handed_back }}\"",
 			},
 		},
 		{
-			path:     filepath.Join(amd, "tasks", "npd_remove.yml"),
-			required: []string{"tasks_from: cover", "node_problem_detector_cover_nodes: []", "tasks_from: remove"},
+			path: filepath.Join(amd, "tasks", "npd_remove.yml"),
+			required: []string{"tasks_from: cover", "node_problem_detector_cover_nodes: []", "tasks_from: remove",
+				"node_problem_detector_custom_monitors: \"{{ amd_gpu_operator_npd_custom_monitors }}\"", "node_problem_detector_keep_conditions"},
 		},
 	}
 	for _, tc := range cases {
@@ -230,6 +254,7 @@ func TestNodeProblemDetectorPlacesEachReleaseByTheCoverageLabel(t *testing.T) {
 	// The AMD release gets the inputs npd_install passes (TestNodeProblemDetectorContentHonoursTheContract
 	// pins them), from the AMD role's defaults and files.
 	files := filepath.Join(roleDir(t, "amd_gpu_operator"), "files")
+	rendered := t.TempDir()
 	run := newPlayRun(t, "amd_gpu_operator", `- hosts: localhost
   gather_facts: false
   vars_files:
@@ -238,8 +263,8 @@ func TestNodeProblemDetectorPlacesEachReleaseByTheCoverageLabel(t *testing.T) {
     - ansible.builtin.include_role:
         name: node_problem_detector
         tasks_from: values
-    - ansible.builtin.debug:
-        msg: "BASE={{ node_problem_detector_values | to_json }}"
+      vars:
+        node_problem_detector_values_file: `+filepath.Join(rendered, "base.yaml")+`
     - ansible.builtin.set_fact:
         amd_gpu_operator_npd_files:
           amdgpu-health.json: "{{ lookup('ansible.builtin.file', '`+absPath(t, filepath.Join(files, "npd-amdgpu-health.json"))+`') }}"
@@ -255,14 +280,13 @@ func TestNodeProblemDetectorPlacesEachReleaseByTheCoverageLabel(t *testing.T) {
         node_problem_detector_release_definitions: "{{ amd_gpu_operator_npd_files }}"
         node_problem_detector_release_extra_args: "{{ amd_gpu_operator_npd_extra_args }}"
         node_problem_detector_release_values: "{{ amd_gpu_operator_npd_chart_values }}"
-    - ansible.builtin.debug:
-        msg: "AMD={{ node_problem_detector_values | to_json }}"
+        node_problem_detector_values_file: `+filepath.Join(rendered, "amd.yaml")+`
 `)
 	output, _, failed := run.run(map[string]any{})
 	if failed != 0 {
 		t.Fatalf("the play failed:\n%s", output)
 	}
-	base, amd := debugJSON(t, output, "BASE="), debugJSON(t, output, "AMD=")
+	base, amd := renderedValues(t, filepath.Join(rendered, "base.yaml")), renderedValues(t, filepath.Join(rendered, "amd.yaml"))
 
 	if _, ok := base["nodeSelector"]; ok {
 		t.Errorf("the base release has a nodeSelector %v", base["nodeSelector"])
@@ -326,6 +350,272 @@ func TestNodeProblemDetectorPlacesEachReleaseByTheCoverageLabel(t *testing.T) {
 		// detector must keep running there.
 		t.Errorf("AMD tolerations %s do not tolerate every NoSchedule taint", tolerations)
 	}
+}
+
+// A custom monitor's configuration and scripts reach the release's ConfigMap byte for byte, under
+// names no built-in monitor uses, and Ansible never templates them: a script that looks like Jinja
+// stays text and runs nothing on the controller.
+func TestNodeProblemDetectorRendersCustomMonitorsAsWritten(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "templated")
+	script := "#!/bin/sh\n# 網路介面 {{ lookup('ansible.builtin.pipe', 'touch " + marker + "') }} {% raw %}\nip link show eth0 | grep -q 'state UP'\n"
+	plugin := `{"plugin":"custom","source":"nic-link","conditions":[{"type":"NicLinkDown","reason":"NicLinkUp","message":"{{ up }}"}],` +
+		`"rules":[{"type":"permanent","condition":"NicLinkDown","reason":"NicLinkDown","path":"/custom-config/check-nic-link.sh"}]}`
+	logMonitor := `{"plugin":"kmsg","source":"oom","conditions":[{"type":"OOMKillLoop","reason":"NoOOMKillLoop","message":"ok"}],"rules":[]}`
+	values := filepath.Join(t.TempDir(), "values.yaml")
+	output, failed, _ := newFakeClusterTools(t, nil).runTasks("node_problem_detector", "values", "", map[string]any{
+		"node_problem_detector_values_file": values,
+		"node_problem_detector_custom_monitors": []map[string]any{
+			customMonitorVar("nic-link", "custom-plugin", "all", "NicLinkDown", plugin, [2]string{"check-nic-link.sh", script}),
+			customMonitorVar("oom", "system-log", "all", "OOMKillLoop", logMonitor),
+		},
+	})
+	if failed != 0 {
+		t.Fatalf("the play failed:\n%s", output)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Error("rendering the values ran the script's Jinja on the controller")
+	}
+	rendered := renderedValues(t, values)
+	settings := rendered["settings"].(map[string]any)
+	if got := fmt.Sprint(settings["log_monitors"]); got !=
+		"[/config/kernel-monitor.json /config/readonly-monitor.json /config/systemd-monitor.json /custom-config/custom-oom.json]" {
+		t.Errorf("log_monitors = %s", got)
+	}
+	if got := fmt.Sprint(settings["custom_plugin_monitors"]); got != "[/custom-config/custom-nic-link.json]" {
+		t.Errorf("custom_plugin_monitors = %s", got)
+	}
+	want := map[string]any{"custom-nic-link.json": plugin, "check-nic-link.sh": script, "custom-oom.json": logMonitor}
+	if !reflect.DeepEqual(settings["custom_monitor_definitions"], want) {
+		t.Errorf("custom_monitor_definitions = %q, want %q", settings["custom_monitor_definitions"], want)
+	}
+	if got := fmt.Sprint(rendered["swallowCustomConditions"]); got != "[NicLinkDown OOMKillLoop]" {
+		t.Errorf("swallowCustomConditions = %s", got)
+	}
+}
+
+// The release is upgraded only when it is not deployed with exactly the rendered values or its
+// monitor ConfigMap lost what Swallow renders there; a ConfigMap edited by hand is put back and the
+// detector restarted to reread it. The custom condition types the deployed release recorded and the
+// rendered one no longer sets are reported for deletion, and nothing else the record holds.
+func TestNodeProblemDetectorUpgradesOnlyAReleaseThatDiffers(t *testing.T) {
+	monitors := []map[string]any{
+		customMonitorVar("nic-link", "custom-plugin", "all", "NicLinkDown", `{"plugin":"custom"}`, [2]string{"check.sh", "#!/bin/sh\nexit 0\n"}),
+	}
+	tools := newFakeClusterTools(t, nil)
+	values := filepath.Join(tools.dir, "values.yaml")
+	upgrade := func() (string, []string) {
+		t.Helper()
+		_ = os.Remove(filepath.Join(tools.dir, "calls.log"))
+		output, failed, calls := tools.runTasks("node_problem_detector", "upgrade", `
+    - ansible.builtin.debug:
+        msg: "DROPPED={{ node_problem_detector_dropped_conditions | to_json }}"`, map[string]any{
+			"node_problem_detector_values_file": values, "node_problem_detector_custom_monitors": monitors,
+		})
+		if failed != 0 {
+			t.Fatalf("the play failed:\n%s", output)
+		}
+		return fmt.Sprint(debugJSON(t, output, "DROPPED=")["value"]), calls
+	}
+
+	dropped, calls := upgrade()
+	wantCalls(t, calls, []string{"helm upgrade --install node-problem-detector", "-f " + values}, []string{"rollout", "get configmap"})
+	if dropped != "[]" {
+		t.Errorf("a new release drops %s", dropped)
+	}
+
+	deployed := renderedValues(t, values)
+	definitions := deployed["settings"].(map[string]any)["custom_monitor_definitions"].(map[string]any)
+	tools.answer("helm-metadata.json", map[string]any{"node-problem-detector": map[string]any{
+		"status": "deployed", "version": readRoleDefaults(t, "node_problem_detector")["node_problem_detector_chart_version"]}})
+	tools.answer("helm-values.json", map[string]any{"node-problem-detector": deployed})
+	configMap := func(data map[string]any) {
+		tools.answer("configmaps.json", map[string]any{"node-problem-detector-custom-config": map[string]any{"data": data}})
+	}
+	configMap(definitions)
+	_, calls = upgrade()
+	wantCalls(t, calls, []string{"kubectl -n swallow-node-problem-detector get configmap node-problem-detector-custom-config"},
+		[]string{"upgrade --install", "rollout"})
+
+	added := map[string]any{"added-by-hand.json": "{}"}
+	for name, body := range definitions {
+		added[name] = body
+	}
+	configMap(added)
+	_, calls = upgrade()
+	wantCalls(t, calls, nil, []string{"upgrade --install", "rollout"})
+
+	configMap(map[string]any{"custom-nic-link.json": `{"plugin":"custom","edited":true}`, "check.sh": definitions["check.sh"]})
+	_, calls = upgrade()
+	wantCalls(t, calls, []string{
+		"helm upgrade --install node-problem-detector",
+		"kubectl -n swallow-node-problem-detector rollout restart daemonset/node-problem-detector",
+		"kubectl -n swallow-node-problem-detector rollout status daemonset/node-problem-detector",
+	}, nil)
+
+	configMap(definitions)
+	recorded := map[string]any{"swallowCustomConditions": []string{"OldLinkDown", "NicLinkDown", "{{ lookup('ansible.builtin.pipe', 'id') }}"}}
+	for key, value := range deployed {
+		if key != "swallowCustomConditions" {
+			recorded[key] = value
+		}
+	}
+	tools.answer("helm-values.json", map[string]any{"node-problem-detector": recorded})
+	dropped, calls = upgrade()
+	wantCalls(t, calls, []string{"helm upgrade --install node-problem-detector"}, []string{"rollout"})
+	if dropped != "[OldLinkDown]" {
+		t.Errorf("dropped %s, want [OldLinkDown]", dropped)
+	}
+}
+
+// Pruning deletes the given condition types from the given nodes, or only from those the release
+// covers among them, and leaves every other condition alone.
+func TestNodeProblemDetectorPrunesOnlyTheNodesItIsGiven(t *testing.T) {
+	nodes := map[string]any{"items": []map[string]any{
+		conditionedNode("gpu-01", "node-problem-detector-amd-gpu", "Ready", "NicLinkDown", "GpuLinkDown"),
+		conditionedNode("cpu-01", "", "Ready", "NicLinkDown"),
+		conditionedNode("gpu-02", "node-problem-detector-amd-gpu", "Ready"),
+	}}
+	cases := []struct {
+		name           string
+		vars           map[string]any
+		want, unwanted []string
+	}{
+		{
+			name:     "the base release's nodes",
+			vars:     map[string]any{"node_problem_detector_prune_conditions": []string{"NicLinkDown"}, "node_problem_detector_prune_covered": true},
+			want:     []string{deletePatch("cpu-01", "NicLinkDown")},
+			unwanted: []string{"patch node gpu-"},
+		},
+		{
+			name: "the AMD release's nodes",
+			vars: map[string]any{"node_problem_detector_release": "node-problem-detector-amd-gpu",
+				"node_problem_detector_prune_conditions": []string{"NicLinkDown", "GpuLinkDown"}, "node_problem_detector_prune_covered": true},
+			want:     []string{deletePatch("gpu-01", "NicLinkDown", "GpuLinkDown")},
+			unwanted: []string{"patch node cpu-01", "patch node gpu-02"},
+		},
+		{
+			name:     "the nodes given",
+			vars:     map[string]any{"node_problem_detector_prune_nodes": []string{"cpu-01"}, "node_problem_detector_prune_conditions": []string{"NicLinkDown"}},
+			want:     []string{deletePatch("cpu-01", "NicLinkDown")},
+			unwanted: []string{"patch node gpu-"},
+		},
+		{
+			name:     "nothing to delete",
+			vars:     map[string]any{"node_problem_detector_prune_conditions": []string{}},
+			unwanted: []string{"get nodes", "patch"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			output, failed, calls := newFakeClusterTools(t, map[string]any{"nodes.json": nodes}).runTasks("node_problem_detector", "prune", "", tc.vars)
+			if failed != 0 {
+				t.Fatalf("the play failed:\n%s", output)
+			}
+			wantCalls(t, calls, tc.want, tc.unwanted)
+		})
+	}
+}
+
+// Removing a release also deletes the condition types of its custom monitors and those it recorded
+// setting, except the ones the base release still sets; a recorded entry that is not a condition
+// type is ignored.
+func TestNodeProblemDetectorRemovesItsCustomConditions(t *testing.T) {
+	base := []string{"KernelDeadlock", "XfsShutdown", "CperHardwareErrorFatal", "ReadonlyFilesystem"}
+	nodes := map[string]any{"items": []map[string]any{conditionedNode("gpu-01", "node-problem-detector-amd-gpu",
+		append([]string{"Ready"}, append(base, "NicLinkDown", "GpuLinkDown", "OldLinkDown", "AMDGPUKernelCrash")...)...)}}
+	monitors := []map[string]any{
+		customMonitorVar("nic-link", "custom-plugin", "all", "NicLinkDown", "{}"),
+		customMonitorVar("gpu-link", "custom-plugin", "gpu", "GpuLinkDown", "{}"),
+	}
+	recorded := map[string]any{"swallowCustomConditions": []string{"OldLinkDown", "{{ lookup('ansible.builtin.pipe', 'id') }}"}}
+	answers := func() map[string]any {
+		return map[string]any{
+			"nodes.json": nodes,
+			"helm-metadata.json": map[string]any{"node-problem-detector": map[string]any{"status": "deployed"},
+				"node-problem-detector-amd-gpu": map[string]any{"status": "deployed"}},
+			"helm-values.json": map[string]any{"node-problem-detector": recorded, "node-problem-detector-amd-gpu": recorded},
+			"pods.json": map[string]any{"items": []map[string]any{{
+				"metadata": map[string]any{"name": "npd-gpu-01", "labels": map[string]any{"app.kubernetes.io/instance": "node-problem-detector"}},
+				"spec":     map[string]any{"nodeName": "gpu-01"},
+				"status":   map[string]any{"conditions": []map[string]any{{"type": "Ready", "status": "True"}}},
+			}}},
+		}
+	}
+
+	t.Run("the base release", func(t *testing.T) {
+		output, failed, calls := newFakeClusterTools(t, answers()).runTasks("node_problem_detector", "remove", "", map[string]any{
+			"node_problem_detector_custom_monitors": monitors[:1],
+		})
+		if failed != 0 {
+			t.Fatalf("the play failed:\n%s", output)
+		}
+		wantCalls(t, calls, []string{deletePatch("gpu-01", append(base, "NicLinkDown", "OldLinkDown")...)}, nil)
+	})
+
+	for _, detector := range []bool{true, false} {
+		t.Run(fmt.Sprintf("the AMD checks, detector on %v", detector), func(t *testing.T) {
+			output, failed, calls := newFakeClusterTools(t, answers()).runTasks("amd_gpu_operator", "npd_remove", "", map[string]any{
+				"amd_gpu_operator_node_problem_detector": detector, "amd_gpu_operator_npd_custom_monitors": monitors,
+			})
+			if failed != 0 {
+				t.Fatalf("the play failed:\n%s", output)
+			}
+			deletes := []string{"GpuLinkDown", "OldLinkDown", "AMDGPUKernelCrash"}
+			if !detector {
+				deletes = append([]string{"NicLinkDown"}, deletes...)
+			}
+			wantCalls(t, calls, []string{deletePatch("gpu-01", deletes...)}, []string{"KernelDeadlock"})
+		})
+	}
+}
+
+// customMonitorVar renders a custom monitor the way the launcher passes it: its configuration and
+// each script's content base64-encoded.
+func customMonitorVar(name, kind, target, condition, definition string, scripts ...[2]string) map[string]any {
+	encoded := []map[string]any{}
+	for _, script := range scripts {
+		encoded = append(encoded, map[string]any{"name": script[0], "content": base64.StdEncoding.EncodeToString([]byte(script[1]))})
+	}
+	return map[string]any{"name": name, "kind": kind, "target": target, "conditions": []string{condition},
+		"definition": base64.StdEncoding.EncodeToString([]byte(definition)), "scripts": encoded}
+}
+
+// renderedValues reads the chart values a play rendered.
+func renderedValues(t *testing.T, path string) map[string]any {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var values map[string]any
+	if err := yaml.Unmarshal(raw, &values); err != nil {
+		t.Fatalf("%s: %v\n%s", path, err, raw)
+	}
+	return values
+}
+
+// conditionedNode is a node the release covers (the base release when release is empty) that
+// carries the condition types, each True.
+func conditionedNode(name, release string, conditions ...string) map[string]any {
+	labels := map[string]any{}
+	if release != "" {
+		labels["swallow.dev/node-problem-detector"] = release
+	}
+	var carried []map[string]any
+	for _, condition := range conditions {
+		carried = append(carried, map[string]any{"type": condition, "status": "True"})
+	}
+	return map[string]any{"metadata": map[string]any{"name": name, "labels": labels}, "status": map[string]any{"conditions": carried}}
+}
+
+// deletePatch is the kubectl call that deletes the condition types from the node.
+func deletePatch(node string, conditions ...string) string {
+	var deletes []string
+	for _, condition := range conditions {
+		deletes = append(deletes, fmt.Sprintf(`{"type": %q, "$patch": "delete"}`, condition))
+	}
+	return fmt.Sprintf(`kubectl patch node %s --subresource=status --type=strategic -p {"status": {"conditions": [%s]}}`,
+		node, strings.Join(deletes, ", "))
 }
 
 // A DaemonSet is Swallow's when a release Swallow installed in its namespace owns it, so the base
@@ -661,8 +951,8 @@ func TestNodeProblemDetectorRemovesTheRestWithTheNamespace(t *testing.T) {
 // fakeClusterTools stands in for kubectl and helm on the controller: both answer from JSON files in
 // the run's directory and record their calls. kubectl filters nodes by a -l selector, prints names
 // for a jsonpath output, applies "label node" to its nodes, and answers a get of named CRDs and
-// cluster roles with argo.json and of Argo Workflows with workflows.json; helm answers list, get
-// metadata, and get values per release.
+// cluster roles with argo.json, of Argo Workflows with workflows.json, and of a ConfigMap by name
+// from configmaps.json; helm answers list, get metadata, and get values per release.
 type fakeClusterTools struct {
 	t   *testing.T
 	dir string
@@ -686,6 +976,18 @@ func newFakeClusterTools(t *testing.T, answers map[string]any) *fakeClusterTools
 		}
 	}
 	return &fakeClusterTools{t: t, dir: dir}
+}
+
+// answer replaces the JSON file the fake tools answer from.
+func (f *fakeClusterTools) answer(name string, value any) {
+	f.t.Helper()
+	raw, err := json.Marshal(value)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(f.dir, name), raw, 0o644); err != nil {
+		f.t.Fatal(err)
+	}
 }
 
 // runTasks runs tasks_from of role with vars as the include's parameters, then the extra tasks
@@ -763,6 +1065,9 @@ elif kind.startswith("crd/"):
     print(json.dumps(load("argo.json", {"apiVersion": "v1", "kind": "List", "items": []})))
 elif kind == "workflows.argoproj.io":
     print(json.dumps(load("workflows.json", {"items": []})))
+elif kind == "configmap":
+    found = load("configmaps.json", {}).get(args[args.index("get") + 2])
+    print(json.dumps(found) if found else "")
 else:
     sys.exit(1)
 `

@@ -2,7 +2,8 @@
 # Runs on the controller after the cluster-level checks, before the operator or its exporter
 # changes, whenever the AMD GPU checks are not wanted: the detector or the exporter is off, or the
 # operator is removed. Hands the nodes back to the base release (which must then run there while
-# the detector stays on), uninstalls the release, and deletes the conditions only it sets.
+# the detector stays on), uninstalls the release, and deletes the conditions only it sets: the AMD
+# ones and those of the custom monitors for GPU nodes.
 # Idempotent: a cluster that never had the release changes nothing.
 
 - name: Hand every node back to the base release
@@ -30,3 +31,9 @@
   vars:
     node_problem_detector_release: "{{ amd_gpu_operator_npd_release }}"
     node_problem_detector_remove_conditions: "{{ amd_gpu_operator_npd_conditions }}"
+    node_problem_detector_custom_monitors: "{{ amd_gpu_operator_npd_custom_monitors }}"
+    # The base release sets the custom monitors for every node there while the detector stays on.
+    node_problem_detector_keep_conditions: >-
+      {{ amd_gpu_operator_npd_custom_monitors | selectattr('target', 'equalto', 'all')
+         | map(attribute='conditions') | flatten
+         if amd_gpu_operator_node_problem_detector | bool else [] }}

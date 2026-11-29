@@ -1,7 +1,8 @@
 ---
 # A node is covered by exactly one release: the one its coverage label names, or the base release.
 # The detector runs and reports on a node when the node has a Ready pod of that release, no pod of
-# another release, and carries every condition type that release sets. Only a node where it does
+# another release, and carries every condition type that release sets, the custom monitors' among
+# them. Only a node where it does
 # not run or does not report fails the run: a condition that is True or Unknown is what the
 # detector found, and the run lists each one.
 
@@ -21,7 +22,8 @@
                         | default(node_problem_detector_base_release) -%}
       {%- set _ = coverage.update({node.metadata.name: {
             'release': release,
-            'conditions': node_problem_detector_conditions + node_problem_detector_release_conditions[release] | default([])}}) -%}
+            'conditions': node_problem_detector_conditions + node_problem_detector_custom_conditions
+                          + node_problem_detector_release_conditions[release] | default([])}}) -%}
       {%- endfor -%}
       {{ coverage }}
 

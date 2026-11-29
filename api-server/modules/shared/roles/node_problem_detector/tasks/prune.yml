@@ -1,0 +1,43 @@
+---
+# Deletes node_problem_detector_prune_conditions from node_problem_detector_prune_nodes (every node
+# when null), or only from those among them node_problem_detector_release covers, so nothing that
+# acts on node conditions keeps seeing what no detector reports any more. A running detector puts
+# back a condition it still sets, so a caller prunes only after the release covering the nodes runs
+# without it. Idempotent: a node without the condition is left as it is.
+
+- name: List the cluster's nodes
+  ansible.builtin.command:
+    cmd: "{{ node_problem_detector_kubectl }} get nodes -o json"
+  register: node_problem_detector_prune_read
+  changed_when: false
+  when: node_problem_detector_prune_conditions | length > 0
+
+- name: Delete the conditions from each node
+  # Node conditions merge by type, so a delete directive removes one type and keeps the rest.
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_kubectl }} patch node {{ item.name }} --subresource=status
+      --type=strategic -p {{ {'status': {'conditions': item.deletes}} | to_json | quote }}
+  loop: "{{ node_problem_detector_stale }}"
+  loop_control:
+    label: "{{ item.name }}: {{ item.deletes | map(attribute='type') | join(', ') }}"
+  changed_when: true
+  when: node_problem_detector_prune_conditions | length > 0
+  vars:
+    node_problem_detector_stale: >-
+      {%- set found = [] -%}
+      {%- for node in (node_problem_detector_prune_read.stdout | default('{}', true) | from_json).get('items', [])
+             if (node_problem_detector_prune_nodes is none or node.metadata.name in node_problem_detector_prune_nodes)
+             and (not node_problem_detector_prune_covered | bool
+                  or (node.metadata.labels | default({}))[node_problem_detector_coverage_label]
+                     | default(node_problem_detector_base_release) == node_problem_detector_release) -%}
+      {%- set deletes = [] -%}
+      {%- for condition in node.status.conditions | default([])
+             if condition.type in node_problem_detector_prune_conditions -%}
+      {%- set _ = deletes.append({'type': condition.type, '$patch': 'delete'}) -%}
+      {%- endfor -%}
+      {%- if deletes | length > 0 -%}
+      {%- set _ = found.append({'name': node.metadata.name, 'deletes': deletes}) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ found }}

@@ -4,3 +4,6 @@
 # swallow_k0s_node_problem_detector_* vars.
 
 k0s_node_problem_detector_enabled: "{{ swallow_k0s_node_problem_detector_enabled | default(false) | bool }}"
+# The spec's custom monitors that run on every node, in the form the shared role reads (their text
+# base64-encoded).
+k0s_node_problem_detector_custom_monitors: "{{ swallow_k0s_node_problem_detector_custom_monitors | default([]) }}"

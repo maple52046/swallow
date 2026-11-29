@@ -1,10 +1,11 @@
 ---
-# Sets node_problem_detector_values, the chart values of node_problem_detector_release: the upstream
-# monitors, the release's own monitors and flags, and its placement by the coverage label, under the
-# chart values the release adds.
+# Renders node_problem_detector_values_file, the chart values of node_problem_detector_release: the
+# upstream monitors, the release's own monitors and flags, the custom monitors, and its placement by
+# the coverage label, under the chart values the release adds. The values hold the custom monitors'
+# decoded text, so they are only ever a file the template wrote, never a fact Ansible templates again.
 
-- name: Compose the release's values
-  ansible.builtin.set_fact:
-    node_problem_detector_values: >-
-      {{ lookup('ansible.builtin.template', 'values.yaml.j2') | from_yaml
-         | combine(node_problem_detector_release_values, recursive=True) }}
+- name: Render the release's values
+  ansible.builtin.template:
+    src: values.yaml.j2
+    dest: "{{ node_problem_detector_values_file }}"
+    mode: "0644"

@@ -1,21 +1,35 @@
+{#- The custom monitors' configurations and scripts are decoded here and nowhere else: text a
+    template renders is not templated again, while a fact holding it would be. They join the values
+    as strings, never as YAML text, and the release's chart values are merged in the same render. -#}
+{%- set custom_log_monitors = [] -%}
+{%- set custom_plugin_monitors = [] -%}
+{%- set custom_conditions = [] -%}
+{%- set definitions = {} -%}
+{#- Each definition is a file body in a ConfigMap, so a JSON file Ansible read into a structure is
+    serialized back to text. A custom monitor's file is custom-<name>.json, a name no built-in
+    monitor uses, and its scripts keep their names, none of which ends in .json. -#}
+{%- for name, body in node_problem_detector_release_definitions | dictsort -%}
+{%- set _ = definitions.update({name: body if body is string else body | to_json(indent=2)}) -%}
+{%- endfor -%}
+{%- for monitor in node_problem_detector_custom_monitors -%}
+{%- set file = 'custom-' ~ monitor.name ~ '.json' -%}
+{%- set _ = (custom_log_monitors if monitor.kind == 'system-log' else custom_plugin_monitors).append('/custom-config/' ~ file) -%}
+{%- set _ = custom_conditions.extend(monitor.conditions) -%}
+{%- set _ = definitions.update({file: monitor.definition | b64decode}) -%}
+{%- for script in monitor.scripts -%}
+{%- set _ = definitions.update({script.name: script.content | b64decode}) -%}
+{%- endfor -%}
+{%- endfor -%}
+{%- set body -%}
 image:
   repository: {{ node_problem_detector_image.repository }}
   tag: "{{ node_problem_detector_image.tag }}@sha256:{{ node_problem_detector_image.sha256 }}"
   digest: ""
   pullPolicy: IfNotPresent
 settings:
-  log_monitors: {{ (node_problem_detector_log_monitors + node_problem_detector_release_log_monitors) | to_json }}
-  custom_plugin_monitors: {{ node_problem_detector_release_custom_plugin_monitors | to_json }}
-{% if node_problem_detector_release_definitions %}
-  # Each definition is a file body in a ConfigMap, so a JSON file Ansible read into a structure is
-  # serialized back to text.
-  custom_monitor_definitions:
-{% for name, body in node_problem_detector_release_definitions | dictsort %}
-    {{ name | to_json }}: {{ (body if body is string else body | to_json(indent=2)) | to_json }}
-{% endfor %}
-{% else %}
+  log_monitors: {{ (node_problem_detector_log_monitors + node_problem_detector_release_log_monitors + custom_log_monitors) | to_json }}
+  custom_plugin_monitors: {{ (node_problem_detector_release_custom_plugin_monitors + custom_plugin_monitors) | to_json }}
   custom_monitor_definitions: {}
-{% endif %}
   # The chart joins extraArgs without separators, so every flag is in one element. The detector
   # names the node it patches after the Kubernetes node, which the chart passes as NODE_NAME, not
   # after the host's own name.
@@ -43,3 +57,12 @@ nodeSelector:
 # The detector's Prometheus port stays at the chart default; nothing scrapes it.
 metrics:
   enabled: false
+# Not a chart value: the custom monitors' condition types, so a later run knows which ones the
+# release stopped setting and deletes them from the nodes.
+swallowCustomConditions: {{ custom_conditions | to_json }}
+{%- endset -%}
+# Rendered by Swallow for the release {{ node_problem_detector_release }}.
+{{ body | from_yaml
+   | combine({'settings': {'custom_monitor_definitions': definitions}}, recursive=True)
+   | combine(node_problem_detector_release_values, recursive=True)
+   | to_nice_yaml(indent=2) }}
