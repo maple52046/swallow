@@ -232,6 +232,13 @@ export interface GPUOperatorSettings {
   resourceNaming?: GPUResourceNaming;
   nodeLabeller?: boolean;
   metricsExporter?: boolean;
+  /**
+   * Auto Node Remediation (platforms.md "Auto Node Remediation"). Omitted or null, it is on while
+   * the exporter and the Platform's Node Problem Detector both are, and stays off on a node with an
+   * SR-IOV virtual function; `false` turns it off. `true` is 400 while either is off and fails the
+   * run on such a node, so the dashboard never sends it.
+   */
+  autoNodeRemediation?: boolean | null;
 }
 
 /**

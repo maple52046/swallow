@@ -13,7 +13,7 @@ import { Alert } from '@/presentation/components/ui/alert'
 import { useToast } from '@/presentation/components/toast/toastContext'
 import { useSiteScope } from '@/presentation/contexts/SiteScopeContext'
 import { useKubernetesPlatform } from './KubernetesModuleProvider'
-import { NODE_PROBLEM_DETECTOR_DESCRIPTION, nodeProblemDetectorSwitch } from './nodeProblemDetector'
+import { autoNodeRemediationFollowsDetector, NODE_PROBLEM_DETECTOR_DESCRIPTION, nodeProblemDetectorSwitch } from './nodeProblemDetector'
 
 /**
  * The Node Problem Detector of a Kubernetes Platform (platforms.md "Node Problem Detector"), on the
@@ -23,8 +23,9 @@ import { NODE_PROBLEM_DETECTOR_DESCRIPTION, nodeProblemDetectorSwitch } from './
  * The switch shows the desired spec and the badge what the cluster runs (the applied spec), so a
  * change that is running, waits in a Change Plan, or failed reads as such. Turning it either way
  * asks for confirmation that names what happens on the nodes. Turning it on is non-destructive and
- * starts a redeploy of the Platform; turning it off is destructive, so the confirmation is the
- * approval and the write carries `approve=true`: when the Change Plan policy or a blocker keeps it
+ * starts a redeploy of the Platform, unless the GPU Operator's Auto Node Remediation comes with it;
+ * turning it off is destructive. The confirmation is the approval, so the write always carries
+ * `approve=true`: when the Change Plan policy or a blocker keeps it
  * waiting anyway, a toast says why and the user is taken to Change Plans. The request's error (a
  * `conflict` when the spec changed since it was read) stays in the dialog. The switch is disabled,
  * with the reason as text, while the Platform is not active, a change runs, or the user may not
@@ -43,6 +44,7 @@ export function KubernetesNodeProblemDetectorSection({ platform, canOperate, onC
   const [error, setError] = useState<DisplayedFailure | null>(null)
 
   const detector = nodeProblemDetectorSwitch(platform)
+  const remediation = autoNodeRemediationFollowsDetector(platform.spec)
   const blockedReason = canOperate ? detector.blockedReason : 'Only an owner of the Platform’s Pool or an admin can change this.'
 
   const close = () => {
@@ -106,7 +108,7 @@ export function KubernetesNodeProblemDetectorSection({ platform, canOperate, onC
         open={confirming}
         title={target ? 'Turn on the Node Problem Detector' : 'Turn off the Node Problem Detector'}
         confirmLabel={target ? 'Turn on' : 'Turn off'}
-        destructive={!target}
+        destructive={!target || remediation}
         busy={submitting}
         onCancel={close}
         onConfirm={() => void submit(target)}
@@ -117,6 +119,13 @@ export function KubernetesNodeProblemDetectorSection({ platform, canOperate, onC
               ? `Swallow deploys ${platform.name} again to install the Node Problem Detector on every node. It reports kernel and filesystem problems as node conditions; nodes and workloads keep running.`
               : `Swallow deploys ${platform.name} again to remove the Node Problem Detector and the node conditions it set. Whatever acts on node conditions then no longer sees node problems. Nodes and workloads keep running.`}
           </Text>
+          {remediation && (
+            <Text>
+              {target
+                ? 'The GPU Operator runs its Device Metrics Exporter, so this also turns on Auto Node Remediation: when the detector reports a faulty AMD GPU, the operator drains that node, reboots it unless it runs from RAM, and tests its GPUs, outside Swallow’s workflows. Turn Auto Node Remediation off in the GPU Operator section first if this Platform should not do that.'
+                : 'Auto Node Remediation stops with it: the GPU Operator no longer drains or reboots a node whose AMD GPUs fail.'}
+            </Text>
+          )}
           {!target && <Text>Once the change starts it cannot be undone; turning the detector on again installs it anew.</Text>}
           {error && <Alert status="error" title="The change could not be started"><FailureMessage failure={error} /></Alert>}
         </Stack>

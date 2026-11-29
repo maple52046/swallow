@@ -25,7 +25,8 @@ const UNTOUCHED: GPUOperatorDeployState = { value: DEFAULT_GPU_OPERATOR_FORM, to
 
 /**
  * The review lines of the operator: what a deploy installs, or that it installs nothing. The DRA
- * driver and resource naming each apply to one allocation mode, so only that mode's line is listed.
+ * driver and resource naming each apply to one allocation mode, so only that mode's line is listed;
+ * Auto Node Remediation needs the exporter, so its line comes with the exporter's.
  */
 function gpuOperatorReviewItems(form: GPUOperatorFormValue, releaseVersion: string | undefined, draDriverVersion: string | undefined): DeployReviewItem[] {
   if (!form.enabled) return [{ label: 'AMD GPU Operator', value: 'Not installed' }]
@@ -36,6 +37,9 @@ function gpuOperatorReviewItems(form: GPUOperatorFormValue, releaseVersion: stri
       : { label: 'Resource naming', value: GPU_RESOURCE_NAMING_LABELS[form.resourceNaming] },
     { label: 'Node Labeller', value: form.nodeLabeller ? 'On' : 'Off' },
     { label: 'GPU monitoring', value: form.metricsExporter ? 'Device Metrics Exporter, collected by the Site Prometheus' : 'Off' },
+    ...(form.metricsExporter
+      ? [{ label: 'Auto Node Remediation', value: form.autoNodeRemediation ? 'On while the Node Problem Detector runs' : 'Off' }]
+      : []),
   ]
 }
 

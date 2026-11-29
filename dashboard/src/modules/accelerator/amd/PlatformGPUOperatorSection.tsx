@@ -26,6 +26,7 @@ import { useToast } from '@/presentation/components/toast/toastContext'
 import { useSiteScope } from '@/presentation/contexts/SiteScopeContext'
 import { GPUOperatorOptionsFields } from './GPUOperatorOptionsFields'
 import {
+  autoNodeRemediationAllowed,
   gpuOperatorFormFromPlatform,
   gpuOperatorFormProblem,
   gpuOperatorFormSettings,
@@ -79,6 +80,8 @@ export function PlatformGPUOperatorSection({ platform, members, canOperate, onCh
       const server = serversById.get(assignment.serverId)
       return Boolean(server && hasAMDComputeGPU(server.status.gpus))
     }), [platform.deployment, serversById])
+  // The backend skips the remediation reboot when any target runs from RAM, as these Servers are.
+  const runsFromRAM = members.some((server) => server.status.provisioning?.ephemeral === true)
 
   const blockedReason = platform.origin !== 'deployed'
     ? 'Only a Platform Swallow deployed can have a Swallow-managed GPU Operator.'
@@ -91,7 +94,7 @@ export function PlatformGPUOperatorSection({ platform, members, canOperate, onCh
   const problem = form ? gpuOperatorFormProblem(form, hasAMDGPUWorkload, catalog, null) : null
 
   const openConfigure = () => {
-    setForm(gpuOperatorFormFromPlatform(managed ? operator : null))
+    setForm(gpuOperatorFormFromPlatform(managed ? operator : null, platform.spec))
     setError(null)
     setDialog('configure')
   }
@@ -169,6 +172,14 @@ export function PlatformGPUOperatorSection({ platform, members, canOperate, onCh
                 : [{ label: 'Resource naming', value: GPU_RESOURCE_NAMING_LABELS[operator.resourceNaming] }]),
               { label: 'Node Labeller', value: operator.nodeLabeller ? 'On' : 'Off' },
               { label: 'Device Metrics Exporter', value: operator.metricsExporter ? 'On, collected by the Site Prometheus at port 5001' : 'Off' },
+              ...(operator.metricsExporter
+                ? [{
+                    label: 'Auto Node Remediation',
+                    value: autoNodeRemediationAllowed(platform.spec)
+                      ? `On while the Node Problem Detector runs${runsFromRAM ? ', without the reboot step' : ''}`
+                      : 'Off',
+                  }]
+                : []),
             ]}
           />
         ) : (
@@ -214,6 +225,7 @@ export function PlatformGPUOperatorSection({ platform, members, canOperate, onCh
             releases={releases}
             onRetryReleases={reloadReleases}
             k0sVersion={null}
+            runsFromRAM={runsFromRAM}
             showInstallToggle={false}
             idPrefix="platform-gpu-operator"
           />

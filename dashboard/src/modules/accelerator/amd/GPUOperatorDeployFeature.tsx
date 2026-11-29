@@ -46,6 +46,7 @@ export function GPUOperatorDeployFeature({
           releases={releases}
           onRetryReleases={onRetryReleases}
           k0sVersion={k0sVersion}
+          runsFromRAM={null}
           showInstallToggle={false}
           idPrefix="deploy-gpu-operator"
         />

@@ -5,6 +5,7 @@ import type {
   GPUOperatorSettings,
   GPUResourceNaming,
   PlatformGPUOperator,
+  PlatformSpec,
 } from '@/domain/platform/types'
 
 /**
@@ -21,12 +22,19 @@ export interface GPUOperatorFormValue {
   resourceNaming: GPUResourceNaming
   nodeLabeller: boolean
   metricsExporter: boolean
+  /**
+   * Whether the operator may remediate the nodes the Node Problem Detector's AMD GPU checks report
+   * (platforms.md "Auto Node Remediation"). It takes effect only with `metricsExporter` and the
+   * Platform's Node Problem Detector, which this module cannot read, so `true` leaves the decision
+   * to the API's default rather than asking for it: see gpuOperatorFormSettings.
+   */
+  autoNodeRemediation: boolean
 }
 
 /**
  * The options a new GPU Operator starts from, in the deploy wizard and in the dialog of a Platform
- * without one: the catalog's default release, Device Plugin, single naming, labeller on, and the
- * Device Metrics Exporter on.
+ * without one: the catalog's default release, Device Plugin, single naming, labeller on, the
+ * Device Metrics Exporter on, and Auto Node Remediation left to its default (on where it applies).
  *
  * - `enabled` is false so nothing is installed unless proposed or chosen: the deploy wizard proposes
  *   the operator itself when a selected workload Server has an AMD compute GPU
@@ -44,14 +52,26 @@ export const DEFAULT_GPU_OPERATOR_FORM: GPUOperatorFormValue = {
   resourceNaming: 'single',
   nodeLabeller: true,
   metricsExporter: true,
+  autoNodeRemediation: true,
 }
 
 /**
- * Starts the dialog form from the Platform's recorded settings so a change edits what is there.
- * A Platform without a recorded operator starts from DEFAULT_GPU_OPERATOR_FORM, enabled, so an
- * install proposes the Device Metrics Exporter on.
+ * Whether a Platform's desired spec leaves Auto Node Remediation to its default rather than turning
+ * it off. Only the spec carries the field (the GPU Operator record does not), and only `false`
+ * turns it off; whether it is in effect also depends on the exporter and the Node Problem Detector.
  */
-export function gpuOperatorFormFromPlatform(operator: PlatformGPUOperator | null): GPUOperatorFormValue {
+export function autoNodeRemediationAllowed(spec: PlatformSpec | null): boolean {
+  const operator = spec?.settings.gpuOperator
+  if (operator === null || typeof operator !== 'object' || Array.isArray(operator)) return true
+  return !('autoNodeRemediation' in operator && operator.autoNodeRemediation === false)
+}
+
+/**
+ * Starts the dialog form from the Platform's recorded settings, and Auto Node Remediation from its
+ * desired spec, so a change edits what is there. A Platform without a recorded operator starts from
+ * DEFAULT_GPU_OPERATOR_FORM, enabled, so an install proposes the Device Metrics Exporter on.
+ */
+export function gpuOperatorFormFromPlatform(operator: PlatformGPUOperator | null, spec: PlatformSpec | null): GPUOperatorFormValue {
   if (!operator) return { ...DEFAULT_GPU_OPERATOR_FORM, enabled: true }
   return {
     enabled: true,
@@ -61,6 +81,7 @@ export function gpuOperatorFormFromPlatform(operator: PlatformGPUOperator | null
     resourceNaming: operator.resourceNaming,
     nodeLabeller: operator.nodeLabeller,
     metricsExporter: operator.metricsExporter,
+    autoNodeRemediation: autoNodeRemediationAllowed(spec),
   }
 }
 
@@ -102,7 +123,10 @@ export function gpuOperatorFormProblem(
 /**
  * The request body the form produces (platforms.md "Settings"). Options the user left at the
  * catalog default are omitted so the backend applies the default it documents; the DRA driver
- * version is sent only in DRA mode.
+ * version is sent only in DRA mode. Auto Node Remediation is sent only as `false`, and only with the
+ * exporter it needs: the omitted default turns it on exactly where it applies, whereas `true` is
+ * refused while the Node Problem Detector is off and fails the run on a node with an SR-IOV
+ * virtual function, neither of which the form can see.
  */
 export function gpuOperatorFormSettings(value: GPUOperatorFormValue): GPUOperatorSettings {
   if (!value.enabled) return { enabled: false }
@@ -114,5 +138,6 @@ export function gpuOperatorFormSettings(value: GPUOperatorFormValue): GPUOperato
     resourceNaming: value.resourceNaming,
     nodeLabeller: value.nodeLabeller,
     metricsExporter: value.metricsExporter,
+    ...(value.metricsExporter && !value.autoNodeRemediation ? { autoNodeRemediation: false } : {}),
   }
 }
