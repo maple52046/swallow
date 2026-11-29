@@ -2050,6 +2050,14 @@ components:
             Give the Platform its own read-only Grafana in the cluster, at node port 30300 of the
             workload nodes, showing only its members' series through the Platform metrics gateway.
             Turning it on later is carried out; turning it off after deployment is 409.
+        nodeProblemDetector:
+          description: >-
+            Run the Node Problem Detector on every node of the cluster. A boolean is accepted for
+            `{enabled}`; omitted or null is off. Turning it on later is carried out; turning it off
+            is destructive and goes through a Change Plan.
+          anyOf:
+            - type: boolean
+            - $ref: '#/components/schemas/NodeProblemDetectorSettings'
     SlurmPlatformSettings:
       type: object
       description: >-
@@ -2341,6 +2349,15 @@ components:
               group:
                 type: string
 
+    NodeProblemDetectorSettings:
+      type: object
+      description: >-
+        The Node Problem Detector settings of a Kubernetes Platform; any other field is 400.
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+          description: True installs or keeps the detector; false removes it.
     GPUOperatorSettings:
       type: object
       description: >-

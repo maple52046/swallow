@@ -1,0 +1,59 @@
+---
+# Install or remove the Kubernetes Platform's Node Problem Detector (platform-deployment.md §2.3.4):
+# the pinned deliveryhero chart in the cluster, a DaemonSet on every node that reports kernel and
+# filesystem problems as node conditions. Intent arrives only through trusted variables:
+#   swallow_k0s_node_problem_detector_controller_id  the controller helm runs on (the initial controller)
+#   swallow_k0s_node_problem_detector_enabled        true installs or keeps it, false removes it
+# The inventory is the Platform's deployment targets. helm and the detector's image come from where
+# the run's artifacts come from (swallow_artifacts): helm by its file URL, the image by its own name,
+# which with the Local Repository k0s's containerd resolves through its registry mirrors.
+# Idempotent: a converged cluster reruns with no changes.
+
+- name: Hold the OS's automatic package maintenance
+  hosts: all
+  gather_facts: false
+  roles:
+    - role: package_maintenance_hold
+
+- name: Point every target at the run's artifact sources
+  hosts: all
+  gather_facts: false
+  roles:
+    - role: artifact_sources
+      vars:
+        artifact_sources_containerd: true
+
+- name: Read every target
+  hosts: all
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Refuse a run whose helm controller is not a target
+      ansible.builtin.assert:
+        that:
+          - swallow_k0s_node_problem_detector_controller_id in ansible_play_hosts_all
+        fail_msg: >-
+          the Node Problem Detector controller {{ swallow_k0s_node_problem_detector_controller_id }} is not
+          among this run's reachable targets
+      run_once: true
+
+    - name: Group the helm controller
+      ansible.builtin.group_by:
+        key: "{{ 'k0s_node_problem_detector_controller' if inventory_hostname == swallow_k0s_node_problem_detector_controller_id else 'k0s_node_problem_detector_member' }}"
+      changed_when: false
+
+- name: Install or remove the Node Problem Detector in the cluster
+  hosts: k0s_node_problem_detector_controller
+  gather_facts: false
+  become: true
+  roles:
+    - role: k0s_node_problem_detector
+
+- name: Release the OS's automatic package maintenance
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Release the package maintenance hold
+      ansible.builtin.include_role:
+        name: package_maintenance_hold
+        tasks_from: release

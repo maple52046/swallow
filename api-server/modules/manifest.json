@@ -20,6 +20,11 @@
       "fetchesArtifacts": true
     },
     {
+      "name": "configure-node-problem-detector",
+      "path": "platform/kubernetes/playbooks/configure-node-problem-detector.yml",
+      "fetchesArtifacts": true
+    },
+    {
       "name": "configure-amd-gpu-operator",
       "path": "accelerator/amd/playbooks/configure-amd-gpu-operator.yml",
       "fetchesArtifacts": true

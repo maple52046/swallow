@@ -44,6 +44,7 @@ apply, node cordon) is a separate live surface, [platforms-kubernetes.md](platfo
 - [Omnistat](../../../../../docs/development/glossaries/terms/omnistat.md)
 - [Omnistat Hardware Counters](../../../../../docs/development/glossaries/terms/omnistat-hardware-counters.md)
 - [Device Metrics Exporter](../../../../../docs/development/glossaries/terms/device-metrics-exporter.md)
+- [Node Problem Detector](../../../../../docs/development/glossaries/terms/node-problem-detector.md)
 - [Managed Software](../../../../../docs/development/glossaries/terms/managed-software.md)
 - [Node Group](../../../../../docs/development/glossaries/terms/node-group.md)
 - [Slurm Partition](../../../../../docs/development/glossaries/terms/slurm-partition.md)
@@ -619,8 +620,10 @@ a `validation_error`. A client that sends `gpuStackOwner=gpu-operator` without `
 records an operator managed outside swallow, and swallow installs nothing. The `gpuOperator`
 validation runs before any Platform or Workflow is created. The Workflow adds a
 `configure-gpu-operator` Job after `validate-platform`; the deployment succeeds only when it
-does. `monitoringDashboards` (a setting, default `true`) adds the Platform's own Grafana in the
-cluster as the last Job (see [Platform monitoring dashboards](#platform-monitoring-dashboards)).
+does. `nodeProblemDetector` (a setting, default off) adds a `configure-node-problem-detector` Job
+after those (see [Node Problem Detector](#node-problem-detector)). `monitoringDashboards` (a setting,
+default `true`) adds the Platform's own Grafana in the cluster as the last Job (see
+[Platform monitoring dashboards](#platform-monitoring-dashboards)).
 
 Success is `202 Accepted` after both records are persisted:
 
@@ -977,6 +980,61 @@ names the setting. Turning the setting on for a deployed Platform redeploys it (
 [Change A Platform](#change-a-platform)); turning it off after deployment is not carried out yet.
 Uninstalling the Platform removes the `Platform Grafana` link; on Slurm the Grafana's Software
 Assignment stays until it is uninstalled through the software API.
+
+## Node Problem Detector
+
+A Kubernetes Platform may run the Kubernetes
+[Node Problem Detector](../../../../../docs/development/platform-deployment.md) (§2.3.4) on every
+node of its cluster: it reads each node's kernel log, journal, and filesystem state and reports
+the problems it finds as node conditions and events, where whatever acts on node conditions sees
+them. It is independent of the GPU Operator and applies to CPU-only Platforms as well; only
+Kubernetes Platforms read it.
+
+The setting is `settings.nodeProblemDetector`, desired state the user writes with the spec:
+
+```json
+{ "nodeProblemDetector": { "enabled": true } }
+```
+
+`true` or `false` is accepted for `{ "enabled": true }` or `{ "enabled": false }`, and omitted or
+`null` is off. Any other value, an `enabled` that is not a boolean, or another field in the object
+is `400 validation_error`, both when the Platform is created and on a spec write.
+
+Turning it on for a deployed Platform is a non-destructive change that redeploys the Platform (see
+[Change A Platform](#change-a-platform)); turning it off is destructive and goes through a Change
+Plan, because whatever acts on the nodes' conditions then no longer sees node problems. A change of
+the setting in the same spec write that turns the GPU Operator off is a plan blocker: make the two
+changes separately.
+
+The deploy Workflow carries the setting out with a `configure-node-problem-detector` Job after
+`validate-platform`, after the [GPU Operator](#manage-the-gpu-operator)'s Job when the deploy installs
+one, and before the Platform Grafana's. Its one Task targets every member and runs helm on the
+initial controller. `install-node-problem-detector` installs or upgrades the pinned deliveryhero
+`node-problem-detector` chart (`2.4.2`) as release `node-problem-detector` in namespace
+`swallow-node-problem-detector`:
+
+- A DaemonSet runs the detector's image (`v1.35.1`, pinned by digest and fetched from the Local
+  Repository when the Site uses one) on every node, tolerating every `NoSchedule` and `NoExecute`
+  taint. It names each node by its Kubernetes node name.
+- It runs the detector's upstream kernel monitor (conditions `KernelDeadlock`, `XfsShutdown`,
+  `CperHardwareErrorFatal`), filesystem monitor (`ReadonlyFilesystem`), and systemd monitor (events
+  only). The detector's metrics port is not scraped.
+- The Task succeeds when every node has a Ready detector pod and carries each of these four
+  condition types. A condition that is `True` (a problem) or `Unknown` does not fail the Task: the
+  Task output lists each one with its node, type, status, reason, and message.
+
+Approving the plan that turns it off runs the same Job with `remove-node-problem-detector`, which
+uninstalls the release, deletes the namespace swallow created, and removes those four condition
+types from every node. Uninstalling the Platform removes the detector with the cluster. Node
+conditions do not change a Server's health in swallow.
+
+The Task fails (`ansible_failed`) with a message that starts with a bracketed code:
+
+| Code | Meaning |
+| --- | --- |
+| `node_problem_detector_unmanaged` | the cluster already runs a Node Problem Detector that swallow did not install; reported before the Task changes anything (not retryable) |
+| `node_problem_detector_chart_mismatch` | the chart archive on the initial controller is not the one this release pins (not retryable) |
+| `node_problem_detector_not_ready` | a node has no Ready detector pod, or lacks one of the condition types, within the timeout; the message names the nodes (retryable) |
 
 ## Container Runtime
 
@@ -1368,8 +1426,9 @@ swallow classifies the change against `status.applied` as
 [desired-state-model §5.2](../../../../../docs/development/desired-state-model.md) lists it, and
 validates the new spec as a deployment:
 
-- A non-destructive change (adding a member, turning on the GPU Operator, a Slurm monitoring
-  feature, a Platform's `monitoringDashboards`, or a first container runtime or workload
+- A non-destructive change (adding a member, turning on the GPU Operator, a Kubernetes Platform's
+  `nodeProblemDetector`, a Slurm monitoring feature, a Platform's `monitoringDashboards`, or a first
+  container runtime or workload
   storage, turning Omnistat's `hardwareCounters` on or off, or adding a Slurm node group or partition
   and changing a partition or a group's template or `expectedGpusPerNode`) is written and answered
   `200 OK` with `plan: null`; the platform controller converges it. Adding a member to a Kubernetes
@@ -1377,7 +1436,8 @@ validates the new spec as a deployment:
   are. Adding Slurm compute members runs a `scale-out-slurm` Workflow that installs only them
   ([Node groups and partitions](#node-groups-and-partitions)); the Slurm gate validates only the new ones. Turning the hardware counters on or off alone runs a
   `configure-omnistat` Workflow instead ([Omnistat](#omnistat)); a change to templates alone runs none.
-- A destructive change (changing or turning off the GPU Operator, removing Slurm compute members or a
+- A destructive change (changing or turning off the GPU Operator, turning off a Kubernetes Platform's
+  `nodeProblemDetector`, removing Slurm compute members or a
   partition, a Slurm change that needs a generated template on an applied Platform, and the changes
   below) is written together with a Change Plan and answered `202 Accepted`; with `?approve=true` the
   plan is approved with the write as in [Create A Platform](#create-a-platform). When swallow cannot
@@ -1387,7 +1447,8 @@ validates the new spec as a deployment:
   blocker `swallow cannot carry out <action> yet` and cannot be approved. A destructive change the type
   blocks (below) carries that blocker instead.
 - A change the type blocks is `409 conflict` with the reason when it is not destructive, and a plan
-  blocker when it is. For Slurm: adding, removing, or changing the roles of a `controller` or `login`
+  blocker when it is. For Kubernetes: changing `nodeProblemDetector` in the change that turns the GPU
+  Operator off. For Slurm: adding, removing, or changing the roles of a `controller` or `login`
   member (the control plane is not scaled), adding and removing members in one change, and removing a
   partition that still has queued or running jobs (the blocker names
   the count; a count that cannot be read through `slurmrestd` blocks too). A blocked plan is not
@@ -1709,6 +1770,10 @@ transport/auth failures return `provider_unavailable`; provider rejection return
 
 ## Compatibility Notes
 
+- Since 2026-11-29 a Kubernetes Platform reads `settings.nodeProblemDetector` (additive, default off)
+  and installs or removes the [Node Problem Detector](#node-problem-detector) with it. A create or spec
+  write whose `nodeProblemDetector` is neither a boolean nor `{ "enabled": <boolean> }` is now
+  `400 validation_error`; before, the field was ignored.
 - Since 2026-11-16 `status.realizingChange` names what `status.realizingWorkflowId` carries out
   (additive); it is `null` for a Workflow started before the field existed.
 - Since 2026-11-16 adding Slurm compute members runs a `scale-out-slurm` Workflow that installs and

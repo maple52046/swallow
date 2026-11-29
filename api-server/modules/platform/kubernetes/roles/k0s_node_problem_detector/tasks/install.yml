@@ -1,0 +1,128 @@
+---
+# Installs or upgrades the Node Problem Detector release and proves it runs and reports on every
+# node. Idempotent: helm runs only when the release is not deployed at the pinned chart with exactly
+# these values.
+
+- name: Create Swallow's Node Problem Detector directories
+  ansible.builtin.file:
+    path: "{{ k0s_node_problem_detector_home }}/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - charts
+    - config
+
+- name: Copy the bundled chart
+  ansible.builtin.copy:
+    src: "node-problem-detector-{{ k0s_node_problem_detector_chart_version }}.tgz"
+    dest: "{{ k0s_node_problem_detector_chart }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Read the chart's checksum
+  ansible.builtin.stat:
+    path: "{{ k0s_node_problem_detector_chart }}"
+    checksum_algorithm: sha256
+  register: k0s_node_problem_detector_chart_stat
+
+- name: Refuse a chart archive that is not the pinned one
+  ansible.builtin.fail:
+    msg: >-
+      [node_problem_detector_chart_mismatch] {{ k0s_node_problem_detector_chart }} has SHA-256
+      {{ k0s_node_problem_detector_chart_stat.stat.checksum }}, not the pinned
+      {{ k0s_node_problem_detector_chart_sha256 }}
+  when: k0s_node_problem_detector_chart_stat.stat.checksum != k0s_node_problem_detector_chart_sha256
+
+# --- Preflight -----------------------------------------------------------------------------------
+
+- name: List the cluster's DaemonSets
+  ansible.builtin.command:
+    cmd: "{{ k0s_node_problem_detector_kubectl }} get daemonsets -A -o json"
+  register: k0s_node_problem_detector_daemonsets
+  changed_when: false
+
+- name: Refuse a Node Problem Detector that Swallow did not install
+  # Two detectors would both set the same condition types on each node and overwrite each other.
+  ansible.builtin.fail:
+    msg: >-
+      [node_problem_detector_unmanaged] the DaemonSet {{ k0s_node_problem_detector_foreign | join(', ') }}
+      already runs a Node Problem Detector on this cluster. Remove it, or turn nodeProblemDetector off.
+  vars:
+    k0s_node_problem_detector_foreign: >-
+      {%- set found = [] -%}
+      {%- for daemonset in (k0s_node_problem_detector_daemonsets.stdout | from_json)['items'] -%}
+      {%- set ours = daemonset.metadata.namespace == k0s_node_problem_detector_namespace
+             and (daemonset.metadata.annotations | default({}))['meta.helm.sh/release-name'] | default('')
+                 == k0s_node_problem_detector_release -%}
+      {%- for container in daemonset.spec.template.spec.containers | default([]) if not ours
+             and '/node-problem-detector' in container.image | default('') -%}
+      {%- set _ = found.append(daemonset.metadata.namespace ~ '/' ~ daemonset.metadata.name) -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ found | unique }}
+  when: k0s_node_problem_detector_foreign | length > 0
+
+# --- Release -------------------------------------------------------------------------------------
+
+- name: Render the Node Problem Detector namespace
+  ansible.builtin.template:
+    src: namespace.yaml.j2
+    dest: "{{ k0s_node_problem_detector_home }}/config/namespace.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Apply the Node Problem Detector namespace
+  ansible.builtin.command:
+    cmd: "{{ k0s_node_problem_detector_kubectl }} apply -f {{ k0s_node_problem_detector_home }}/config/namespace.yaml"
+  register: k0s_node_problem_detector_namespace_apply
+  changed_when: "'unchanged' not in k0s_node_problem_detector_namespace_apply.stdout"
+
+- name: Render the chart values
+  ansible.builtin.template:
+    src: values.yaml.j2
+    dest: "{{ k0s_node_problem_detector_home }}/config/values.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Read the deployed values
+  ansible.builtin.command:
+    cmd: >-
+      {{ k0s_node_problem_detector_helm }} get values {{ k0s_node_problem_detector_release }}
+      -n {{ k0s_node_problem_detector_namespace }} -o json
+  environment: "{{ k0s_node_problem_detector_helm_env }}"
+  register: k0s_node_problem_detector_release_values
+  changed_when: false
+  failed_when: false
+  when: k0s_node_problem_detector_release_metadata.rc == 0
+
+- name: Decide whether the release must be installed or upgraded
+  ansible.builtin.set_fact:
+    k0s_node_problem_detector_release_current: >-
+      {{ k0s_node_problem_detector_release_metadata.rc == 0
+         and (k0s_node_problem_detector_release_metadata.stdout | from_json).status | default('') == 'deployed'
+         and (k0s_node_problem_detector_release_metadata.stdout | from_json).version | default('')
+             == k0s_node_problem_detector_chart_version
+         and (k0s_node_problem_detector_release_values.stdout | default('{}', true) | from_json)
+             == (lookup('ansible.builtin.template', 'values.yaml.j2') | from_yaml) }}
+
+- name: Install or upgrade the Node Problem Detector release
+  ansible.builtin.command:
+    cmd: >-
+      {{ k0s_node_problem_detector_helm }} upgrade --install {{ k0s_node_problem_detector_release }}
+      {{ k0s_node_problem_detector_chart }} -n {{ k0s_node_problem_detector_namespace }}
+      --version {{ k0s_node_problem_detector_chart_version }}
+      -f {{ k0s_node_problem_detector_home }}/config/values.yaml
+      --labels swallow-managed=true --wait --timeout {{ k0s_node_problem_detector_helm_timeout }}
+  environment: "{{ k0s_node_problem_detector_helm_env }}"
+  changed_when: true
+  when: not k0s_node_problem_detector_release_current | bool
+
+# --- Verify and report ---------------------------------------------------------------------------
+
+- name: Prove the detector runs and reports on every node
+  ansible.builtin.include_tasks: verify.yml

@@ -291,7 +291,11 @@ func (s SlurmDeploymentSpec) HighlyAvailable() bool {
 // Platform its own monitoring dashboards; the launcher issues the Platform's monitoring token for
 // them when it persists the Workflow, so a deployment that is refused rotates nothing.
 type DeploymentLaunch struct {
-	Platform              *Platform
+	Platform *Platform
+	// Spec is the Platform spec the deployment realizes, nil for a deployment not written from a
+	// spec. The launcher composes a Platform module's own settings from it, read by that module,
+	// and compares it with Platform.Status.Applied to remove what the Platform no longer wants.
+	Spec                  *PlatformSpec
 	OperationID           string
 	TargetServerIDs       []string
 	TrustedVars           map[string]any

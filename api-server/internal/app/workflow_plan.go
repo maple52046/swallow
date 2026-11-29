@@ -21,20 +21,21 @@ const compensationReturnCanceledDeployment = "return-canceled-deployment"
 // including each Software kind's configure Job, which is named after the kind's catalog label.
 func workflowJobLabels(software *softwaredomain.Catalog) map[string]string {
 	labels := map[string]string{
-		jobEnsureOS:                 "Provision OS",
-		jobConfigureK0s:             "Configure Kubernetes",
-		jobConfigureSlurm:           "Configure Slurm",
-		jobConfigureGPUOperator:     "Configure AMD GPU Operator",
-		jobConfigurePlatformGrafana: "Configure Platform Grafana",
-		jobConfigureOmnistat:        "Configure Omnistat",
-		jobUninstallPlatform:        "Remove Platform Software",
-		jobReleaseServers:           "Release Servers",
-		jobFinalizeUninstall:        "Finalize Uninstall",
-		jobFinalizeScaleIn:          "Finalize Member Removal",
-		jobPrepareHosts:             "Prepare Hosts",
-		jobRecordSoftware:           "Record Software",
-		inspectionJob:               "Inspect Hardware",
-		virtualMachineEnrollmentJob: "Enroll Virtual Machines",
+		jobEnsureOS:                     "Provision OS",
+		jobConfigureK0s:                 "Configure Kubernetes",
+		jobConfigureSlurm:               "Configure Slurm",
+		jobConfigureGPUOperator:         "Configure AMD GPU Operator",
+		jobConfigurePlatformGrafana:     "Configure Platform Grafana",
+		jobConfigureNodeProblemDetector: "Configure Node Problem Detector",
+		jobConfigureOmnistat:            "Configure Omnistat",
+		jobUninstallPlatform:            "Remove Platform Software",
+		jobReleaseServers:               "Release Servers",
+		jobFinalizeUninstall:            "Finalize Uninstall",
+		jobFinalizeScaleIn:              "Finalize Member Removal",
+		jobPrepareHosts:                 "Prepare Hosts",
+		jobRecordSoftware:               "Record Software",
+		inspectionJob:                   "Inspect Hardware",
+		virtualMachineEnrollmentJob:     "Enroll Virtual Machines",
 	}
 	for _, entry := range software.Entries() {
 		labels[softwareConfigureJob(entry.Kind)] = "Configure " + entry.Label

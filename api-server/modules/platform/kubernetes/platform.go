@@ -21,7 +21,7 @@ const (
 // settingKeys are the Kubernetes fields of the deploy request that a spec keeps as settings.
 var settingKeys = []string{
 	"gpuStackOwner", "gpuOperator", "gpuDriver", "k0sVersion", "podCidr", "serviceCidr", "apiVip", "apiVipPrefix", "timeSyncCheck",
-	platformdomain.SettingMonitoringDashboards,
+	platformdomain.SettingMonitoringDashboards, SettingNodeProblemDetector,
 }
 
 // immutableSettings change the cluster's network identity, so they are fixed at creation
@@ -94,10 +94,11 @@ func (Platform) SpecFromDeployRequest(body map[string]any) (platformdomain.Platf
 }
 
 // Changes classifies a Kubernetes change: creating and uninstalling are destructive; adding a
-// member, enabling the GPU Operator, and enabling the monitoring dashboards converge directly;
-// removing a member, changing a Node Role, changing the k0s version, the GPU stack owner, or the
-// driver options, and disabling or changing the GPU Operator are destructive. swallow cannot yet
-// remove members, change roles, upgrade, or disable the monitoring dashboards.
+// member, enabling the GPU Operator, the monitoring dashboards, or the Node Problem Detector
+// converge directly; removing a member, changing a Node Role, changing the k0s version, the GPU
+// stack owner, or the driver options, disabling or changing the GPU Operator, and disabling the
+// Node Problem Detector are destructive. swallow cannot yet remove members, change roles, upgrade,
+// or disable the monitoring dashboards. A malformed nodeProblemDetector setting is ErrInvalidSpec.
 func (Platform) Changes(applied *platformdomain.PlatformSpec, desired platformdomain.PlatformSpec) (platformdomain.PlatformChanges, error) {
 	platform := convergence.ResourceRef{Kind: "platform"}
 	if desired.Desired == platformdomain.PlatformAbsent {
@@ -105,6 +106,10 @@ func (Platform) Changes(applied *platformdomain.PlatformSpec, desired platformdo
 			Target: platform, Action: "uninstall", From: "installed", To: "uninstalled", Destructive: true,
 			Reason: "the Platform is marked absent",
 		}}, Realization: platformdomain.RealizeUninstall}, nil
+	}
+	detectorWanted, err := NodeProblemDetectorOf(desired)
+	if err != nil {
+		return platformdomain.PlatformChanges{}, err
 	}
 	if applied == nil {
 		actions := []convergence.PlannedAction{{Target: platform, Action: "install", To: "installed", Destructive: true, Reason: "the Platform is created on its members"}}
@@ -164,8 +169,24 @@ func (Platform) Changes(applied *platformdomain.PlatformSpec, desired platformdo
 	case dashboardsWere && !dashboardsAre:
 		add(convergence.PlannedAction{Target: platform, Action: "disable-monitoring-dashboards", From: "enabled", To: "disabled", Reason: "the Platform's Grafana is removed"}, false)
 	}
+	detectorHad, err := NodeProblemDetectorOf(*applied)
+	if err != nil {
+		return platformdomain.PlatformChanges{}, err
+	}
+	detectorChanges := detectorHad.Enabled != detectorWanted.Enabled
 	switch {
-	case len(added) > 0 || !dashboardsWere && dashboardsAre:
+	case !detectorHad.Enabled && detectorWanted.Enabled:
+		add(convergence.PlannedAction{Target: platform, Action: "enable-node-problem-detector", To: "enabled", Reason: "the nodes start reporting their problems as node conditions"}, true)
+	case detectorHad.Enabled && !detectorWanted.Enabled:
+		add(convergence.PlannedAction{Target: platform, Action: "disable-node-problem-detector", From: "enabled", To: "disabled", Destructive: true,
+			Reason: "the nodes' problem conditions are removed, so whatever acts on them no longer sees node problems"}, true)
+	}
+	if detectorChanges && before && !after {
+		// The deploy that carries the detector change does not uninstall the GPU Operator.
+		changes.Blockers = append(changes.Blockers, "turn the GPU Operator off and change the Node Problem Detector in separate changes")
+	}
+	switch {
+	case len(added) > 0 || !dashboardsWere && dashboardsAre || detectorChanges:
 		// The convergent deploy reruns over every member, and composes the Grafana last.
 		changes.Realization = platformdomain.RealizeDeploy
 	case before || after:

@@ -340,6 +340,7 @@ func TestArtifactPlaybooksConfigureTheirContainerRuntime(t *testing.T) {
 	}{
 		{playbook: "deploy-kubernetes.yml", required: "artifact_sources_containerd: true"},
 		{playbook: "configure-kubernetes-grafana.yml", required: "artifact_sources_containerd: true"},
+		{playbook: "configure-node-problem-detector.yml", required: "artifact_sources_containerd: true"},
 		{playbook: "configure-amd-gpu-operator.yml", required: "artifact_sources_containerd: true"},
 		{playbook: "deploy-docker-ce.yml", required: "artifact_sources_docker: true"},
 		{playbook: "deploy-podman.yml", required: "artifact_sources_podman: true"},
