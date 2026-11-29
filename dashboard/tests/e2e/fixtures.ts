@@ -586,6 +586,13 @@ export interface FixtureOptions {
    * "Node groups and partitions"), with whether it approved its Change Plan.
    */
   onSlurmTopologyRequest?: (platformId: string, spec: Record<string, unknown>, approved: boolean) => void
+  /** Kubernetes Platforms whose spec and applied spec run the Node Problem Detector. */
+  nodeProblemDetectorPlatforms?: string[]
+  /**
+   * Receives each Kubernetes spec write that changes `settings.nodeProblemDetector` (platforms.md
+   * "Node Problem Detector"): the written settings and whether the write approved its Change Plan.
+   */
+  onNodeProblemDetectorRequest?: (platformId: string, settings: Record<string, unknown>, approved: boolean) => void
   /** Receives each rescan (`POST /platforms/{id}/slurm/nodes/{serverId}/rescan`). */
   onSlurmRescanRequest?: (platformId: string, serverId: string) => void
   /** Receives each Deployment Template create and update body. */
@@ -2205,6 +2212,7 @@ export async function installApiFixtures(page: Page, options: FixtureOptions = {
       : {}),
   })).map((platform) => {
     const spec = fixturePlatformSpec(platform)
+    if (options.nodeProblemDetectorPlatforms?.includes(platform.id)) spec.settings.nodeProblemDetector = { enabled: true }
     // A planned Platform's install has not run, so no deployment Workflow records its topology yet.
     const deployment = platform.lifecycleState === 'planned' ? null : platform.deployment
     const seeded = {
@@ -4215,6 +4223,49 @@ export async function installApiFixtures(page: Page, options: FixtureOptions = {
           }
         }
         return json(route, { platform: slurmPlatform, plan: null, warnings: [] })
+      }
+      // A Kubernetes spec write that changes the Node Problem Detector (platforms.md "Node Problem
+      // Detector"): turning it on converges at once through a redeploy; turning it off is a
+      // destructive Change Plan, carried out at once when the write approved it.
+      const kubernetesPlatform = platformItems.find((item) => item.id === platformId && item.type === 'kubernetes')
+      const storedDetector = (kubernetesPlatform?.spec?.settings as Record<string, unknown> | undefined)?.nodeProblemDetector ?? null
+      if (kubernetesPlatform && JSON.stringify(written.spec.settings.nodeProblemDetector ?? null) !== JSON.stringify(storedDetector)) {
+        const enabled = (written.spec.settings.nodeProblemDetector as { enabled?: unknown } | undefined)?.enabled === true
+        options.onNodeProblemDetectorRequest?.(platformId, written.spec.settings, url.searchParams.get('approve') === 'true')
+        if (written.generation !== kubernetesPlatform.generation) {
+          return json(route, { error: { code: 'conflict', message: 'The platform spec changed since it was read; read it again and retry.' } }, 409)
+        }
+        kubernetesPlatform.generation += 1
+        kubernetesPlatform.spec = { ...kubernetesPlatform.spec, settings: written.spec.settings }
+        const workflowId = `op-node-problem-detector-${kubernetesPlatform.generation}`
+        const converge = () => {
+          kubernetesPlatform.status = {
+            ...kubernetesPlatform.status,
+            conditions: platformConditions('converging', kubernetesPlatform.generation, `Workflow ${workflowId} carries out generation ${kubernetesPlatform.generation}`),
+            realizingWorkflowId: workflowId,
+            realizingChange: 'deploy',
+          }
+        }
+        if (enabled) {
+          converge()
+          return json(route, { platform: kubernetesPlatform, plan: null, warnings: [] })
+        }
+        const plan = changePlan(`plan-node-problem-detector-${kubernetesPlatform.generation}`, platformId, 'pending_approval', {
+          expiresAt: '2099-01-01T00:00:00Z', generation: kubernetesPlatform.generation,
+          actions: [{ target: { kind: 'platform', id: '' }, action: 'disable-node-problem-detector', from: 'enabled', to: 'disabled', destructive: true, reason: 'the nodes\u2019 problem conditions are removed, so whatever acts on them no longer sees node problems' }],
+          ...submittedPlan(url),
+        })
+        if (plan.state === 'pending_approval') {
+          kubernetesPlatform.status = {
+            ...kubernetesPlatform.status,
+            conditions: platformConditions('awaiting_approval', kubernetesPlatform.generation, waitingMessage(plan)),
+          }
+          changePlanItems = [plan, ...changePlanItems]
+          return json(route, { platform: kubernetesPlatform, plan, warnings: [] }, 202)
+        }
+        changePlanItems = [{ ...plan, state: 'applied', workflowId }, ...changePlanItems]
+        converge()
+        return json(route, { platform: kubernetesPlatform, plan: { ...plan, workflowId }, warnings: [] }, 202)
       }
       const body = (written.spec.settings.gpuOperator ?? { enabled: false }) as Record<string, unknown>
       options.onGPUOperatorRequest?.(platformId, body)

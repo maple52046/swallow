@@ -1,17 +1,35 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, type ReactNode } from 'react'
 import type { KubernetesExplorerPort } from './KubernetesExplorerPort'
+import type { KubernetesPlatformPort } from './KubernetesPlatformPort'
 
-const KubernetesModuleContext = createContext<KubernetesExplorerPort | null>(null)
+interface KubernetesModuleServices {
+  explorer: KubernetesExplorerPort
+  platform: KubernetesPlatformPort
+}
 
-/** Binds the Kubernetes module UI to its cluster explorer without exposing it to the core port. */
-export function KubernetesModuleProvider({ explorer, children }: { explorer: KubernetesExplorerPort; children: ReactNode }) {
-  return <KubernetesModuleContext.Provider value={explorer}>{children}</KubernetesModuleContext.Provider>
+const KubernetesModuleContext = createContext<KubernetesModuleServices | null>(null)
+
+/**
+ * Binds the Kubernetes module UI to its cluster explorer and its spec writes without exposing either
+ * to the core ports.
+ */
+export function KubernetesModuleProvider({ explorer, platform, children }: KubernetesModuleServices & { children: ReactNode }) {
+  return <KubernetesModuleContext.Provider value={{ explorer, platform }}>{children}</KubernetesModuleContext.Provider>
+}
+
+function useKubernetesModule(): KubernetesModuleServices {
+  const services = useContext(KubernetesModuleContext)
+  if (!services) throw new Error('The Kubernetes module must be used within KubernetesModuleProvider')
+  return services
 }
 
 /** Returns the Kubernetes module's live explorer dependency installed by the composition root. */
 export function useKubernetesExplorer(): KubernetesExplorerPort {
-  const explorer = useContext(KubernetesModuleContext)
-  if (!explorer) throw new Error('useKubernetesExplorer must be used within KubernetesModuleProvider')
-  return explorer
+  return useKubernetesModule().explorer
+}
+
+/** Returns the Kubernetes module's spec-write dependency installed by the composition root. */
+export function useKubernetesPlatform(): KubernetesPlatformPort {
+  return useKubernetesModule().platform
 }

@@ -579,6 +579,8 @@ export interface GPUDriverSettings {
  * three are Slurm-only and rejected for Kubernetes; the enabled feature's `installMethod` chooses how
  * the Platform's Grafana is installed. `monitoringDashboards` (default on) gives the Platform its own
  * Grafana: on a Slurm Platform's primary controller, in a Kubernetes Platform's cluster.
+ * `nodeProblemDetector` (Kubernetes only, off when omitted) runs the Node Problem Detector on every
+ * node of the cluster, GPU or not; the API also accepts a bare boolean, which the dashboard never sends.
  * `gpuDriver` applies to the GPU nodes of either type. `timeSyncCheck` decides what the
  * deployment's time-sync check does with a node whose clock is unsynchronized or too far from the
  * installation's NTP server: `enforce` (the backend default) fails the deployment, `warn` reports it.
@@ -603,6 +605,7 @@ export interface DeployPlatformInput {
   machinePreparation?: PlatformMachinePreparation;
   timeSyncCheck?: TimeSyncCheck;
   monitoringDashboards?: boolean;
+  nodeProblemDetector?: { enabled: boolean };
 }
 
 /**

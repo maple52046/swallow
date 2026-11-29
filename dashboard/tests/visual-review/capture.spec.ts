@@ -930,6 +930,47 @@ test.describe('Kubernetes Platform Grafana visual review', () => {
 })
 
 /**
+ * Captures the Kubernetes Node Problem Detector (platforms.md "Node Problem Detector"): its card
+ * turned on in a deploy's Features step, its Configuration section on a Platform that runs it, and
+ * the destructive confirmation that turns it off.
+ */
+test.describe('Kubernetes Node Problem Detector visual review', () => {
+  test('kubernetes-node-problem-detector', async ({ page }, testInfo) => {
+    const appearance = testInfo.project.name.endsWith('-dark') ? 'dark' : 'light'
+    const mobile = testInfo.project.name.startsWith('mobile-')
+    await installApiFixtures(page, { freePlatformCandidates: true, nodeProblemDetectorPlatforms: ['platform-a'] })
+    await setAppearance(page, appearance)
+
+    await page.goto('/platforms/deploy/kubernetes?site=site-a')
+    await page.getByLabel('Platform name').fill('cpu-k0s')
+    const next = page.getByRole('button', { name: 'Next' })
+    await next.click()
+    await page.getByRole('radio', { name: /Standalone/ }).locator('xpath=following-sibling::*[1]').click()
+    await chooseOption(page, 'Role for gpu-node-04', 'Standalone node')
+    await next.click()
+    const detector = page.getByRole('switch', { name: 'Enable Node Problem Detector' })
+    await detector.locator('xpath=following-sibling::*[1]').click()
+    await expect(detector).toBeChecked()
+    await prepareCapture(page, appearance)
+    if (mobile) await expectNoHorizontalOverflow(page)
+    await capture(page, testInfo, 'kubernetes-node-problem-detector-wizard-features')
+
+    await page.goto('/platforms/platform-a/configuration?site=site-a')
+    const section = page.getByRole('region', { name: 'Node Problem Detector' })
+    await expect(section.getByText('On', { exact: true })).toBeVisible()
+    await prepareCapture(page, appearance)
+    if (mobile) await expectNoHorizontalOverflow(page)
+    await capture(page, testInfo, 'kubernetes-node-problem-detector-configuration')
+    await section.screenshot({ path: testInfo.outputPath(`kubernetes-node-problem-detector-section-${testInfo.project.name}.png`), animations: 'disabled', caret: 'hide' })
+
+    await section.getByRole('switch', { name: 'Run the Node Problem Detector' }).locator('..').click()
+    await expect(page.getByRole('alertdialog', { name: 'Turn off the Node Problem Detector' })).toBeVisible()
+    await prepareCapture(page, appearance)
+    await capture(page, testInfo, 'kubernetes-node-problem-detector-turn-off-dialog', false)
+  })
+})
+
+/**
 /**
  * Captures the runtime-specific Kubernetes workspace at topology, network, and grouped Review.
  * Desktop runs at 1280px to exercise the compact 13-inch hierarchy; mobile verifies card parity.

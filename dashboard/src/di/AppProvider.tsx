@@ -16,7 +16,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const modules = useMemo(() => createPlatformModuleContainer(), [])
   return (
     <AppContext.Provider value={container}>
-      <KubernetesModuleProvider explorer={modules.kubernetes}>
+      <KubernetesModuleProvider explorer={modules.kubernetes} platform={modules.kubernetesPlatform}>
         <SlurmModuleProvider service={modules.slurm}>
           <AMDModuleProvider service={modules.amd}>{children}</AMDModuleProvider>
         </SlurmModuleProvider>
