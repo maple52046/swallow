@@ -365,7 +365,7 @@ test('the Cluster tab shows the GPUs each node exposes', async ({ page }) => {
   await expect(page).toHaveURL('/platforms/platform-a/cluster?site=site-a')
   const table = page.getByRole('table', { name: 'Kubernetes nodes' })
   await expect(table.getByRole('row', { name: /gpu-node-01/ })).toContainText('8 × amd.com/gpu')
-  await expect(table.getByRole('row', { name: /gpu-node-02/ }).getByRole('cell').nth(4)).toHaveText('-')
+  await expect(table.getByRole('row', { name: /gpu-node-02/ }).getByRole('cell').nth(5)).toHaveText('-')
 })
 
 const ECC_MAPPING = {

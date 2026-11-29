@@ -7,7 +7,10 @@ import type {
   KubernetesNamespace,
   KubernetesNode,
 } from '@/domain/platform/kubernetes'
+import type { Server } from '@/domain/server/types'
 import { useKubernetesExplorer } from './KubernetesModuleProvider'
+import { MemberConditionsDialog, type MemberConditionsSubject } from './MemberConditionsDialog'
+import { MemberConditionsSummary } from './MemberConditionsSummary'
 import { EmptyState } from '@/presentation/components/EmptyState'
 import { FailureMessage } from '@/presentation/components/FailureMessage'
 import { failureOf, failureText, type DisplayedFailure } from '@/presentation/components/failure'
@@ -59,12 +62,27 @@ function nodeGPUSummary(node: KubernetesNode): string {
   return parts.length > 0 ? parts.join(', ') : '-'
 }
 
-/** Summary metrics and the node table with cordon/uncordon actions. */
-export function KubernetesClusterTab({ platform, onOpenServer }: { platform: Platform; onOpenServer: (serverId: string) => void }) {
+/**
+ * Summary metrics and the node table with cordon/uncordon actions. The nodes are read live from the
+ * cluster; each node's Conditions come instead from its matched Server's observed membership
+ * (`members`, as of the Platform's last membership sync), so a node no Server matches shows none.
+ */
+export function KubernetesClusterTab({
+  platform,
+  members,
+  onOpenServer,
+}: {
+  platform: Platform
+  members: readonly Server[]
+  onOpenServer: (serverId: string) => void
+}) {
   const kubernetes = useKubernetesExplorer()
   const summary = useAsyncData(() => kubernetes.summary(platform.id), [platform.id])
   const nodes = useAsyncData(() => kubernetes.listNodes(platform.id), [platform.id])
   const { showToast } = useToast()
+  const [conditionsSubject, setConditionsSubject] = useState<MemberConditionsSubject | null>(null)
+  const conditionsByServer = new Map(members.map((server) => [server.id, server.status.membership?.conditions ?? []]))
+  const conditionsOf = (node: KubernetesNode) => (node.serverId ? conditionsByServer.get(node.serverId) : undefined) ?? []
 
   const toggleCordon = useCallback(
     async (node: KubernetesNode) => {
@@ -114,6 +132,7 @@ export function KubernetesClusterTab({ platform, onOpenServer }: { platform: Pla
                       <Table.ColumnHeader>Node</Table.ColumnHeader>
                       <Table.ColumnHeader>Role</Table.ColumnHeader>
                       <Table.ColumnHeader>Ready</Table.ColumnHeader>
+                      <Table.ColumnHeader>Conditions</Table.ColumnHeader>
                       <Table.ColumnHeader>Scheduling</Table.ColumnHeader>
                       <Table.ColumnHeader>GPUs</Table.ColumnHeader>
                       <Table.ColumnHeader>Server</Table.ColumnHeader>
@@ -134,6 +153,13 @@ export function KubernetesClusterTab({ platform, onOpenServer }: { platform: Pla
                         </Table.Cell>
                         <Table.Cell>
                           <StatusBadge status={node.ready ? 'succeeded' : 'warning'} label={node.ready ? 'Ready' : 'NotReady'} />
+                        </Table.Cell>
+                        <Table.Cell>
+                          <MemberConditionsSummary
+                            conditions={conditionsOf(node)}
+                            nodeName={node.name}
+                            onShowDetails={() => setConditionsSubject({ nodeName: node.name, conditions: conditionsOf(node) })}
+                          />
                         </Table.Cell>
                         <Table.Cell>
                           {node.unschedulable ? (
@@ -166,6 +192,7 @@ export function KubernetesClusterTab({ platform, onOpenServer }: { platform: Pla
           }
         </AsyncSection>
       </section>
+      <MemberConditionsDialog subject={conditionsSubject} onClose={() => setConditionsSubject(null)} />
     </div>
   )
 }
