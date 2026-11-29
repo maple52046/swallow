@@ -29,8 +29,9 @@ How `SKILL.md` maps onto a Cursor Project (one coordinator with worker agents sh
 
 ## The coordinator's task tracker
 
-The coordinator's tracker is its dispatch board, not a record home. Its links field accepts only code review URLs;
-the coordinator keeps the tracker item's issue number in the task's internal notes.
+The coordinator's tracker is its dispatch board, not a record home; when the two disagree, the issue wins. The
+coordinator keeps a task's issue URL in the task's internal notes. You can read the tracker but not change it: ask
+the coordinator to change a task, for example to close one whose work already reached `dev`.
 
 ## Asking the user
 

@@ -58,18 +58,25 @@ Relation to swallow's existing documents:
 
 ## Status Flow
 
-Inbox → Backlog → Ready → In progress → In review → Verify → Done, plus Blocked.
+Inbox → Backlog → Ready → In progress → In review → Done, plus Blocked.
 
 | Status | Entry condition |
 | --- | --- |
 | Inbox | Just received, not triaged |
 | Backlog | Triaged: type, area, theme, size |
 | Ready | Acceptance criteria and scope present, and priority set by the decision maker; an executor can start without asking |
-| In progress | An owner started |
+| In progress | An owner started; verification the change needs, including a lab drill under `skills/lab-verification/SKILL.md`, happens here |
 | Blocked | Waiting for a decision, for information, or on something external |
-| In review | Change submitted for review |
-| Verify | Handed to the decision maker for acceptance; work that needs a lab drill follows `skills/lab-verification/SKILL.md` |
-| Done | Accepted, or integrated and delivered |
+| In review | Delivered with its verification evidence and waiting for the decision maker's review, which is also the acceptance |
+| Done | Integrated into `dev`, or closed by the decision maker |
+
+Integration: a change reaches `dev` through a pull request that the decision maker merges with rebase merge (a trial
+since 2026-11-29; the repository allows only rebase merge). The pull request that completes an item says
+`Closes #<n>`; related ones say `Refs: #<n>`. A change the decision maker integrates without a pull request carries
+the same words as a commit footer.
+
+Releases are a separate axis from themes: a release takes a slice from several themes, is named after its tag (for
+example `v0.1.0-rc.7`), and its scope is set by the decision maker.
 
 Classifications:
 
@@ -98,6 +105,8 @@ to confirm before starting. Decisions that affect the whole project are shared w
 Authority history:
 
 - 2026-11-29: initial grant (the table above).
+- 2026-11-29: the decision maker let the PM decide how to revise and integrate its own policy and skill; merging
+  them still goes to the decision maker.
 
 ## Cadence
 
@@ -113,13 +122,17 @@ Authority history:
 | --- | --- |
 | Work items | GitHub Issues in `maple52046/swallow` (public), tracked in the private GitHub Project "Swallow" owned by `maple52046`; status, priority, theme, size, requester, and executor are Project fields |
 | Ideas | GitHub Discussions in `maple52046/swallow` (public): Ideas for directions, General for meeting notes |
+| Changes under review | Pull requests to `dev`, merged with rebase merge |
+| Releases | GitHub Milestones named after the release tag |
 | Decisions | A comment on the related issue or discussion |
 | Project overview | A discussion as the draft; the agreed summary in the Project README |
 | Status summary | A GitHub Project status update |
 | PM working notes | The PM agent's notes in the Cursor Project store (`internal/`) |
 | PM identity | Bill's classic personal access token (`repo`, `project`, `read:org`), stored on the PM's host. Everything the PM writes ends with the line `— PM bot (manage-project)` |
+| Agent signatures | Every agent that writes to GitHub under Bill's account ends what it writes with a line naming itself, so readers can tell it from Bill |
+| Language | Titles and bodies in English; original words are quoted as given |
 | PM agent platform | A long-lived agent in the Cursor Project "swallow", running on a self-hosted worker |
-| Executor platforms | The Cursor Project's coordinator and its workers; Claude Code and Codex used directly |
+| Executor platforms | The Cursor Project's coordinator with its workers and assistants, the contractors it runs (Claude Code, Codex), and Claude Code or Codex used directly |
 | Handoff | Within Cursor: the PM sends the coordinator an issue link with a brief. Across platforms: the Ready issue is the brief |
 
 Records in Issues and Discussions are public, including quoted original words. Keep secrets and private details out
