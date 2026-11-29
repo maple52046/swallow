@@ -10,8 +10,8 @@ import (
 
 // TestNodeProblemDetectorCommandsFollowTheContract checks enable and disable against platforms.md
 // "Node Problem Detector": each reads the Platform and writes its spec back with only
-// settings.nodeProblemDetector replaced, at the generation it read, and only disable, whose change
-// answers with a Change Plan, can approve it with the write.
+// settings.nodeProblemDetector replaced, at the generation it read, and approves the Change Plan
+// with the write only when asked; enable proposes one when it turns Auto Node Remediation on.
 func TestNodeProblemDetectorCommandsFollowTheContract(t *testing.T) {
 	type seen struct {
 		method, path, query string
@@ -43,6 +43,7 @@ func TestNodeProblemDetectorCommandsFollowTheContract(t *testing.T) {
 	}
 	run("enable", "plat-1")
 	run("disable", "plat-1", "--approve")
+	run("enable", "plat-1", "--approve")
 
 	specWith := func(enabled bool) map[string]any {
 		return map[string]any{"generation": float64(5), "spec": map[string]any{
@@ -59,16 +60,10 @@ func TestNodeProblemDetectorCommandsFollowTheContract(t *testing.T) {
 		{method: http.MethodPut, path: "/api/v1/platforms/plat-1/spec", body: specWith(true)},
 		{method: http.MethodGet, path: "/api/v1/platforms/plat-1"},
 		{method: http.MethodPut, path: "/api/v1/platforms/plat-1/spec", query: "approve=true", body: specWith(false)},
+		{method: http.MethodGet, path: "/api/v1/platforms/plat-1"},
+		{method: http.MethodPut, path: "/api/v1/platforms/plat-1/spec", query: "approve=true", body: specWith(true)},
 	}
 	if !reflect.DeepEqual(requests, want) {
 		t.Errorf("requests = %+v, want %+v", requests, want)
-	}
-
-	cmd := platformsNodeProblemDetectorCmd()
-	cmd.SetArgs([]string{"enable", "plat-1", "--approve"})
-	cmd.SetContext(context.Background())
-	cmd.SilenceUsage, cmd.SilenceErrors = true, true
-	if err := cmd.Execute(); err == nil {
-		t.Error("enable accepted --approve, but turning the detector on proposes no Change Plan")
 	}
 }

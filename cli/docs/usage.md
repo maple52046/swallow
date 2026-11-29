@@ -848,6 +848,13 @@ the `install-node-problem-detector` Task lists it. On a deployed platform,
 proposes a Change Plan that removes it and the node conditions it set (`--approve` approves it with
 the write).
 
+With the detector and `gpuOperator.metricsExporter` both on, the GPU Operator's Auto Node
+Remediation is on unless `gpuOperator.autoNodeRemediation: false`: when a node's AMD GPU checks
+report a problem, the operator taints and drains the node, reboots it (not on a platform that runs
+from RAM), and tests its GPUs, on its own and outside swallow's workflows. It stays off on a node
+that uses an SR-IOV virtual function. Turning it on or off is a Change Plan, so an `enable` that
+turns it on proposes one too, and `--approve` approves it with the write.
+
 The run then followed the deployment, switched the operator, removed it, and released the
 Servers:
 
@@ -867,7 +874,7 @@ one of them waits instead, and `swallow plans approve <planId>` starts it.
 
 `gpu-operator.yaml` changes the operator of a deployed platform; omitted fields take the
 contract defaults (the default release, `single` resource naming, the node labeller on, the
-Device Metrics Exporter off). No file names nodes: the operator manages every node its Node
+Device Metrics Exporter off, Auto Node Remediation on wherever it applies). No file names nodes: the operator manages every node its Node
 Feature Discovery marks as an AMD GPU node. Switching the allocation mode is refused while a Pod
 still uses an AMD GPU. Follow the change with
 `swallow workflows get <workflowId>`, or read `gpuOperator.state` with `swallow platforms get`:
