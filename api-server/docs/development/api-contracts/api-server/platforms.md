@@ -1001,8 +1001,10 @@ The setting is `settings.nodeProblemDetector`, desired state the user writes wit
 is `400 validation_error`, both when the Platform is created and on a spec write.
 
 Turning it on for a deployed Platform is a non-destructive change that redeploys the Platform (see
-[Change A Platform](#change-a-platform)); turning it off is destructive and goes through a Change
-Plan, because whatever acts on the nodes' conditions then no longer sees node problems. A change of
+[Change A Platform](#change-a-platform)), unless it also turns the GPU Operator's
+[Auto Node Remediation](#auto-node-remediation) on, which goes through a Change Plan; turning it off
+is destructive and goes through a Change Plan, because whatever acts on the nodes' conditions then
+no longer sees node problems. A change of
 the setting in the same spec write that turns the GPU Operator off is a plan blocker: make the two
 changes separately.
 
@@ -1340,6 +1342,7 @@ from that result; it never asks a client to enumerate the nodes to manage.
 | `resourceNaming` | `single` \| `mixed` | `single` | device plugin resource names: `single` always uses `amd.com/gpu`; `mixed` names partitioned GPUs per partition type |
 | `nodeLabeller` | boolean | `true` | label nodes with `amd.com/gpu.*` GPU properties |
 | `metricsExporter` | boolean | `false` | run AMD's Device Metrics Exporter on each managed node's host network at port `5001`, where the Site Prometheus scrapes it (see [What The Workflow Does](#what-the-workflow-does)) |
+| `autoNodeRemediation` | boolean \| `null` | on while `metricsExporter` and the Platform's `nodeProblemDetector` are both on | let the operator remediate a node the Node Problem Detector's AMD GPU checks report (see [Auto Node Remediation](#auto-node-remediation)) |
 
 Enabling the operator requires at least one workload-capable target of the Platform's deployment
 whose GPU inventory has an AMD `compute` GPU; otherwise it is a `validation_error`. This only
@@ -1409,7 +1412,8 @@ or upgraded and before the `DeviceConfig` is applied:
 | `metrics_exporter_port_conflict` | `metricsExporter` is on and a managed node has AMD's standalone Device Metrics Exporter (`amd-metrics-exporter.service`), which already holds port `5001` |
 | `gpu_operator_not_ready` | the operator did not become Ready, a managed node did not expose its GPUs, or (with `metricsExporter`) a managed node's exporter did not answer at port `5001`, within the timeout |
 
-Applying the settings installs or upgrades the pinned chart with KMM and remediation disabled,
+Applying the settings installs or upgrades the pinned chart with KMM disabled, and with its
+remediation controller only while [Auto Node Remediation](#auto-node-remediation) is on,
 waits for its Node Feature Discovery to evaluate every node, and labels the nodes it marks as AMD
 GPU nodes `swallow.dev/amd-gpu-operator=managed`; a node that carries the label but is no longer
 marked loses it together with its `amd.com/gpu.*` / `beta.amd.com/gpu.*` labels. One
@@ -1436,6 +1440,50 @@ With the Platform's [Node Problem Detector](#node-problem-detector) and `metrics
 the Task finally installs the detector's AMD GPU checks on the managed nodes, and removes them when
 either is off; it reports the detector's codes listed there.
 
+### Auto Node Remediation
+
+With the detector's AMD GPU checks installed, the operator can remediate a managed node on which
+one of the four AMD condition types turns `True`: it taints the node, drains its workloads, reboots
+it, waits for it to be Ready, runs AMD's RVS `gst_single` validation test on it, and removes the
+taint once the test passes and the condition is no longer `True`. At most 3 remediations run per
+node within 15 minutes. The
+operator does this on its own, through an Argo Workflows controller the chart runs in
+`kube-amd-gpu`, outside swallow's Workflows and Change Plans; swallow neither starts nor records a
+remediation, and a Server's health in swallow does not change.
+
+`gpuOperator.autoNodeRemediation` turns it on or off. Omitted or `null`, it is on whenever
+`metricsExporter` and the Platform's `nodeProblemDetector` are both on; `false` turns it off; `true`
+while either is off, or a value that is not a boolean, is `400 validation_error`, when the Platform
+is created and on a spec write. Remediation taking effect or ending is destructive in both
+directions, whatever turns it: setting the field, or turning `metricsExporter`, `nodeProblemDetector`,
+or the operator on or off while it is omitted. The change goes through a Change Plan whose action is
+`enable-auto-node-remediation` or `disable-auto-node-remediation`, and the GPU Operator's Task (in
+the deploy, or a `configure-gpu-operator` Workflow) carries it out.
+
+- On a Platform whose members run from RAM (any deployment target deployed to RAM), the operator
+  skips the reboot step: a reboot would lose the node's OS.
+- The operator cannot drain, test, or reboot a node that reaches its AMD GPUs through an SR-IOV
+  virtual function. When the Task finds one among the targets (by the PCI device ids the chart's
+  Node Feature Discovery marks `amd-vgpu`), remediation stays off and the Task output says so; only
+  when the spec sets `autoNodeRemediation` to `true` does the Task fail with
+  `auto_node_remediation_unsupported` instead.
+- Turning it on applies the chart's Argo Workflows CRDs, labelled `app.kubernetes.io/managed-by:
+  swallow`, and the ConfigMap `swallow-remediation-mappings` in `kube-amd-gpu`, which sends each AMD
+  condition type to the operator's `default-template` Workflow. The Task succeeds only when the
+  remediation controller is ready and that Workflow template exists.
+- Turning it off, or uninstalling the operator, removes the ConfigMap, the operator's remediation
+  record, and the Argo CRDs swallow applied, with every remediation Workflow; an Argo Workflows CRD
+  swallow did not apply is never deleted.
+
+The Task fails (`ansible_failed`) with a message that starts with a bracketed code, before it
+changes anything:
+
+| Code | Meaning |
+| --- | --- |
+| `auto_node_remediation_unsupported` | the spec sets `autoNodeRemediation` to `true`, and a target reaches its AMD GPUs through an SR-IOV virtual function; not retryable |
+| `argo_workflows_conflict` | remediation is on, and the cluster has an Argo Workflows CRD without swallow's label, or one of the chart's cluster roles (`argo-aggregate-to-admin`, `argo-aggregate-to-edit`, `argo-aggregate-to-view`, `argo-cluster-role`) or its cluster role binding `argo-binding` from another Helm release: another Argo Workflows installation, which swallow neither takes over nor deletes; not retryable |
+| `remediation_in_progress` | remediation is being turned off or the operator uninstalled while a remediation Workflow has not finished, which would leave its node tainted and drained; retryable once it finishes, or after aborting it by labelling the node `operator.amd.com/gpu-abort-workflow=true` |
+
 `gpuOperator.state` follows the Task: `installing` / `uninstalling` while it waits or runs,
 `ready` / `absent` when it succeeds, and `failed` when it fails, needs attention, or is canceled.
 Only the Workflow named by `lastWorkflowId` moves the state. A refused or failed Task leaves its
@@ -1460,8 +1508,9 @@ swallow classifies the change against `status.applied` as
 [desired-state-model §5.2](../../../../../docs/development/desired-state-model.md) lists it, and
 validates the new spec as a deployment:
 
-- A non-destructive change (adding a member, turning on the GPU Operator, a Kubernetes Platform's
-  `nodeProblemDetector`, a Slurm monitoring feature, a Platform's `monitoringDashboards`, or a first
+- A non-destructive change (adding a member, turning on the GPU Operator or a Kubernetes Platform's
+  `nodeProblemDetector` without turning on its Auto Node Remediation, a Slurm monitoring feature, a
+  Platform's `monitoringDashboards`, or a first
   container runtime or workload
   storage, turning Omnistat's `hardwareCounters` on or off, or adding a Slurm node group or partition
   and changing a partition or a group's template or `expectedGpusPerNode`) is written and answered
@@ -1471,7 +1520,8 @@ validates the new spec as a deployment:
   ([Node groups and partitions](#node-groups-and-partitions)); the Slurm gate validates only the new ones. Turning the hardware counters on or off alone runs a
   `configure-omnistat` Workflow instead ([Omnistat](#omnistat)); a change to templates alone runs none.
 - A destructive change (changing or turning off the GPU Operator, turning off a Kubernetes Platform's
-  `nodeProblemDetector`, removing Slurm compute members or a
+  `nodeProblemDetector`, turning its GPU Operator's
+  [Auto Node Remediation](#auto-node-remediation) on or off, removing Slurm compute members or a
   partition, a Slurm change that needs a generated template on an applied Platform, and the changes
   below) is written together with a Change Plan and answered `202 Accepted`; with `?approve=true` the
   plan is approved with the write as in [Create A Platform](#create-a-platform). When swallow cannot
@@ -1804,6 +1854,12 @@ transport/auth failures return `provider_unavailable`; provider rejection return
 
 ## Compatibility Notes
 
+- Since 2026-11-30 a Kubernetes Platform reads `gpuOperator.autoNodeRemediation` (additive). Omitted,
+  it is on whenever `metricsExporter` and `nodeProblemDetector` are both on, so a Platform that has
+  both turns [Auto Node Remediation](#auto-node-remediation) on at its next GPU Operator change, and a
+  spec write that turns the second of them on is now destructive. A create or spec write whose
+  `autoNodeRemediation` is not a boolean, or is `true` while either is off, is now
+  `400 validation_error`; before, the field was ignored.
 - Since 2026-11-29 a Kubernetes Platform reads `settings.nodeProblemDetector` (additive, default off)
   and installs or removes the [Node Problem Detector](#node-problem-detector) with it. A create or spec
   write whose `nodeProblemDetector` is neither a boolean nor `{ "enabled": <boolean> }` is now

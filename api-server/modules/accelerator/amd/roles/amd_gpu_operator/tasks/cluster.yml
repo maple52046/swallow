@@ -4,7 +4,9 @@
 # nodes, and the allocation mode to the point where the new DeviceConfig can be applied (state
 # present), or removes the operator entirely (state absent). The cluster-level checks pass before
 # anything changes; then, when the Node Problem Detector's AMD GPU checks are not wanted, they leave
-# the nodes before the exporter they query does. The managed nodes are the ones the chart's Node Feature Discovery marks as AMD
+# the nodes before the exporter they query does. Auto Node Remediation's Argo CRDs exist before the
+# release starts its controller, and the DeviceConfig stops remediating before the controller goes.
+# The managed nodes are the ones the chart's Node Feature Discovery marks as AMD
 # GPU nodes, so they are known only after the release is installed; this play records them as
 # amd_gpu_operator_desired_nodes for the host and apply plays.
 
@@ -22,6 +24,12 @@
     amd_gpu_operator_helm: "{{ helm_binary }}"
     amd_gpu_operator_helm_env:
       KUBECONFIG: "{{ amd_gpu_operator_kubeconfig }}"
+
+- name: Resolve whether the operator remediates the nodes
+  # Auto Node Remediation acts on the conditions of the detector's AMD GPU checks, so it is never on
+  # without them.
+  ansible.builtin.set_fact:
+    amd_gpu_operator_remediation_wanted: "{{ amd_gpu_operator_npd_wanted | bool and amd_gpu_operator_remediation | bool }}"
 
 - name: Create Swallow's GPU Operator directories
   ansible.builtin.file:
@@ -139,6 +147,9 @@
     name: node_problem_detector
     tasks_from: preflight
   when: amd_gpu_operator_npd_wanted | bool
+
+- name: Check what Auto Node Remediation needs or would interrupt
+  ansible.builtin.include_tasks: remediation_preflight.yml
 
 - name: Resolve the current allocation mode
   ansible.builtin.set_fact:
@@ -263,6 +274,9 @@
       changed_when: true
       when: amd_gpu_operator_release_exists | bool
 
+    - name: Remove what Auto Node Remediation left
+      ansible.builtin.include_tasks: remediation_remove.yml
+
     - name: List every node
       # Node Feature Discovery ran on every node, so its labels are on CPU-only nodes too.
       ansible.builtin.command:
@@ -353,6 +367,21 @@
              and (amd_gpu_operator_release_metadata.stdout | from_json).status | default('') == 'deployed'
              and (amd_gpu_operator_release_metadata.stdout | from_json).version | default('') == swallow_amd_gpu_operator_version
              and (amd_gpu_operator_release_values.stdout | default('{}', true) | from_json) == (lookup('ansible.builtin.template', 'values.yaml.j2') | from_yaml) }}
+
+    - name: Apply the Argo CRDs the remediation controller needs
+      ansible.builtin.include_tasks: remediation_crds.yml
+      when: amd_gpu_operator_remediation_wanted | bool
+
+    - name: Stop the operator's remediation before its controller goes
+      ansible.builtin.command:
+        cmd: >-
+          {{ amd_gpu_operator_kubectl }} -n {{ amd_gpu_operator_namespace }} patch deviceconfig
+          {{ amd_gpu_operator_deviceconfig }} --type=merge
+          -p {{ {'spec': {'remediationWorkflow': {'enable': false}}} | to_json | quote }}
+      changed_when: true
+      when:
+        - not amd_gpu_operator_remediation_wanted | bool
+        - amd_gpu_operator_current.spec.remediationWorkflow.enable | default(false) | bool
 
     - name: Install or upgrade the operator release
       ansible.builtin.command:

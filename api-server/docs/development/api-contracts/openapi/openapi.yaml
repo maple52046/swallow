@@ -11537,6 +11537,10 @@ components:
           allOf:
             - $ref: '#/components/schemas/GPUAllocationMode'
           default: device-plugin
+        autoNodeRemediation:
+          description: Let the operator taint, drain, reboot (unless the nodes run from RAM), and test a managed node on which the Node Problem Detector's AMD GPU checks report a problem. Omitted or null, it is on whenever `metricsExporter` and the Platform's `nodeProblemDetector` are both on, and stays off when a node reaches its GPUs through an SR-IOV virtual function; true while either is off is 400. Turning it on or off is destructive and goes through a Change Plan.
+          nullable: true
+          type: boolean
         draDriverVersion:
           description: Used only for `dra`; one of the release's `draDriverVersions`, defaulting to its `defaultDraDriverVersion`.
           type: string

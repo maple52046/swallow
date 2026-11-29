@@ -567,6 +567,7 @@ func (s *DeployService) deployKubernetes(ctx context.Context, input DeployPlatfo
 		GPUOperatorVars: gpuOperatorVars,
 		RequestedBy:     input.RequestedBy, RequestCorrelation: input.RequestCorrelation,
 		MachinePreparation: validated.machinePreparation,
+		EphemeralRoot:      validated.ephemeralRoot,
 		TimeSyncCheck:      input.TimeSyncCheck,
 	}
 	// The dashboards run in the cluster: they are installed from the initial controller, and users

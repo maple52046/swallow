@@ -96,9 +96,10 @@ func (Platform) SpecFromDeployRequest(body map[string]any) (platformdomain.Platf
 // Changes classifies a Kubernetes change: creating and uninstalling are destructive; adding a
 // member, enabling the GPU Operator, the monitoring dashboards, or the Node Problem Detector
 // converge directly; removing a member, changing a Node Role, changing the k0s version, the GPU
-// stack owner, or the driver options, disabling or changing the GPU Operator, and disabling the
-// Node Problem Detector are destructive. swallow cannot yet remove members, change roles, upgrade,
-// or disable the monitoring dashboards. A malformed nodeProblemDetector setting is ErrInvalidSpec.
+// stack owner, or the driver options, disabling or changing the GPU Operator, disabling the
+// Node Problem Detector, and Auto Node Remediation taking or losing effect are destructive.
+// swallow cannot yet remove members, change roles, upgrade, or disable the monitoring dashboards.
+// A malformed nodeProblemDetector or gpuOperator.autoNodeRemediation setting is ErrInvalidSpec.
 func (Platform) Changes(applied *platformdomain.PlatformSpec, desired platformdomain.PlatformSpec) (platformdomain.PlatformChanges, error) {
 	platform := convergence.ResourceRef{Kind: "platform"}
 	if desired.Desired == platformdomain.PlatformAbsent {
@@ -108,6 +109,10 @@ func (Platform) Changes(applied *platformdomain.PlatformSpec, desired platformdo
 		}}, Realization: platformdomain.RealizeUninstall}, nil
 	}
 	detectorWanted, err := NodeProblemDetectorOf(desired)
+	if err != nil {
+		return platformdomain.PlatformChanges{}, err
+	}
+	remediationWanted, err := AutoNodeRemediationOf(desired)
 	if err != nil {
 		return platformdomain.PlatformChanges{}, err
 	}
@@ -153,8 +158,22 @@ func (Platform) Changes(applied *platformdomain.PlatformSpec, desired platformdo
 		add(convergence.PlannedAction{Target: platform, Action: "enable-gpu-operator", To: "enabled", Reason: "the GPU Operator is added"}, true)
 	case before && !after:
 		add(convergence.PlannedAction{Target: platform, Action: "disable-gpu-operator", From: "enabled", To: "disabled", Destructive: true, Reason: "GPU workloads lose the device plugin"}, true)
-	case before && after && platformdomain.SettingChanged(*applied, desired, "gpuOperator"):
+	case before && after && gpuOperatorChanged(*applied, desired):
 		add(convergence.PlannedAction{Target: platform, Action: "change-gpu-operator", Destructive: true, Reason: "pods that use GPUs may restart"}, true)
+	}
+	remediationHad, err := AutoNodeRemediationOf(*applied)
+	if err != nil {
+		return platformdomain.PlatformChanges{}, err
+	}
+	// Remediation drains and may reboot nodes outside swallow's Workflows, so turning it on is as
+	// destructive as turning it off; it follows from the detector and the exporter when omitted.
+	switch {
+	case !remediationHad.Enabled && remediationWanted.Enabled:
+		add(convergence.PlannedAction{Target: platform, Action: "enable-auto-node-remediation", To: "enabled", Destructive: true,
+			Reason: "the GPU Operator taints, drains, may reboot, and tests a node with a reported GPU problem, outside swallow's Workflows"}, true)
+	case remediationHad.Enabled && !remediationWanted.Enabled:
+		add(convergence.PlannedAction{Target: platform, Action: "disable-auto-node-remediation", From: "enabled", To: "disabled", Destructive: true,
+			Reason: "nodes with a reported GPU problem are no longer remediated"}, true)
 	}
 	for _, key := range []string{"gpuStackOwner", "gpuDriver"} {
 		if platformdomain.SettingChanged(*applied, desired, key) && !(key == "gpuStackOwner" && before != after) {

@@ -109,6 +109,81 @@ amd_gpu_operator_npd_values:
       mountPath: "{{ amd_gpu_operator_metrics_host_dir }}"
       readOnly: true
 
+# Auto Node Remediation (platform-deployment.md §2.3.5): the operator's own remediation, which
+# taints, drains, (unless skipped) reboots, and tests a node on which one of the conditions above
+# turns True. swallow_amd_gpu_operator_auto_node_remediation turns it on; it is never on without
+# the detector's AMD GPU checks. The chart's Argo Workflows controller runs it, and the Argo CRDs
+# come from the chart archive but are applied by swallow, labelled with the owner label: Helm
+# installs a chart's CRDs only on its first install and swallow's release predates them.
+amd_gpu_operator_remediation: "{{ swallow_amd_gpu_operator_auto_node_remediation | default(false) | bool }}"
+# Set when the spec sets autoNodeRemediation to true rather than leaving it to its default: a
+# target remediation cannot act on then refuses the change instead of leaving remediation off.
+amd_gpu_operator_remediation_required: "{{ swallow_amd_gpu_operator_auto_node_remediation_required | default(false) | bool }}"
+# A node that runs from RAM loses its OS on a reboot, so the mappings skip the reboot step when the
+# managed nodes run from RAM (swallow_amd_gpu_operator_ephemeral_root).
+amd_gpu_operator_remediation_skip_reboot: "{{ swallow_amd_gpu_operator_ephemeral_root | default(false) | bool }}"
+amd_gpu_operator_remediation_config: swallow-remediation-mappings
+amd_gpu_operator_remediation_template: default-template
+amd_gpu_operator_remediation_status: default
+amd_gpu_operator_remediation_controller: amd-gpu-operator-workflow-controller
+amd_gpu_operator_remediation_instance_label: workflows.argoproj.io/controller-instanceid=amd-gpu-operator-remediation-workflow
+amd_gpu_operator_remediation_failed_ttl: 24h
+# AMD's remediation is for bare metal: it cannot drain, test, or reboot a node through an SR-IOV
+# virtual function. These are the PCI device ids of vendor 1002 that the chart's amd-vgpu Node
+# Feature Discovery rule marks as virtual functions; with a target that has one, remediation stays
+# off, or the change is refused before anything changes when the spec requires remediation.
+amd_gpu_operator_pci_devices_dir: /sys/bus/pci/devices
+amd_gpu_operator_vf_device_ids:
+  - "0x7410"
+  - "0x74b5"
+  - "0x74bd"
+  - "0x74b6"
+  - "0x74bc"
+  - "0x74b9"
+  - "0x75b8"
+  - "0x75b0"
+  - "0x75b3"
+  - "0x7461"
+  - "0x73ae"
+# The images the chart release pins for remediation, per bundled chart version. The controller
+# starts every Workflow step with quay.io/argoproj/argoexec of its own tag.
+amd_gpu_operator_remediation_images:
+  v1.5.1:
+    controller: quay.io/argoproj/workflow-controller:v4.0.3
+    tester: docker.io/rocm/test-runner:v1.5.1
+amd_gpu_operator_argo_crd_dir: gpu-operator-charts/charts/remediation-crds/crds
+amd_gpu_operator_argo_crds:
+  - clusterworkflowtemplates.argoproj.io
+  - cronworkflows.argoproj.io
+  - workflows.argoproj.io
+  - workflowartifactgctasks.argoproj.io
+  - workfloweventbindings.argoproj.io
+  - workflowtaskresults.argoproj.io
+  - workflowtasksets.argoproj.io
+  - workflowtemplates.argoproj.io
+# Cluster-scoped objects the chart creates for the controller under fixed names, which upstream
+# Argo Workflows' own manifests use too. Helm refuses to take over one it did not create.
+amd_gpu_operator_argo_cluster_objects:
+  - clusterrole/argo-aggregate-to-admin
+  - clusterrole/argo-aggregate-to-edit
+  - clusterrole/argo-aggregate-to-view
+  - clusterrole/argo-cluster-role
+  - clusterrolebinding/argo-binding
+# Every condition of the detector's AMD GPU checks starts the operator's default Workflow, which
+# validates the node with an RVS GEMM run before it untaints it.
+amd_gpu_operator_remediation_mapping:
+  workflowTemplate: default-template
+  validationTestsProfile:
+    framework: RVS
+    recipe: gst_single
+    iterations: 1
+    stopOnFailure: true
+    timeoutSeconds: 600
+  physicalActionNeeded: false
+  recoveryPolicy:
+    maxAllowedRunsPerWindow: 3
+    windowSize: 15m
+
 # Every managed node gets the shared post-boot amdgpu loader (role amdgpu_loader), and the k0s
 # units on it are ordered after it with the drop-in, so a node whose image keeps amdgpu out of the
 # boot path still exposes its GPUs after a reboot. Loading many GPUs can exceed systemd's default

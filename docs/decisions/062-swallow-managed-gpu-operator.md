@@ -22,9 +22,11 @@ with a choice between the device plugin and DRA, and want to change those settin
   the release, GPU Allocation Mode (`device-plugin` or `dra`), resource naming, node labeller, and
   Device Metrics Exporter, plus the GPU Operator State projected from the applying Task. Only the
   latest Workflow may move the state.
-- **The OS image's driver only.** The chart runs with KMM and remediation disabled, so no
-  cert-manager or driver registry is needed, and a node whose image has no `amdgpu` module is
-  refused. An image may keep `amdgpu` out of the boot path (`modprobe.blacklist=amdgpu`, AMD's
+- **The OS image's driver only.** The chart runs with KMM disabled, so no cert-manager or driver
+  registry is needed, and a node whose image has no `amdgpu` module is refused. The operator's
+  remediation runs only as Auto Node Remediation, while the Platform's Node Problem Detector reports
+  the AMD GPU conditions it acts on; it is a Platform setting that is on by default where it
+  applies, changes through a Change Plan, and never reboots a node that runs from RAM. An image may keep `amdgpu` out of the boot path (`modprobe.blacklist=amdgpu`, AMD's
   guidance for Instinct hosts and SR-IOV guests), so every managed node gets a Swallow unit that
   loads the driver after SSH is up, with k0s ordered after it, so the GPUs are visible after a
   reboot. The unit is removed when the node stops being managed; a loaded driver is never unloaded.
@@ -87,3 +89,4 @@ with a choice between the device plugin and DRA, and want to change those settin
 - 2026-11-02: referred to the people who use swallow as users instead of operators; the decision is unchanged.
 - 2026-11-03: stated that port 5000 stays reserved for the RDC exporter, which Swallow no longer installs on hosts; the decision is unchanged.
 - 2026-11-03: the operator's Device Metrics Exporter became the Platform's GPU monitoring, on the host network at port 5001 and scraped by the Site Prometheus, instead of an unscraped pod-network exporter.
+- 2026-11-30: the operator's remediation became Auto Node Remediation, on with the Node Problem Detector, instead of always disabled.

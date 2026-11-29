@@ -189,13 +189,15 @@ func LookupGPUOperatorRelease(version string) (GPUOperatorRelease, bool) {
 // the Platform before launching so the Task observer's fence matches from the first Task.
 // TargetServerIDs are the Platform's deployment targets; TrustedVars are the playbook's
 // swallow_amd_gpu_operator_* variables. Uninstall only changes the Workflow's user-facing
-// summary; the playbook reads the intent from the trusted vars.
+// summary; the playbook reads the intent from the trusted vars. EphemeralRoot reports that a
+// target runs from a memory-backed (RAM) root, so nothing the operator does may reboot it.
 type GPUOperatorLaunch struct {
 	WorkflowID         string
 	Platform           *Platform
 	TargetServerIDs    []string
 	TrustedVars        map[string]any
 	Uninstall          bool
+	EphemeralRoot      bool
 	RequestedBy        string
 	RequestCorrelation string
 }

@@ -87,6 +87,64 @@ func TestGPUOperatorTaskCarriesTheNodeProblemDetectorSetting(t *testing.T) {
 	}
 }
 
+// The GPU Operator Task says whether Auto Node Remediation takes effect and whether the spec
+// requires it, as the Kubernetes module reads them from the spec, and whether the targets run from
+// RAM, in a deployment and in a later GPU Operator change, so the AMD playbook turns remediation on
+// only where the spec lets it and skips the reboot of a RAM node.
+func TestGPUOperatorTaskCarriesAutoNodeRemediationAndTheRAMRoot(t *testing.T) {
+	eligible := map[string]any{
+		"gpuOperator":                         map[string]any{"enabled": true, "metricsExporter": true},
+		kubernetes.SettingNodeProblemDetector: true,
+	}
+	turnedOff := map[string]any{
+		"gpuOperator":                         map[string]any{"enabled": true, "metricsExporter": true, "autoNodeRemediation": false},
+		kubernetes.SettingNodeProblemDetector: true,
+	}
+	required := map[string]any{
+		"gpuOperator":                         map[string]any{"enabled": true, "metricsExporter": true, "autoNodeRemediation": true},
+		kubernetes.SettingNodeProblemDetector: true,
+	}
+	gpuVars := map[string]any{"swallow_amd_gpu_operator_state": "present"}
+
+	for name, tc := range map[string]struct {
+		spec                       *platformdomain.PlatformSpec
+		ephemeral                  bool
+		wantRemediate, wantRequire bool
+	}{
+		"omitted and eligible, on RAM": {spec: kubernetesSpec(eligible), ephemeral: true, wantRemediate: true},
+		"set to true":                  {spec: kubernetesSpec(required), wantRemediate: true, wantRequire: true},
+		"turned off":                   {spec: kubernetesSpec(turnedOff)},
+		"no detector":                  {spec: kubernetesSpec(map[string]any{"gpuOperator": map[string]any{"enabled": true, "metricsExporter": true}})},
+		"no spec":                      {},
+	} {
+		launch := kubernetesLaunch(nil, gpuVars)
+		launch.Spec, launch.EphemeralRoot = tc.spec, tc.ephemeral
+		vars := extraVars(t, findTask(t, preparedKubernetes(t, kubernetesGrafanaLauncher(t), launch).workflow.Steps, gpuOperatorStepID))
+		if vars[gpuOperatorAutoNodeRemediationVar] != tc.wantRemediate || vars[gpuOperatorAutoNodeRemediationRequiredVar] != tc.wantRequire ||
+			vars[gpuOperatorEphemeralRootVar] != tc.ephemeral {
+			t.Errorf("deployment, %s: %s = %v, %s = %v, %s = %v; want %v, %v, %v", name,
+				gpuOperatorAutoNodeRemediationVar, vars[gpuOperatorAutoNodeRemediationVar],
+				gpuOperatorAutoNodeRemediationRequiredVar, vars[gpuOperatorAutoNodeRemediationRequiredVar],
+				gpuOperatorEphemeralRootVar, vars[gpuOperatorEphemeralRootVar], tc.wantRemediate, tc.wantRequire, tc.ephemeral)
+		}
+	}
+
+	launcher := gpuOperatorLauncher{operations: kubernetesGrafanaLauncher(t).operations, orchestrations: &workflowapp.WorkflowService{}}
+	platform := &platformdomain.Platform{ID: "plat-1", Name: "lab", Type: platformdomain.PlatformTypeKubernetes, Spec: kubernetesSpec(eligible)}
+	prepared, err := launcher.PrepareGPUOperator(context.Background(), platformdomain.GPUOperatorLaunch{
+		WorkflowID: "wf-1", Platform: platform, TargetServerIDs: []string{"c1", "w1", "w2"}, TrustedVars: gpuVars,
+		EphemeralRoot: true, RequestedBy: "admin",
+	})
+	if err != nil {
+		t.Fatalf("PrepareGPUOperator() error = %v", err)
+	}
+	vars := extraVars(t, findTask(t, prepared.(*preparedPlatformDeployment).workflow.Steps, gpuOperatorStepID))
+	if vars[gpuOperatorAutoNodeRemediationVar] != true || vars[gpuOperatorEphemeralRootVar] != true {
+		t.Errorf("GPU Operator change: %s = %v, %s = %v; want true, true", gpuOperatorAutoNodeRemediationVar,
+			vars[gpuOperatorAutoNodeRemediationVar], gpuOperatorEphemeralRootVar, vars[gpuOperatorEphemeralRootVar])
+	}
+}
+
 // A spec that turns the detector off over an applied spec that had it removes it, right after the
 // health gate when there is no GPU Operator; a Platform that never had it, or a deployment not
 // written from a spec, gets no detector Job.

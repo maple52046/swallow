@@ -312,6 +312,9 @@ type DeploymentLaunch struct {
 	// the deployment or only warns (decision 065). The deploy use case always sets it; an empty value
 	// is treated as enforce.
 	TimeSyncCheck TimeSyncCheck
+	// EphemeralRoot reports that every member of a Kubernetes deployment runs from a memory-backed
+	// (RAM) root, so nothing the deployment composes may reboot one.
+	EphemeralRoot bool
 	// Realization is what the Workflow carries out: empty or RealizeDeploy is the whole deployment;
 	// RealizeHardwareCounters is only the monitoring feature's own Task on an already deployed
 	// Platform, so the launcher composes nothing else; RealizeScaleIn is the removal of ScaleIn's

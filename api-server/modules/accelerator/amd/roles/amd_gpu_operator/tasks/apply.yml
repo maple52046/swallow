@@ -3,7 +3,8 @@
 # desired DeviceConfig, waits for the operator's verdict on exactly that generation, and accepts
 # the change only when every managed node exposes its GPUs in the requested allocation mode. The
 # Device Metrics Exporter's configuration exists before a DeviceConfig names it and is removed
-# only after the DeviceConfig stops naming it.
+# only after the DeviceConfig stops naming it; so do the remediation mappings, and with Auto Node
+# Remediation on the change is accepted only once the operator has created its Workflow template.
 
 - name: Render the Device Metrics Exporter configuration
   ansible.builtin.template:
@@ -21,6 +22,23 @@
   register: amd_gpu_operator_metrics_apply
   changed_when: "'unchanged' not in amd_gpu_operator_metrics_apply.stdout"
   when: swallow_amd_gpu_operator_metrics_exporter | bool
+
+- name: Render the remediation mappings
+  ansible.builtin.template:
+    src: remediation-mappings.yaml.j2
+    dest: "{{ amd_gpu_operator_home }}/config/remediation-mappings.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  when: amd_gpu_operator_remediation_wanted | bool
+
+- name: Apply the remediation mappings
+  # The operator refuses a DeviceConfig that turns remediation on before the ConfigMap it names exists.
+  ansible.builtin.command:
+    cmd: "{{ amd_gpu_operator_kubectl }} apply -f {{ amd_gpu_operator_home }}/config/remediation-mappings.yaml"
+  register: amd_gpu_operator_remediation_apply
+  changed_when: "'unchanged' not in amd_gpu_operator_remediation_apply.stdout"
+  when: amd_gpu_operator_remediation_wanted | bool
 
 - name: Render the DeviceConfig
   ansible.builtin.template:
@@ -102,6 +120,70 @@
   delay: "{{ amd_gpu_operator_wait_delay }}"
   when: swallow_amd_gpu_operator_allocation_mode == 'dra'
 
+- name: Check that the operator remediates
+  when: amd_gpu_operator_remediation_wanted | bool
+  block:
+    - name: Wait for the remediation Workflow controller
+      ansible.builtin.command:
+        cmd: >-
+          {{ amd_gpu_operator_kubectl }} -n {{ amd_gpu_operator_namespace }} rollout status
+          deployment/{{ amd_gpu_operator_remediation_controller }} --timeout=300s
+      register: amd_gpu_operator_remediation_rollout
+      changed_when: false
+      failed_when: false
+
+    - name: Refuse a remediation controller that does not run
+      ansible.builtin.fail:
+        msg: >-
+          [gpu_operator_not_ready] the remediation Workflow controller {{ amd_gpu_operator_remediation_controller }}
+          is not available: {{ amd_gpu_operator_remediation_rollout.stderr | default('', true) | trim
+          | default('no rollout within the timeout', true) }}
+      when: amd_gpu_operator_remediation_rollout.rc != 0
+
+    - name: Wait for the operator to create its remediation Workflow template
+      # The operator creates it once the DeviceConfig turns remediation on and the controller runs.
+      ansible.builtin.command:
+        cmd: >-
+          {{ amd_gpu_operator_kubectl }} -n {{ amd_gpu_operator_namespace }} get workflowtemplates.argoproj.io
+          {{ amd_gpu_operator_remediation_template }} --ignore-not-found -o name
+      register: amd_gpu_operator_remediation_template_read
+      changed_when: false
+      until: amd_gpu_operator_remediation_template_read.stdout | trim | length > 0
+      retries: 12
+      delay: "{{ amd_gpu_operator_wait_delay }}"
+      failed_when: false
+
+    - name: Restart the operator once, so it sees the Argo CRDs applied after it started
+      ansible.builtin.command:
+        cmd: >-
+          {{ amd_gpu_operator_kubectl }} -n {{ amd_gpu_operator_namespace }} rollout restart deployment
+          -l control-plane=controller-manager,app.kubernetes.io/instance={{ amd_gpu_operator_release }}
+      changed_when: true
+      when: amd_gpu_operator_remediation_template_read.stdout | trim | length == 0
+
+    - name: Wait again for the remediation Workflow template
+      ansible.builtin.command:
+        cmd: >-
+          {{ amd_gpu_operator_kubectl }} -n {{ amd_gpu_operator_namespace }} get workflowtemplates.argoproj.io
+          {{ amd_gpu_operator_remediation_template }} --ignore-not-found -o name
+      register: amd_gpu_operator_remediation_template_retry
+      changed_when: false
+      until: amd_gpu_operator_remediation_template_retry.stdout | trim | length > 0
+      retries: "{{ amd_gpu_operator_wait_retries }}"
+      delay: "{{ amd_gpu_operator_wait_delay }}"
+      failed_when: false
+      when: amd_gpu_operator_remediation_template_read.stdout | trim | length == 0
+
+    - name: Refuse an operator that does not remediate
+      ansible.builtin.fail:
+        msg: >-
+          [gpu_operator_not_ready] the GPU Operator did not create its remediation Workflow template
+          {{ amd_gpu_operator_remediation_template }} in {{ amd_gpu_operator_namespace }}, so it would
+          remediate no node. Its controller-manager log says why.
+      when:
+        - amd_gpu_operator_remediation_template_read.stdout | trim | length == 0
+        - amd_gpu_operator_remediation_template_retry.stdout | default('') | trim | length == 0
+
 - name: Remove the Device Metrics Exporter configuration nothing names
   ansible.builtin.command:
     cmd: >-
@@ -110,6 +192,10 @@
   register: amd_gpu_operator_metrics_removed
   changed_when: "'deleted' in amd_gpu_operator_metrics_removed.stdout"
   when: not swallow_amd_gpu_operator_metrics_exporter | bool
+
+- name: Remove what Auto Node Remediation left
+  ansible.builtin.include_tasks: remediation_remove.yml
+  when: not amd_gpu_operator_remediation_wanted | bool
 
 - name: Remove the node labeller's labels it no longer maintains
   when: not swallow_amd_gpu_operator_node_labeller | bool
@@ -131,4 +217,8 @@
   ansible.builtin.debug:
     msg: >-
       GPU Operator {{ swallow_amd_gpu_operator_version }} is Ready in {{ swallow_amd_gpu_operator_allocation_mode }}
-      mode on {{ amd_gpu_operator_desired_nodes | join(', ') }}.
+      mode on {{ amd_gpu_operator_desired_nodes | join(', ') }}; Auto Node Remediation is
+      {{ ('on, without the reboot step' if amd_gpu_operator_remediation_skip_reboot | bool else 'on')
+         if amd_gpu_operator_remediation_wanted | bool
+         else ('off, because ' ~ amd_gpu_operator_vf_nodes | join(', ') ~ ' reach their AMD GPUs through an SR-IOV virtual function')
+         if amd_gpu_operator_vf_nodes | default([]) | length > 0 else 'off' }}.

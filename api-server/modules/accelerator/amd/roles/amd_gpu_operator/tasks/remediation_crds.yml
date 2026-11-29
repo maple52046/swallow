@@ -1,0 +1,57 @@
+---
+# Applies the bundled chart's Argo CRDs, labelled as swallow's, before the release starts the
+# remediation controller. Helm installs a chart's CRDs only on a release's first install, so they
+# are applied here instead, and Helm neither owns nor deletes them. They are applied server-side,
+# since they exceed the annotation that client-side apply keeps, with the label in the same apply,
+# so a CRD of swallow's never exists without it.
+
+- name: Create the directory of the Argo CRDs
+  ansible.builtin.file:
+    path: "{{ amd_gpu_operator_home }}/argo-crds/{{ swallow_amd_gpu_operator_version }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Extract the Argo CRDs from the bundled chart
+  ansible.builtin.command:
+    argv:
+      - tar
+      - -xzf
+      - "{{ amd_gpu_operator_home }}/charts/gpu-operator-charts-{{ swallow_amd_gpu_operator_version }}.tgz"
+      - -C
+      - "{{ amd_gpu_operator_home }}/argo-crds/{{ swallow_amd_gpu_operator_version }}"
+      - --strip-components=4
+      - "{{ amd_gpu_operator_argo_crd_dir }}"
+    creates: "{{ amd_gpu_operator_home }}/argo-crds/{{ swallow_amd_gpu_operator_version }}/workflow-crd.yaml"
+
+- name: List the extracted CRDs
+  ansible.builtin.find:
+    paths: "{{ amd_gpu_operator_home }}/argo-crds/{{ swallow_amd_gpu_operator_version }}"
+    patterns: "*-crd.yaml"
+  register: amd_gpu_operator_argo_crd_files
+
+- name: Label them as Swallow's
+  ansible.builtin.copy:
+    dest: "{{ amd_gpu_operator_home }}/argo-crds/{{ swallow_amd_gpu_operator_version }}/kustomization.yaml"
+    content: >-
+      {{ {'apiVersion': 'kustomize.config.k8s.io/v1beta1', 'kind': 'Kustomization',
+          'resources': amd_gpu_operator_argo_crd_files.files | map(attribute='path') | map('basename') | sort,
+          'labels': [{'pairs': {amd_gpu_operator_owner_label: amd_gpu_operator_owner_value}}]} | to_nice_yaml }}
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Apply the Argo CRDs
+  ansible.builtin.command:
+    cmd: >-
+      {{ amd_gpu_operator_kubectl }} apply --server-side --field-manager=swallow
+      -k {{ amd_gpu_operator_home }}/argo-crds/{{ swallow_amd_gpu_operator_version }}
+  changed_when: amd_gpu_operator_argo_crds | difference(amd_gpu_operator_argo_owned_crds) | length > 0
+
+- name: Wait for the API server to serve them
+  ansible.builtin.command:
+    cmd: >-
+      {{ amd_gpu_operator_kubectl }} wait --for=condition=Established --timeout=120s
+      {{ amd_gpu_operator_argo_crds | map('regex_replace', '^', 'crd/') | join(' ') }}
+  changed_when: false

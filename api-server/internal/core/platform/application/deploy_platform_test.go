@@ -688,6 +688,9 @@ func TestDeployProvisionOSAcceptsMixedReadyAndDeployed(t *testing.T) {
 	if got, ok := launcher.launched.TrustedVars[varK0sEphemeralRoot]; ok {
 		t.Errorf("TrustedVars[%s] = %#v for a disk deploy, want it omitted", varK0sEphemeralRoot, got)
 	}
+	if launcher.launched.EphemeralRoot {
+		t.Error("EphemeralRoot = true for a disk deploy, want false")
+	}
 }
 
 // TestDeployProvisionOSRejectsUnconvergeableState confirms a target that is neither ready
@@ -728,6 +731,9 @@ func TestDeployProvisionOSAcceptsEphemeral(t *testing.T) {
 	}
 	if got, ok := launcher.launched.TrustedVars[varK0sEphemeralRoot].(bool); !ok || !got {
 		t.Fatalf("trusted vars did not enable ephemeral runtime storage: %#v", launcher.launched.TrustedVars)
+	}
+	if !launcher.launched.EphemeralRoot {
+		t.Error("EphemeralRoot = false for a deployment to RAM, want true")
 	}
 	if len(prep.ids) != 1 || prep.ids[0] != "c2" {
 		t.Fatalf("only the Ready target should be provisioned, got %v", prep.ids)
@@ -824,6 +830,9 @@ func TestDeployExistingOSOverRAMDeployedMembersSetsTheEphemeralRoot(t *testing.T
 	}
 	if got, ok := launcher.launched.TrustedVars[varK0sEphemeralRoot].(bool); !ok || !got {
 		t.Errorf("TrustedVars[%s] = %#v, want true", varK0sEphemeralRoot, launcher.launched.TrustedVars[varK0sEphemeralRoot])
+	}
+	if !launcher.launched.EphemeralRoot {
+		t.Error("EphemeralRoot = false over RAM-deployed members, want true")
 	}
 }
 

@@ -30,6 +30,23 @@
     "/api/v1/platforms/gpu-operator/releases",
     "/api/v1/platforms/{id}/gpu-operator"
   ],
+  "failureCodes": {
+    "argo_workflows_conflict": {
+      "failureClass": "permanent",
+      "remediation": "The cluster has Argo Workflows CRDs or cluster roles that Swallow did not install, under the names the GPU Operator's remediation controller needs; the Task output names them. Remove that Argo Workflows, or turn autoNodeRemediation off, then retry.",
+      "retryable": false
+    },
+    "auto_node_remediation_unsupported": {
+      "failureClass": "permanent",
+      "remediation": "The spec sets autoNodeRemediation to true, but a target reaches its AMD GPUs through an SR-IOV virtual function, which Auto Node Remediation cannot drain, test, or reboot; the Task output names the nodes. Set autoNodeRemediation to false, or omit it to leave remediation off on such a Platform, then retry.",
+      "retryable": false
+    },
+    "remediation_in_progress": {
+      "failureClass": "transient",
+      "remediation": "The GPU Operator is still remediating a node, and turning Auto Node Remediation off or removing the operator now would leave that node tainted and drained. Wait for the remediation Workflow to finish, or abort it, then retry.",
+      "retryable": true
+    }
+  },
   "artifacts": {
     "images": [
       "docker.io/rocm/gpu-operator:v1.5.1",
@@ -39,7 +56,10 @@
       "docker.io/rocm/gpu-operator-utils:v1.5.1",
       "docker.io/rocm/device-metrics-exporter:v1.5.1",
       "docker.io/rocm/k8s-gpu-dra-driver:v1.0.1",
-      "docker.io/library/busybox:1.36"
+      "docker.io/library/busybox:1.36",
+      "quay.io/argoproj/workflow-controller:v4.0.3",
+      "quay.io/argoproj/argoexec:v4.0.3",
+      "docker.io/rocm/test-runner:v1.5.1"
     ],
     "files": [
       {

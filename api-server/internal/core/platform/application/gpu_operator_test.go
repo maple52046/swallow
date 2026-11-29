@@ -296,6 +296,24 @@ func TestConfigureGPUOperatorRecordsAndLaunchesTheChange(t *testing.T) {
 	}
 }
 
+// A GPU Operator change tells the run whether the Platform's nodes run from RAM, which the GPU
+// Operator's Auto Node Remediation must not reboot; one RAM-deployed target is enough.
+func TestConfigureGPUOperatorTellsTheRunWhetherItsNodesRunFromRAM(t *testing.T) {
+	for _, ram := range []bool{false, true} {
+		service, launcher, _ := gpuOperatorHarness(t, platformdomain.PlatformLifecycleActive)
+		service.servers.(*deployFakeServerRepo).servers["w1"].Provisioning.Ephemeral = ram
+
+		if _, err := service.Configure(context.Background(), ConfigureGPUOperatorInput{
+			PlatformID: "p1", Settings: platformdomain.GPUOperatorSettings{Enabled: true},
+		}); err != nil {
+			t.Fatalf("Configure: %v", err)
+		}
+		if launcher.launched.EphemeralRoot != ram {
+			t.Errorf("EphemeralRoot = %v with w1 on RAM %v, want %v", launcher.launched.EphemeralRoot, ram, ram)
+		}
+	}
+}
+
 func TestConfigureGPUOperatorUninstallKeepsTheSettings(t *testing.T) {
 	service, launcher, platforms := gpuOperatorHarness(t, platformdomain.PlatformLifecycleActive)
 	previous := platformdomain.GPUOperatorSettings{

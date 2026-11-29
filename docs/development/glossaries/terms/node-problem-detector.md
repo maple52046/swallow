@@ -29,7 +29,9 @@
   `ReadonlyFilesystem` as `True`; the deployment succeeds and its Task lists that node." /
   "Turning the Node Problem Detector off goes through a Change Plan and removes the four condition
   types from every node."
-- Related terms: Platform, Condition, GPU Operator, Workflow, Task, Change Plan.
+- Related terms: Platform, Condition, GPU Operator, Auto Node Remediation (acts on the AMD GPU
+  conditions), Workflow, Task, Change Plan.
 - Change note: Added 2026-11-29 when swallow started running the Node Problem Detector as an
   optional component of a Kubernetes Platform, independent of the GPU Operator. 2026-11-30: the
-  AMD GPU condition types reported on the GPU Operator's managed nodes.
+  AMD GPU condition types reported on the GPU Operator's managed nodes, and Auto Node Remediation
+  acting on them.
