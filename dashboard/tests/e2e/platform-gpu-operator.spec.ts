@@ -367,3 +367,123 @@ test('the Cluster tab shows the GPUs each node exposes', async ({ page }) => {
   await expect(table.getByRole('row', { name: /gpu-node-01/ })).toContainText('8 × amd.com/gpu')
   await expect(table.getByRole('row', { name: /gpu-node-02/ }).getByRole('cell').nth(4)).toHaveText('-')
 })
+
+const ECC_MAPPING = {
+  nodeCondition: 'AMDGPUUncorrectableEccError', physicalActionNeeded: true,
+  notifyRemediationMessage: 'Replace the GPU, then label the node to resume.',
+  validationTestsProfile: { recipe: 'gst_stress', timeoutSeconds: 3600 },
+}
+
+// platforms.md "Remediation Mappings": while Auto Node Remediation runs (exporter and detector on),
+// a mapping change is a destructive Change Plan that saving the dialog approves; only the fields that
+// differ from the built-in values are written.
+test('a remediation mapping added while Auto Node Remediation runs is approved with its Change Plan', async ({ page }) => {
+  const writes: Array<{ mappings: unknown; approved: boolean }> = []
+  await installApiFixtures(page, {
+    platformGPUOperatorSettings: { metricsExporter: true },
+    nodeProblemDetectorPlatforms: ['platform-a'],
+    onRemediationMappingsRequest: (_platformId, mappings, approved) => { writes.push({ mappings, approved }) },
+  })
+  await page.goto('/platforms/platform-a/configuration?site=site-a')
+  const section = page.getByRole('region', { name: 'AMD GPU Operator' })
+  await expect(section.getByText(/Built-in mappings cover AMDGPUHardwareAssertionHwa, AMDGPUDeviceInternalError, AMDGPUUncorrectableEccError, AMDGPUKernelCrash/)).toBeVisible()
+  await expect(section.getByText('No mappings of this Platform’s own. Only the built-in mappings apply.')).toBeVisible()
+
+  await section.getByRole('button', { name: 'Add mapping' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add a remediation mapping' })
+  await expect(dialog.getByText(/saving is a Change Plan, and saving approves it/)).toBeVisible()
+  await dialog.getByLabel(/^Node condition/).fill('NicLinkDown')
+  await dialog.getByRole('switch', { name: 'Skip the reboot' }).locator('xpath=following-sibling::*[1]').click()
+  await dialog.getByLabel('Notification message').fill('Check the cable of {nic}')
+  await expect(dialog.getByText(/none of them a single quote, a brace, or a control character/)).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Add mapping' })).toBeDisabled()
+  await dialog.getByLabel('Notification message').fill('Check the NIC cable.')
+  await dialog.getByLabel('Window', { exact: true }).fill('2h')
+  await dialog.getByRole('button', { name: 'Add mapping' }).click()
+
+  await expect(dialog).toHaveCount(0)
+  expect(writes).toEqual([{
+    mappings: [{ nodeCondition: 'NicLinkDown', skipRebootStep: true, notifyRemediationMessage: 'Check the NIC cable.', recoveryPolicy: { windowSize: '2h' } }],
+    approved: true,
+  }])
+  await expect(page.getByText('Remediation mapping of NicLinkDown added')).toBeVisible()
+  const row = section.getByRole('table', { name: 'Remediation mappings' }).getByRole('row', { name: /NicLinkDown/ })
+  await expect(row).toContainText('Skipped')
+  await expect(row).toContainText('3 runs per 2h')
+  await expect(row).toContainText('RVS gst_single ×1, 600 s')
+  await expect(section.getByText('A GPU Operator change is running.')).toBeVisible()
+})
+
+// Mapping a built-in condition overrides it; removing that mapping returns it to the built-in one.
+// With Auto Node Remediation turned off, both only change the spec.
+test('remediation mappings are changed and removed while Auto Node Remediation is off', async ({ page }) => {
+  const writes: unknown[] = []
+  await installApiFixtures(page, {
+    platformGPUOperatorSettings: { metricsExporter: true, autoNodeRemediation: false, remediationMappings: [ECC_MAPPING] },
+    ephemeralServerIds: ['srv-1', 'srv-2', 'srv-3'],
+    onRemediationMappingsRequest: (_platformId, mappings) => { writes.push(mappings) },
+  })
+  await page.goto('/platforms/platform-a/configuration?site=site-a')
+  const section = page.getByRole('region', { name: 'AMD GPU Operator' })
+  await expect(section.getByText(/Built-in mappings cover AMDGPUHardwareAssertionHwa, AMDGPUDeviceInternalError, AMDGPUKernelCrash:/)).toBeVisible()
+  await expect(section.getByText(/Auto Node Remediation is off, so these take effect once it is turned on\./)).toBeVisible()
+  const row = section.getByRole('table', { name: 'Remediation mappings' }).getByRole('row', { name: /AMDGPUUncorrectableEccError/ })
+  await expect(row).toContainText('Skipped (nodes run from RAM)')
+  await expect(row).toContainText('Waits for a person')
+  await expect(row).toContainText('RVS gst_stress ×1, 3600 s')
+
+  await section.getByRole('button', { name: 'Change the mapping of AMDGPUUncorrectableEccError' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Change the mapping of AMDGPUUncorrectableEccError' })
+  await expect(dialog.getByLabel(/^Node condition/)).toBeDisabled()
+  await expect(dialog.getByText(/nodes run from RAM, so the operator never reboots them/)).toBeVisible()
+  await expect(dialog.getByText(/Auto Node Remediation is off, so the mapping is only kept/)).toBeVisible()
+  await dialog.getByLabel('Iterations').fill('3')
+  await dialog.getByRole('button', { name: 'Save mapping' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(writes).toEqual([[{ ...ECC_MAPPING, validationTestsProfile: { recipe: 'gst_stress', iterations: 3, timeoutSeconds: 3600 } }]])
+  await expect(page.getByText(/The mappings are kept in the spec and take effect once Auto Node Remediation runs\./)).toBeVisible()
+
+  await section.getByRole('button', { name: 'Remove the mapping of AMDGPUUncorrectableEccError' }).click()
+  const confirm = page.getByRole('alertdialog', { name: 'Remove the mapping of AMDGPUUncorrectableEccError' })
+  await expect(confirm).toContainText('AMDGPUUncorrectableEccError goes back to its built-in mapping. Auto Node Remediation is off, so only the spec changes.')
+  await confirm.getByRole('button', { name: 'Remove' }).click()
+  await expect(confirm).toHaveCount(0)
+  expect(writes[1]).toBeNull()
+  await expect(section.getByText('No mappings of this Platform’s own. Only the built-in mappings apply.')).toBeVisible()
+})
+
+// Configure and Uninstall write the whole gpuOperator setting, so they carry the stored mappings.
+test('configuring the GPU Operator keeps its remediation mappings', async ({ page }) => {
+  const requests: Array<Record<string, unknown>> = []
+  await installApiFixtures(page, {
+    platformGPUOperatorSettings: { metricsExporter: true, remediationMappings: [ECC_MAPPING] },
+    onGPUOperatorRequest: (_, body) => { requests.push(body) },
+  })
+  await page.goto('/platforms/platform-a/configuration?site=site-a')
+  const section = page.getByRole('region', { name: 'AMD GPU Operator' })
+  await section.getByRole('button', { name: 'Configure' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Configure AMD GPU Operator' })
+  await dialog.getByRole('switch', { name: 'Node Labeller' }).locator('xpath=following-sibling::*[1]').click()
+  await dialog.getByRole('button', { name: 'Apply changes' }).click()
+  await expect(dialog).toBeHidden()
+  expect(requests).toEqual([expect.objectContaining({ nodeLabeller: false, remediationMappings: [ECC_MAPPING] })])
+})
+
+// A member of the Pool reads the mappings without the actions.
+test('a member of the Pool reads the remediation mappings without their actions', async ({ page }) => {
+  await installApiFixtures(page, { identity: 'member', platformGPUOperatorSettings: { metricsExporter: true, remediationMappings: [ECC_MAPPING] } })
+  await page.goto('/platforms/platform-a/configuration?site=site-a')
+  const section = page.getByRole('region', { name: 'AMD GPU Operator' })
+  await expect(section.getByRole('table', { name: 'Remediation mappings' }).getByRole('row', { name: /AMDGPUUncorrectableEccError/ })).toBeVisible()
+  await expect(section.getByRole('button', { name: 'Add mapping' })).toHaveCount(0)
+  await expect(section.getByRole('button', { name: /Change the mapping of/ })).toHaveCount(0)
+})
+
+// Without the exporter there is no Auto Node Remediation, so the section lists no mappings.
+test('the GPU Operator section lists no remediation mappings without the exporter', async ({ page }) => {
+  await installApiFixtures(page, { platformGPUOperatorSettings: { metricsExporter: false } })
+  await page.goto('/platforms/platform-a/configuration?site=site-a')
+  const section = page.getByRole('region', { name: 'AMD GPU Operator' })
+  await expect(section.getByRole('term').filter({ hasText: 'Device Metrics Exporter' })).toBeVisible()
+  await expect(section.getByRole('heading', { name: 'Remediation mappings' })).toHaveCount(0)
+})

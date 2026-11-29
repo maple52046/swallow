@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { HStack, Stack, Switch, Text } from '@chakra-ui/react'
+import { Box, HStack, Stack, Switch, Text } from '@chakra-ui/react'
 import { useNavigate } from 'react-router-dom'
 import type { PlatformSectionProps } from '@/modules/types'
 import { changePlanWaitDescription } from '@/presentation/components/changePlanWait'
@@ -13,12 +13,14 @@ import { Alert } from '@/presentation/components/ui/alert'
 import { useToast } from '@/presentation/components/toast/toastContext'
 import { useSiteScope } from '@/presentation/contexts/SiteScopeContext'
 import { useKubernetesPlatform } from './KubernetesModuleProvider'
+import { NodeProblemDetectorCustomRules } from './NodeProblemDetectorCustomRules'
 import { autoNodeRemediationFollowsDetector, NODE_PROBLEM_DETECTOR_DESCRIPTION, nodeProblemDetectorSwitch } from './nodeProblemDetector'
 
 /**
  * The Node Problem Detector of a Kubernetes Platform (platforms.md "Node Problem Detector"), on the
  * Platform Configuration route: what the cluster runs, and for a user who may change the Platform a
- * switch that writes the spec's `nodeProblemDetector`.
+ * switch that writes the spec's `nodeProblemDetector`, keeping its custom rules, which the section
+ * lists below the switch (NodeProblemDetectorCustomRules) on a Platform Swallow deployed.
  *
  * The switch shows the desired spec and the badge what the cluster runs (the applied spec), so a
  * change that is running, waits in a Change Plan, or failed reads as such. Turning it either way
@@ -102,6 +104,11 @@ export function KubernetesNodeProblemDetectorSection({ platform, canOperate, onC
         </HStack>
         <Text color="fg.muted" fontSize="sm">{detector.summary}</Text>
         {blockedReason && <Text color="fg.muted" fontSize="sm">{blockedReason}</Text>}
+        {platform.origin === 'deployed' && (
+          <Box borderTopWidth="1px" borderColor="border.muted" pt="4" mt="2">
+            <NodeProblemDetectorCustomRules platform={platform} blockedReason={blockedReason} onChanged={onChanged} />
+          </Box>
+        )}
       </Stack>
 
       <ConfirmDialog

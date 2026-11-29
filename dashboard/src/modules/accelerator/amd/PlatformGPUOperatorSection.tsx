@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Button, HStack, Stack, Text } from '@chakra-ui/react'
+import { Box, Button, HStack, Stack, Text } from '@chakra-ui/react'
 import { useNavigate } from 'react-router-dom'
 import { useAMDPlatform } from './AMDModuleProvider'
 import {
@@ -25,6 +25,7 @@ import { Modal } from '@/presentation/components/ui/modal'
 import { useToast } from '@/presentation/components/toast/toastContext'
 import { useSiteScope } from '@/presentation/contexts/SiteScopeContext'
 import { GPUOperatorOptionsFields } from './GPUOperatorOptionsFields'
+import { RemediationMappingsManager } from './RemediationMappingsManager'
 import {
   autoNodeRemediationAllowed,
   gpuOperatorFormFromPlatform,
@@ -48,7 +49,9 @@ interface PlatformGPUOperatorSectionProps {
 /**
  * The swallow-managed AMD GPU Operator of a Kubernetes Platform (decision 062), on the Platform
  * Configuration route: its GPU Operator State, recorded settings, and, for a user who may change the
- * Platform, the Install, Configure, and Uninstall actions.
+ * Platform, the Install, Configure, and Uninstall actions. While the operator runs its Device Metrics
+ * Exporter, Auto Node Remediation's mappings are listed below (RemediationMappingsManager); Configure
+ * and Uninstall keep them in the spec.
  *
  * Changes are allowed only on an active swallow-deployed Platform with no change running, which
  * mirrors the backend preconditions; the reason is shown as text when they are not. A change opens
@@ -190,6 +193,17 @@ export function PlatformGPUOperatorSection({ platform, members, canOperate, onCh
           </Text>
         )}
         {blockedReason && managed && <Text color="fg.muted" fontSize="sm">{blockedReason}</Text>}
+        {managed && operator.metricsExporter && (
+          <Box borderTopWidth="1px" borderColor="border.muted" pt="4" mt="2">
+            <RemediationMappingsManager
+              platform={platform}
+              runsFromRAM={runsFromRAM}
+              remediationAllowed={autoNodeRemediationAllowed(platform.spec)}
+              editable={canOperate && blockedReason === null}
+              onChanged={onChanged}
+            />
+          </Box>
+        )}
       </Stack>
 
       {dialog === 'configure' && form && (

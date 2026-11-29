@@ -569,7 +569,12 @@ export interface FixtureOptions {
    * Overrides platform-a's GPU Operator: `metricsExporter` in its record and spec, and
    * `autoNodeRemediation` in its spec only, which is the only place the API carries it.
    */
-  platformGPUOperatorSettings?: { metricsExporter?: boolean; autoNodeRemediation?: boolean }
+  platformGPUOperatorSettings?: { metricsExporter?: boolean; autoNodeRemediation?: boolean; remediationMappings?: Array<Record<string, unknown>> }
+  /**
+   * Receives each spec write that changes only platform-a's `gpuOperator.remediationMappings`
+   * (platforms.md "Remediation Mappings"), with whether the write approved its Change Plan.
+   */
+  onRemediationMappingsRequest?: (platformId: string, mappings: unknown, approved: boolean) => void
   /**
    * Seeds no Platform Claims, modelling Servers no Platform's deployment targets, for journeys
    * that exercise Server Release or Delete mechanics rather than Platform ownership. By default
@@ -598,6 +603,18 @@ export interface FixtureOptions {
    * "Node Problem Detector"): the written settings and whether the write approved its Change Plan.
    */
   onNodeProblemDetectorRequest?: (platformId: string, settings: Record<string, unknown>, approved: boolean) => void
+  /**
+   * Custom monitors seeded into Kubernetes Platforms' `settings.nodeProblemDetector` (platforms.md
+   * "Custom Monitors"), in their spec and applied spec, whether or not the detector runs.
+   */
+  nodeProblemDetectorCustomMonitors?: Record<string, Array<Record<string, unknown>>>
+  /**
+   * Receives each Kubernetes spec write that changes only the detector's custom monitors, with
+   * whether it carried `approve=true`; such a write calls onNodeProblemDetectorRequest no more.
+   */
+  onNodeProblemDetectorRulesRequest?: (platformId: string, customMonitors: unknown, approved: boolean) => void
+  /** Makes a custom-monitor write answer 400 validation_error with this message, as the API refuses one. */
+  nodeProblemDetectorRulesRefusal?: string
   /** Receives each rescan (`POST /platforms/{id}/slurm/nodes/{serverId}/rescan`). */
   onSlurmRescanRequest?: (platformId: string, serverId: string) => void
   /** Receives each Deployment Template create and update body. */
@@ -2220,8 +2237,15 @@ export async function installApiFixtures(page: Page, options: FixtureOptions = {
     if (operatorSettings?.metricsExporter !== undefined && platform.gpuOperator) platform.gpuOperator.metricsExporter = operatorSettings.metricsExporter
     const spec = fixturePlatformSpec(platform)
     if (options.nodeProblemDetectorPlatforms?.includes(platform.id)) spec.settings.nodeProblemDetector = { enabled: true }
+    const customMonitors = options.nodeProblemDetectorCustomMonitors?.[platform.id]
+    if (customMonitors) {
+      spec.settings.nodeProblemDetector = { enabled: options.nodeProblemDetectorPlatforms?.includes(platform.id) === true, customMonitors: structuredClone(customMonitors) }
+    }
     if (operatorSettings?.autoNodeRemediation !== undefined && spec.settings.gpuOperator) {
       (spec.settings.gpuOperator as Record<string, unknown>).autoNodeRemediation = operatorSettings.autoNodeRemediation
+    }
+    if (operatorSettings?.remediationMappings && spec.settings.gpuOperator) {
+      (spec.settings.gpuOperator as Record<string, unknown>).remediationMappings = structuredClone(operatorSettings.remediationMappings)
     }
     // A planned Platform's install has not run, so no deployment Workflow records its topology yet.
     const deployment = platform.lifecycleState === 'planned' ? null : platform.deployment
@@ -4239,6 +4263,40 @@ export async function installApiFixtures(page: Page, options: FixtureOptions = {
       // destructive Change Plan, carried out at once when the write approved it.
       const kubernetesPlatform = platformItems.find((item) => item.id === platformId && item.type === 'kubernetes')
       const storedDetector = (kubernetesPlatform?.spec?.settings as Record<string, unknown> | undefined)?.nodeProblemDetector ?? null
+      const detectorField = (setting: unknown, field: 'enabled' | 'customMonitors') =>
+        setting !== null && typeof setting === 'object' ? (setting as Record<string, unknown>)[field] ?? null : field === 'enabled' ? setting === true : null
+      const writtenDetector = written.spec.settings.nodeProblemDetector ?? null
+      // A write that changes only the custom monitors (platforms.md "Custom Monitors") is
+      // non-destructive: it redeploys the detector while it runs, and only stores the spec while it is off.
+      if (kubernetesPlatform && detectorField(writtenDetector, 'enabled') === detectorField(storedDetector, 'enabled') &&
+        JSON.stringify(detectorField(writtenDetector, 'customMonitors')) !== JSON.stringify(detectorField(storedDetector, 'customMonitors'))) {
+        options.onNodeProblemDetectorRulesRequest?.(platformId, detectorField(writtenDetector, 'customMonitors'), url.searchParams.get('approve') === 'true')
+        if (options.nodeProblemDetectorRulesRefusal) {
+          return json(route, { error: { code: 'validation_error', message: options.nodeProblemDetectorRulesRefusal, requestId: 'req-npd-rules-refused' } }, 400)
+        }
+        if (written.generation !== kubernetesPlatform.generation) {
+          return json(route, { error: { code: 'conflict', message: 'The platform spec changed since it was read; read it again and retry.' } }, 409)
+        }
+        kubernetesPlatform.generation += 1
+        kubernetesPlatform.spec = { ...kubernetesPlatform.spec, settings: written.spec.settings }
+        if (detectorField(writtenDetector, 'enabled') === true) {
+          const workflowId = `op-node-problem-detector-rules-${kubernetesPlatform.generation}`
+          kubernetesPlatform.status = {
+            ...kubernetesPlatform.status,
+            conditions: platformConditions('converging', kubernetesPlatform.generation, `Workflow ${workflowId} carries out generation ${kubernetesPlatform.generation}`),
+            realizingWorkflowId: workflowId,
+            realizingChange: 'deploy',
+          }
+        } else {
+          kubernetesPlatform.status = {
+            ...kubernetesPlatform.status,
+            observedGeneration: kubernetesPlatform.generation,
+            conditions: platformConditions('converged', kubernetesPlatform.generation),
+            applied: kubernetesPlatform.spec,
+          } as typeof kubernetesPlatform.status
+        }
+        return json(route, { platform: kubernetesPlatform, plan: null, warnings: [] })
+      }
       if (kubernetesPlatform && JSON.stringify(written.spec.settings.nodeProblemDetector ?? null) !== JSON.stringify(storedDetector)) {
         const enabled = (written.spec.settings.nodeProblemDetector as { enabled?: unknown } | undefined)?.enabled === true
         options.onNodeProblemDetectorRequest?.(platformId, written.spec.settings, url.searchParams.get('approve') === 'true')
@@ -4276,6 +4334,43 @@ export async function installApiFixtures(page: Page, options: FixtureOptions = {
         changePlanItems = [{ ...plan, state: 'applied', workflowId }, ...changePlanItems]
         converge()
         return json(route, { platform: kubernetesPlatform, plan: { ...plan, workflowId }, warnings: [] }, 202)
+      }
+      // A write that changes only the GPU Operator's remediation mappings (platforms.md "Remediation
+      // Mappings"): a destructive change-remediation-mappings Change Plan while Auto Node Remediation
+      // runs (exporter and detector on, not turned off), and only the stored spec otherwise.
+      const mappingPlatform = platformItems.find((item) => item.id === platformId)
+      const storedOperator = (mappingPlatform?.spec?.settings as Record<string, unknown> | undefined)?.gpuOperator as Record<string, unknown> | undefined
+      const writtenOperator = written.spec.settings.gpuOperator as Record<string, unknown> | undefined
+      const withoutMappings = (operator: Record<string, unknown> | undefined) => {
+        const rest = { ...operator }
+        delete rest.remediationMappings
+        return JSON.stringify(rest)
+      }
+      if (mappingPlatform && storedOperator && writtenOperator && withoutMappings(storedOperator) === withoutMappings(writtenOperator) &&
+        JSON.stringify(storedOperator.remediationMappings ?? null) !== JSON.stringify(writtenOperator.remediationMappings ?? null)) {
+        options.onRemediationMappingsRequest?.(platformId, writtenOperator.remediationMappings ?? null, url.searchParams.get('approve') === 'true')
+        if (written.generation !== mappingPlatform.generation) {
+          return json(route, { error: { code: 'conflict', message: 'The platform spec changed since it was read; read it again and retry.' } }, 409)
+        }
+        mappingPlatform.generation += 1
+        mappingPlatform.spec = { ...mappingPlatform.spec, settings: written.spec.settings }
+        const detector = written.spec.settings.nodeProblemDetector as { enabled?: unknown } | boolean | undefined
+        const remediationRuns = writtenOperator.enabled === true && writtenOperator.metricsExporter === true && writtenOperator.autoNodeRemediation !== false &&
+          (detector === true || (typeof detector === 'object' && detector?.enabled === true))
+        if (!remediationRuns) return json(route, { platform: mappingPlatform, plan: null, warnings: [] })
+        const plan = changePlan(`plan-remediation-mappings-${mappingPlatform.generation}`, platformId, 'pending_approval', {
+          expiresAt: '2099-01-01T00:00:00Z', generation: mappingPlatform.generation,
+          actions: [{ target: { kind: 'platform', id: '' }, action: 'change-remediation-mappings', from: '', to: '', destructive: true, reason: 'the GPU Operator drains, reboots, or tests nodes differently' }],
+          ...submittedPlan(url),
+        })
+        if (plan.state === 'pending_approval') {
+          changePlanItems = [plan, ...changePlanItems]
+          return json(route, { platform: mappingPlatform, plan, warnings: [] }, 202)
+        }
+        const workflowId = `op-remediation-mappings-${mappingPlatform.generation}`
+        changePlanItems = [{ ...plan, state: 'applied', workflowId }, ...changePlanItems]
+        mappingPlatform.gpuOperator = { ...mappingPlatform.gpuOperator, state: 'installing', lastWorkflowId: workflowId, updatedAt: now } as typeof mappingPlatform.gpuOperator
+        return json(route, { platform: mappingPlatform, plan: { ...plan, workflowId }, warnings: [] }, 202)
       }
       const body = (written.spec.settings.gpuOperator ?? { enabled: false }) as Record<string, unknown>
       options.onGPUOperatorRequest?.(platformId, body)

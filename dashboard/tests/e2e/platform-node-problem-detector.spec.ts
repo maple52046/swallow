@@ -166,3 +166,152 @@ test('a Node Problem Detector removal that waits for approval goes to Change Pla
   await expect(section).toContainText('Not applied')
   await expect(section).toContainText('The spec turns it off, but the cluster still runs it.')
 })
+
+const NIC_RULE = {
+  name: 'nic-link', kind: 'custom-plugin', target: 'all',
+  config: {
+    plugin: 'custom', source: 'nic-link-monitor',
+    conditions: [{ type: 'NicLinkDown', reason: 'NicLinkUp', message: 'The NIC link is up' }],
+    rules: [{ type: 'permanent', condition: 'NicLinkDown', reason: 'NicLinkDown', path: '/custom-config/check-nic.sh' }],
+  },
+  scripts: [{ name: 'check-nic.sh', content: '#!/bin/sh\nexit 0\n' }],
+}
+const DISK_RULE = {
+  name: 'disk-io', kind: 'system-log',
+  config: {
+    plugin: 'kmsg', logPath: '/dev/kmsg', lookback: '5m', bufferSize: 10, source: 'disk-io-monitor',
+    conditions: [{ type: 'DiskIOError', reason: 'NoDiskIOError', message: 'No disk I/O errors' }],
+    rules: [{ type: 'permanent', condition: 'DiskIOError', reason: 'DiskIOError', pattern: 'I/O error.*' }],
+  },
+}
+
+// platforms.md "Custom Monitors": a rule added while the detector runs redeploys it without a Change
+// Plan; the write keeps the detector on and carries the starter script the user kept.
+test('a custom rule added while the detector runs redeploys it with the rule', async ({ page }) => {
+  const writes: Array<{ customMonitors: unknown; approved: boolean }> = []
+  await installApiFixtures(page, {
+    nodeProblemDetectorPlatforms: ['platform-a'],
+    onNodeProblemDetectorRulesRequest: (_platformId, customMonitors, approved) => { writes.push({ customMonitors, approved }) },
+  })
+  await page.goto('/platforms/platform-a/configuration?site=site-a')
+  const section = page.getByRole('region', { name: 'Node Problem Detector' })
+  await expect(section.getByText('No custom rules. The detector runs only its built-in checks.')).toBeVisible()
+
+  await section.getByRole('button', { name: 'Add rule' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add a custom rule' })
+  await expect(dialog.getByText('Scripts run as root on the nodes')).toBeVisible()
+  await expect(dialog.getByText(/Saving deploys the detector again with this rule/)).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Add rule' })).toBeDisabled()
+  await dialog.getByLabel(/^Name/).fill('nic-link')
+  await expect(dialog.getByText(/It sets the node conditions NicLinkDown\./)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Add rule' }).click()
+
+  await expect(dialog).toHaveCount(0)
+  expect(writes).toHaveLength(1)
+  expect(writes[0].approved).toBe(true)
+  expect(writes[0].customMonitors).toEqual([expect.objectContaining({
+    name: 'nic-link', kind: 'custom-plugin', target: 'all',
+    config: expect.objectContaining({ plugin: 'custom', source: 'nic-link-monitor' }),
+    scripts: [expect.objectContaining({ name: 'check-nic-link.sh', content: expect.stringMatching(/^#!\/bin\/sh\n/) })],
+  })])
+  await expect(page.getByText('Custom rule nic-link added')).toBeVisible()
+  const rules = section.getByRole('table', { name: 'Custom rules' })
+  await expect(rules.getByRole('row', { name: /nic-link/ })).toContainText('Script')
+  await expect(rules.getByRole('row', { name: /nic-link/ })).toContainText('NicLinkDown')
+  await expect(section).toContainText('Wait for the running change to finish.')
+  await expect(section.getByRole('button', { name: 'Add rule' })).toHaveCount(0)
+})
+
+// Changing and removing rewrite the whole list in spec order; with the detector off, only the spec
+// changes, which both dialogs say.
+test('custom rules are changed and removed in place while the detector is off', async ({ page }) => {
+  const writes: unknown[] = []
+  await installApiFixtures(page, {
+    nodeProblemDetectorCustomMonitors: { 'platform-a': [NIC_RULE, DISK_RULE] },
+    onNodeProblemDetectorRulesRequest: (_platformId, customMonitors) => { writes.push(customMonitors) },
+  })
+  await page.goto('/platforms/platform-a/configuration?site=site-a')
+  const section = page.getByRole('region', { name: 'Node Problem Detector' })
+  const rules = section.getByRole('table', { name: 'Custom rules' })
+  await expect(rules.getByRole('row', { name: /disk-io/ })).toContainText('Log pattern')
+  await expect(rules.getByRole('row', { name: /disk-io/ })).toContainText('Every node')
+
+  await section.getByRole('button', { name: 'Change custom rule disk-io' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Change custom rule disk-io' })
+  await expect(dialog.getByText(/The detector is off, so the rule is only kept in the spec/)).toBeVisible()
+  await page.getByRole('combobox', { name: 'Runs on', exact: true }).click()
+  await page.getByRole('option', { name: 'GPU nodes', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Save rule' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(writes).toEqual([[NIC_RULE, { ...DISK_RULE, target: 'gpu' }]])
+  await expect(rules.getByRole('row', { name: /disk-io/ })).toContainText('GPU nodes')
+
+  await section.getByRole('button', { name: 'Remove custom rule nic-link' }).click()
+  const confirm = page.getByRole('alertdialog', { name: 'Remove custom rule nic-link' })
+  await expect(confirm).toContainText('the detector is off, so nothing changes on the nodes')
+  await confirm.getByRole('button', { name: 'Remove' }).click()
+  await expect(confirm).toHaveCount(0)
+  expect(writes[1]).toEqual([{ ...DISK_RULE, target: 'gpu' }])
+  await expect(page.getByText('Custom rule nic-link removed')).toBeVisible()
+  await expect(rules.getByRole('row', { name: /nic-link/ })).toHaveCount(0)
+})
+
+// The dialog's own checks spare a round trip; a refusal only the API knows (a reserved condition
+// type) stays in the dialog with the form intact.
+test('the custom rule dialog checks the configuration and shows the API refusal', async ({ page }) => {
+  await installApiFixtures(page, {
+    nodeProblemDetectorPlatforms: ['platform-a'],
+    nodeProblemDetectorRulesRefusal: 'nodeProblemDetector.customMonitors[0].config.conditions[0].type "KernelDeadlock" is a condition type the detector\'s built-in monitors set',
+  })
+  await page.goto('/platforms/platform-a/configuration?site=site-a')
+  const section = page.getByRole('region', { name: 'Node Problem Detector' })
+  await section.getByRole('button', { name: 'Add rule' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add a custom rule' })
+  await dialog.getByLabel(/^Name/).fill('Bad_Name')
+  await expect(dialog.getByText(/Name the rule with lowercase letters/)).toBeVisible()
+  await dialog.getByLabel(/^Name/).fill('kernel')
+  const config = dialog.getByLabel('Configuration (JSON)')
+  await config.fill('{ "plugin": "custom", ')
+  await expect(dialog.getByText(/The configuration is not valid JSON/)).toBeVisible()
+  await config.fill(JSON.stringify({ plugin: 'kmsg', source: 'kernel' }))
+  await expect(dialog.getByText(/configuration sets "plugin" to "custom"/)).toBeVisible()
+  await config.fill(JSON.stringify({ plugin: 'custom', source: 'kernel', conditions: [{ type: 'KernelDeadlock' }] }))
+  await dialog.getByLabel('Content').fill('exit 0')
+  await expect(dialog.getByText(/must start with an interpreter line/)).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Add rule' })).toBeDisabled()
+  await dialog.getByLabel('Content').fill('#!/bin/sh\nexit 0\n')
+  await dialog.getByRole('button', { name: 'Add rule' }).click()
+
+  await expect(dialog.getByText('The rule was not saved')).toBeVisible()
+  await expect(dialog).toContainText('is a condition type the detector\'s built-in monitors set')
+  await expect(dialog).toContainText('req-npd-rules-refused')
+  await expect(dialog.getByLabel(/^Name/)).toHaveValue('kernel')
+})
+
+// Turning the detector off writes only `enabled`, so its rules stay in the spec for later.
+test('turning the Node Problem Detector off keeps its custom rules', async ({ page }) => {
+  const writes: Array<Record<string, unknown>> = []
+  await installApiFixtures(page, {
+    nodeProblemDetectorPlatforms: ['platform-a'],
+    nodeProblemDetectorCustomMonitors: { 'platform-a': [NIC_RULE] },
+    onNodeProblemDetectorRequest: (_platformId, settings) => { writes.push(settings) },
+  })
+  await page.goto('/platforms/platform-a/configuration?site=site-a')
+  const section = page.getByRole('region', { name: 'Node Problem Detector' })
+  await section.getByRole('switch', { name: 'Run the Node Problem Detector' }).locator('..').click()
+  await page.getByRole('alertdialog', { name: 'Turn off the Node Problem Detector' }).getByRole('button', { name: 'Turn off' }).click()
+  await expect(page.getByText('Turning off the Node Problem Detector')).toBeVisible()
+  expect(writes.map((settings) => settings.nodeProblemDetector)).toEqual([{ enabled: false, customMonitors: [NIC_RULE] }])
+})
+
+// Pool members read the rules, scripts included in the spec, but only those who may change the
+// Platform get the actions.
+test('a member of the Pool reads the custom rules without their actions', async ({ page }) => {
+  await installApiFixtures(page, { identity: 'member', nodeProblemDetectorCustomMonitors: { 'platform-a': [NIC_RULE] } })
+  await page.goto('/platforms/platform-a/configuration?site=site-a')
+  const section = page.getByRole('region', { name: 'Node Problem Detector' })
+  await expect(section.getByRole('table', { name: 'Custom rules' }).getByRole('row', { name: /nic-link/ })).toContainText('check-nic.sh')
+  await expect(section.getByRole('button', { name: 'Add rule' })).toHaveCount(0)
+  await expect(section.getByRole('button', { name: 'Change custom rule nic-link' })).toHaveCount(0)
+  await expect(section.getByText('Only an owner of the Platform’s Pool or an admin can change this.')).toBeVisible()
+})
