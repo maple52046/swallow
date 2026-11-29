@@ -506,6 +506,11 @@ func (s *DeployService) deployKubernetes(ctx context.Context, input DeployPlatfo
 	if err != nil {
 		return nil, err
 	}
+	if gpuOperator != nil && gpuOperator.MetricsExporter {
+		if err := s.refuseStandaloneExporters(ctx, validated.targets); err != nil {
+			return nil, err
+		}
+	}
 
 	platform, err := s.platformFor(ctx, input.PlatformID, CreatePlatformInput{
 		SiteID:        input.SiteID,
@@ -662,6 +667,25 @@ func (s *DeployService) validateDeployGPUOperator(
 		return nil, "", err
 	}
 	return &settings, string(platformdomain.GPUStackOwnerGPUOperator), nil
+}
+
+// refuseStandaloneExporters refuses a deployment whose GPU Operator runs the Device Metrics Exporter
+// while a target still has the standalone one (the Managed Software): both hold the exporter's host
+// port, so the operator's would not start. It refuses before the targets are claimed, because a
+// claimed Server's standalone exporter can no longer be uninstalled on its own.
+func (s *DeployService) refuseStandaloneExporters(ctx context.Context, targets []*serverdomain.Server) error {
+	found, err := s.platformService.exporterAssignments.ServersWithDeviceMetricsExporter(ctx, serverIDs(targets))
+	if err != nil || len(found) == 0 {
+		return err
+	}
+	names := make([]string, 0, len(found))
+	for _, server := range targets {
+		if slices.Contains(found, server.ID) {
+			names = append(names, server.DisplayName())
+		}
+	}
+	return fmt.Errorf("%w: the standalone Device Metrics Exporter still runs on %s and holds the port the GPU Operator's exporter "+
+		"(gpuOperator.metricsExporter) needs; uninstall it there first", platformdomain.ErrGPUOperatorConflict, strings.Join(names, ", "))
 }
 
 // deploySlurm validates the Slurm topology, plans the build operation, and accepts the

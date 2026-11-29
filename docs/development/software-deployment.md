@@ -184,7 +184,9 @@ standalone 為 `none`（`-enable-slurm-scl=false`），Slurm 組入時為 `slurm
 - **目標資格**（建立 Workflow 前檢查，不符為 `409 conflict`）：[GPU Inventory](glossaries/terms/gpu-inventory.md)
   須列出 AMD compute GPU；拒絕 Kubernetes member（GPU Operator 自己跑 exporter，也在 host 的 port 5001）；拒絕帶
   [Platform Claim](glossaries/terms/platform-claim.md) 的 Server，install 與 uninstall 皆然（Platform 節點上的
-  exporter 由該 Platform 安裝與移除）。
+  exporter 由該 Platform 安裝與移除）。反方向由 Platform 檢查：開啟 GPU Operator `metricsExporter` 的 Kubernetes 部署，
+  在 claim 之前拒絕仍有這個 exporter（assignment 不是 `absent`）的 target（[platform-deployment.md](platform-deployment.md)
+  §2.3.1），因為 claim 之後就不能直接 uninstall 它。
 - **OS**：只支援 Ubuntu 24.04。Server projection 對 custom image 只報 `osSystem` `custom`，分辨不出發行版，
   因此由 playbook 在安裝任何東西之前檢查主機，不符即以 `device_metrics_exporter_unsupported_os` 失敗。
 - **amdgpu driver**：`gpuagent` 依賴共用的 `swallow-amdgpu-load.service`。standalone install 會套

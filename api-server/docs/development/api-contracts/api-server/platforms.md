@@ -1349,6 +1349,12 @@ decides whether the feature is available; the nodes it manages are the ones desc
 `+k0s` suffix. Unknown values, an unknown `version` or `draDriverVersion`, a too-old Kubernetes
 version, or enabling the operator on a Slurm Platform is a `validation_error`.
 
+With `metricsExporter` on, a deployment target that still has the standalone
+[Device Metrics Exporter](software.md) (a `device-metrics-exporter` Software Assignment that is not
+`absent`) is `409 conflict`, when the Platform is created and on every spec write, before any
+member is claimed: both exporters use port `5001`. The message names the Servers; uninstall the
+exporter from them, then write the spec again.
+
 ### List The Supported Releases
 
 `GET /api/v1/platforms/gpu-operator/releases` lists the operator releases swallow ships and has
@@ -1803,7 +1809,11 @@ transport/auth failures return `provider_unavailable`; provider rejection return
   write whose `nodeProblemDetector` is neither a boolean nor `{ "enabled": <boolean> }` is now
   `400 validation_error`; before, the field was ignored.
 - Since 2026-11-30 the GPU Operator's Task also installs or removes the Node Problem Detector's AMD
-  GPU checks (additive behavior, no new field) and may fail with the detector's codes.- Since 2026-11-16 `status.realizingChange` names what `status.realizingWorkflowId` carries out
+  GPU checks (additive behavior, no new field) and may fail with the detector's codes.
+- Since 2026-11-30 a create or spec write whose `gpuOperator.metricsExporter` is on is `409 conflict`
+  when a target still has the standalone Device Metrics Exporter; before, it was accepted and the GPU
+  Operator's Task failed with `metrics_exporter_port_conflict` once the Server was claimed.
+- Since 2026-11-16 `status.realizingChange` names what `status.realizingWorkflowId` carries out
   (additive); it is `null` for a Workflow started before the field existed.
 - Since 2026-11-16 adding Slurm compute members runs a `scale-out-slurm` Workflow that installs and
   validates only them, and the Platform stays `active` (it used to run a `configure-slurm` Workflow over

@@ -333,8 +333,12 @@ Server 的設定（例如 `serverIds` 清單、預先勾好的節點清單）。
   target（port 5001）；swallow 不讀 NFD 的結果，所以這是 swallow 所知的納管節點。
 - port 5001 在 Kubernetes 成員上不會被 swallow 的其他 exporter 佔用：standalone 的 DME（同一個 port）拒絕 Kubernetes
   member 與帶 Platform Claim 的 Server，node-exporter 用 9100，5000 保留給 RDC exporter。但 Server 可能在成為 Platform
-  成員之前就裝了 standalone DME，所以開啟 `metricsExporter` 時 host preflight 在納管節點上發現 AMD 的
-  `amd-metrics-exporter.service` 就以 `[metrics_exporter_port_conflict]` 失敗，而不是讓 operator 的 exporter 起不來。
+  成員之前就裝了 standalone DME：spec 帶 `metricsExporter` 時，部署的受理檢查（建立與每次 spec 寫入的 preflight，
+  在 claim 之前）讀 software context 的紀錄（port `DeviceMetricsExporterAssignments`），任何 target 仍有
+  `device-metrics-exporter` Software Assignment（不是 `absent`）就以 `409 conflict` 拒絕並列出這些 Server，要先
+  uninstall；claim 之後 `refusedForClaimedServers` 不再讓 user 直接移除它。swallow 以外裝的 exporter 沒有紀錄，所以
+  host preflight 在納管節點上發現 AMD 的 `amd-metrics-exporter.service` 時仍以 `[metrics_exporter_port_conflict]` 失敗，
+  而不是讓 operator 的 exporter 起不來。
 - Platform 的 Node Problem Detector（§2.3.4）開啟且 `metricsExporter` 開啟時，同一個 run 在最後安裝 detector 的 AMD
   GPU 檢查（release `node-problem-detector-amd-gpu`），任一前提關閉時移除它；有 swallow 沒有安裝的 detector 時，在任何變更
   之前以 `[node_problem_detector_unmanaged]` 拒絕。

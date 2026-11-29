@@ -82,12 +82,26 @@ func TestCompleteUninstallReleasesThePlatformsClaims(t *testing.T) {
 	}
 }
 
-// recordingExporterAssignments records the Servers whose exporter records were marked removed.
-type recordingExporterAssignments struct{ removed []string }
+// recordingExporterAssignments records the Servers whose exporter records were marked removed, and
+// answers that the Servers in running have a standalone exporter.
+type recordingExporterAssignments struct {
+	removed []string
+	running []string
+}
 
 func (r *recordingExporterAssignments) MarkDeviceMetricsExporterRemoved(_ context.Context, serverIDs []string) error {
 	r.removed = append(r.removed, serverIDs...)
 	return nil
+}
+
+func (r *recordingExporterAssignments) ServersWithDeviceMetricsExporter(_ context.Context, serverIDs []string) ([]string, error) {
+	var found []string
+	for _, id := range serverIDs {
+		if slices.Contains(r.running, id) {
+			found = append(found, id)
+		}
+	}
+	return found, nil
 }
 
 // uninstall-slurm removes the Device Metrics Exporter from every target, so a successful Slurm
