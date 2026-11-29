@@ -80,6 +80,21 @@ func hasComputeGPUWorkload(
 	return false, nil
 }
 
+// anyEphemeralRoot reports whether any of the deployed Servers runs from the memory-backed (RAM)
+// root it was deployed with.
+func anyEphemeralRoot(ctx context.Context, servers serverdomain.ServerRepository, ids []string) (bool, error) {
+	for _, id := range ids {
+		server, err := servers.FindByID(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		if server.Provisioning != nil && server.Provisioning.Ephemeral {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // GPUOperatorReleaseItem is the wire shape of one release catalog entry
 // (GET /platforms/gpu-operator/releases).
 type GPUOperatorReleaseItem struct {
@@ -228,6 +243,10 @@ func (s *GPUOperatorService) Configure(ctx context.Context, input ConfigureGPUOp
 		// The policy stays gpu-operator until the uninstall succeeds; reaching absent resets it.
 		state = platformdomain.GPUOperatorUninstalling
 	}
+	ephemeral, err := anyEphemeralRoot(ctx, s.servers, snapshot.Deployment.TargetServerIDs)
+	if err != nil {
+		return nil, err
+	}
 	workflowID := uuid.NewString()
 	record := &platformdomain.GPUOperator{
 		Settings: settings, State: state, LastWorkflowID: workflowID, UpdatedAt: time.Now().UTC(),
@@ -237,6 +256,7 @@ func (s *GPUOperatorService) Configure(ctx context.Context, input ConfigureGPUOp
 		TargetServerIDs: append([]string(nil), snapshot.Deployment.TargetServerIDs...),
 		TrustedVars:     buildGPUOperatorVars(settings, controllers[0], platform.GPUDriver),
 		Uninstall:       !settings.Enabled,
+		EphemeralRoot:   ephemeral,
 		RequestedBy:     input.RequestedBy, RequestCorrelation: input.RequestCorrelation,
 	})
 	if err != nil {

@@ -660,8 +660,9 @@ func TestNodeProblemDetectorRemovesTheRestWithTheNamespace(t *testing.T) {
 
 // fakeClusterTools stands in for kubectl and helm on the controller: both answer from JSON files in
 // the run's directory and record their calls. kubectl filters nodes by a -l selector, prints names
-// for a jsonpath output, and applies "label node" to its nodes; helm answers list, get metadata,
-// and get values per release.
+// for a jsonpath output, applies "label node" to its nodes, and answers a get of named CRDs and
+// cluster roles with argo.json and of Argo Workflows with workflows.json; helm answers list, get
+// metadata, and get values per release.
 type fakeClusterTools struct {
 	t   *testing.T
 	dir string
@@ -758,6 +759,10 @@ elif kind == "daemonsets":
 elif kind == "namespace":
     namespace = load("namespace.json", None)
     print(json.dumps(namespace) if namespace else "")
+elif kind.startswith("crd/"):
+    print(json.dumps(load("argo.json", {"apiVersion": "v1", "kind": "List", "items": []})))
+elif kind == "workflows.argoproj.io":
+    print(json.dumps(load("workflows.json", {"items": []})))
 else:
     sys.exit(1)
 `

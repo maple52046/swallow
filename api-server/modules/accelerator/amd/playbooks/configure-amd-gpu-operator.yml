@@ -10,7 +10,9 @@
 # answers on its address before the run succeeds. With the Platform's Node Problem Detector on
 # (swallow_amd_gpu_operator_node_problem_detector) and the exporter on, the managed nodes then get
 # the detector's release with AMD's GPU checks; otherwise that release leaves the nodes before the
-# exporter changes. helm and every operator image come from where the
+# exporter changes. With those checks on, swallow_amd_gpu_operator_auto_node_remediation lets the
+# operator remediate the nodes they report, which a target with an SR-IOV virtual function refuses
+# before anything changes. helm and every operator image come from where the
 # run's artifacts come from (swallow_artifacts): helm by its file URL, the images by their own
 # names, which with the Local Repository k0s's containerd resolves through its registry mirrors.
 
@@ -51,6 +53,14 @@
     - name: Group the helm controller
       ansible.builtin.group_by:
         key: "{{ 'amd_gpu_operator_controller' if inventory_hostname == swallow_amd_gpu_operator_controller_id else 'amd_gpu_operator_node' }}"
+
+    - name: Find the SR-IOV virtual functions Auto Node Remediation cannot act on
+      ansible.builtin.include_role:
+        name: amd_gpu_operator
+        tasks_from: host_sriov
+      when:
+        - swallow_amd_gpu_operator_state == 'present'
+        - swallow_amd_gpu_operator_auto_node_remediation | default(false) | bool
 
 - name: Prepare or remove the operator in the cluster
   hosts: amd_gpu_operator_controller

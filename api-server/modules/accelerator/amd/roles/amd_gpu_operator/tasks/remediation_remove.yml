@@ -1,0 +1,31 @@
+---
+# Removes what Auto Node Remediation leaves behind once the DeviceConfig no longer turns it on and
+# the chart's controller is gone: swallow's mappings, the operator's record of past remediations
+# (while the operator still runs), and swallow's Argo CRDs, whose deletion also removes the
+# operator's Workflow template and every finished Workflow. Nothing here is someone else's: an Argo
+# CRD without swallow's label stays.
+
+- name: Delete the remediation mappings
+  ansible.builtin.command:
+    cmd: >-
+      {{ amd_gpu_operator_kubectl }} -n {{ amd_gpu_operator_namespace }} delete configmap
+      {{ amd_gpu_operator_remediation_config }} --ignore-not-found
+  register: amd_gpu_operator_remediation_config_removed
+  changed_when: "'deleted' in amd_gpu_operator_remediation_config_removed.stdout"
+
+- name: Delete the operator's remediation record
+  ansible.builtin.command:
+    cmd: >-
+      {{ amd_gpu_operator_kubectl }} -n {{ amd_gpu_operator_namespace }} delete remediationworkflowstatuses.amd.com
+      {{ amd_gpu_operator_remediation_status }} --ignore-not-found
+  register: amd_gpu_operator_remediation_status_removed
+  changed_when: "'deleted' in amd_gpu_operator_remediation_status_removed.stdout"
+  when: amd_gpu_operator_present | bool
+
+- name: Delete Swallow's Argo CRDs
+  ansible.builtin.command:
+    cmd: >-
+      {{ amd_gpu_operator_kubectl }} delete --ignore-not-found --wait=true --timeout=180s
+      {{ amd_gpu_operator_argo_owned_crds | map('regex_replace', '^', 'crd/') | join(' ') }}
+  changed_when: true
+  when: amd_gpu_operator_argo_owned_crds | length > 0

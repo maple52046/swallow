@@ -230,6 +230,7 @@ Default User、Boot Media）尚未遷移，維持現行行為。
 | 啟用或停用監控功能（Omnistat、Device Metrics Exporter） | 非破壞性 | 只增減 exporter 與監控元件，不中斷 Slurm 工作 |
 | 啟用 Kubernetes 的 Node Problem Detector（2026-11-29 定案） | 非破壞性 | 只在每個節點加一個回報問題的 DaemonSet 與它的 node condition，workload 不受影響；以重跑可收斂的部署安裝 |
 | 停用 Kubernetes 的 Node Problem Detector（2026-11-29 定案） | 需要 Change Plan | 不中斷 workload，但移除 detector 與它的 node condition 後，叢集裡作用在 node condition 上的元件（例如自動修復）不再看得到節點的問題，也沒有任何警示，所以先讓人看到再執行；核准後以重跑部署移除。與停用 GPU Operator 同一次寫入時擋下 |
+| 開始或停止 GPU Operator 的 Auto Node Remediation（2026-11-30 定案） | 需要 Change Plan | 開啟後 operator 在 swallow 之外 taint、drain 並可能重開被回報的節點，關閉則讓有問題的節點留在服務中，兩個方向都改變節點在出問題時的命運，所以先讓人看到；比較的是生效值，所以設定省略時，跟著啟用 Node Problem Detector、Device Metrics Exporter 或 GPU Operator 而開始生效也需要 Change Plan。核准後以 GPU Operator 的 Task 收斂（[platform-deployment.md](platform-deployment.md) §2.3.5） |
 | 啟用或停用 Omnistat 的 hardware counters（2026-11-09 定案） | 非破壞性 | 只改變 compute node 上 Omnistat exporter 收集什麼與它的 `CAP_PERFMON`：exporter 以新設定重啟，Slurm daemon 與執行中的工作不受影響（§5.1 第 3 點不成立）；套回舊 spec 就以同一個 Workflow 回到原狀（第 4 點不成立）。不能收集的 node 照部署時的規則降級，不讓變更失敗 |
 | 第一次啟用 workload storage 或 container runtime | 非破壞性 | 加入新的能力，不影響執行中的工作 |
 | 變更或停用 workload storage、container runtime | 破壞性 | 重新掛載或改變工作的執行環境 |

@@ -37,6 +37,7 @@ func TestAMDGPUOperatorPlaybookHonoursTheTrustedContract(t *testing.T) {
 				"tasks_from: host_driver",
 				"tasks_from: host_paths",
 				"tasks_from: apply",
+				"tasks_from: host_sriov",
 			},
 			forbidden: []string{"swallow_amd_gpu_operator_node_ids"},
 		},
@@ -57,8 +58,28 @@ func TestAMDGPUOperatorPlaybookHonoursTheTrustedContract(t *testing.T) {
 				"name: helm",
 				"amd_gpu_operator_helm: \"{{ helm_binary }}\"",
 				"Turn the previous allocation mode off first",
+				// Auto Node Remediation needs the detector's AMD GPU checks and is checked before anything changes.
+				"amd_gpu_operator_npd_wanted | bool and amd_gpu_operator_remediation | bool",
+				"remediation_preflight.yml",
+				"remediation_crds.yml",
+				"remediation_remove.yml",
+				"{'spec': {'remediationWorkflow': {'enable': false}}}",
 			},
 			forbidden: []string{"get.helm.sh"},
+		},
+		{
+			path: filepath.Join(role, "tasks", "remediation_preflight.yml"),
+			required: []string{
+				"[auto_node_remediation_unsupported]", "[argo_workflows_conflict]", "[remediation_in_progress]",
+				"amd_gpu_operator_remediation_instance_label",
+			},
+		},
+		{
+			path: filepath.Join(role, "tasks", "remediation_crds.yml"),
+			required: []string{
+				"--strip-components=", "apply --server-side --field-manager=swallow",
+				"--for=condition=Established",
+			},
 		},
 		{
 			path: filepath.Join("roles", "helm", "tasks", "main.yml"),
@@ -149,6 +170,11 @@ func TestAMDGPUOperatorPlaybookHonoursTheTrustedContract(t *testing.T) {
 				"'^amd\\.com/'",
 				"'gpu.amd.com'",
 				"swallow_amd_gpu_operator_node_labeller",
+				// The mappings exist before the DeviceConfig that names them, and the operator's default
+				// Workflow must exist before remediation counts as on.
+				"remediation-mappings.yaml",
+				"amd_gpu_operator_remediation_controller",
+				"amd_gpu_operator_remediation_template",
 			},
 		},
 		{
@@ -172,8 +198,12 @@ func TestAMDGPUOperatorPlaybookHonoursTheTrustedContract(t *testing.T) {
 			},
 		},
 		{
-			path:     filepath.Join(role, "templates", "values.yaml.j2"),
-			required: []string{"kmm:\n  enabled: false", "remediation:\n  enabled: false", "install: false"},
+			path: filepath.Join(role, "templates", "values.yaml.j2"),
+			required: []string{
+				"kmm:\n  enabled: false", "install: false",
+				// The Argo CRDs are swallow's (remediation_crds.yml), never the chart's.
+				"remediation:\n  enabled: {{ amd_gpu_operator_remediation_wanted | bool | lower }}\n  installCRDs: false",
+			},
 			// NFD keeps the chart's defaults: it has to see every node to find the GPU nodes.
 			forbidden: []string{"nodeSelector"},
 		},

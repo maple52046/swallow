@@ -283,7 +283,8 @@ Server 的設定（例如 `serverIds` 清單、預先勾好的節點清單）。
 - Platform 保存目標設定與 GPU Operator State。`install-gpu-operator` 宣告投影類完成行為 `gpu-operator-state`
   （參數 `platformId`、`recordId`、`mode`），在 Task 每次轉換時寫回 GPU Operator State，並以 `recordId` 擋下
   較舊的 Workflow。
-- 只沿用 OS image 的 driver：chart 以 `kmm.enabled=false`、`remediation.enabled=false` 安裝，不需 cert-manager。
+- 只沿用 OS image 的 driver：chart 以 `kmm.enabled=false` 安裝，不需 cert-manager；`remediation.enabled` 只在
+  Auto Node Remediation 生效時開啟（§2.3.5）。
   節點檢查只確認 image 有 `amdgpu` module（`modinfo`）；image 可能以 `modprobe.blacklist=amdgpu` 讓開機時不載入，
   所以 cluster play 之後、DeviceConfig 之前，每個納管節點都裝 `swallow-amdgpu-load.service`（共用 role
   `amdgpu_loader`，Slurm GPU GRES 也用同一份；SSH 起來後才
@@ -342,6 +343,8 @@ Server 的設定（例如 `serverIds` 清單、預先勾好的節點清單）。
 - Platform 的 Node Problem Detector（§2.3.4）開啟且 `metricsExporter` 開啟時，同一個 run 在最後安裝 detector 的 AMD
   GPU 檢查（release `node-problem-detector-amd-gpu`），任一前提關閉時移除它；有 swallow 沒有安裝的 detector 時，在任何變更
   之前以 `[node_problem_detector_unmanaged]` 拒絕。
+- 有 AMD GPU 檢查時，operator 預設會自行修復被回報的節點（Auto Node Remediation，§2.3.5）：taint、drain、重開機與測試都在
+  swallow 的 Workflow 與 Change Plan 之外發生，swallow 不啟動也不記錄它們。
 - GPU Operator 的安裝是部署成功的一部分：GPU Task 失敗讓部署停在 `requires_attention`，該 Task 可重試。
 - 設計理由：選 Platform Job 而非 Managed Software、否決 k0s Chart CR、直接以 NFD label 選節點、讓使用者勾選 Server
   與第一版採 KMM，見 [decision 062](../decisions/062-swallow-managed-gpu-operator.md)（swallow managed gpu operator）。
@@ -479,6 +482,56 @@ Grafana 一樣是叢集內的 platform 元件，由 deploy 收斂，不是 Manag
   （§4.2），部署與部署後調整都由 launcher 從 Platform 的 spec 帶入。
 - node condition 不改變 swallow 的 Server health（[monitoring.md](monitoring.md) §8）。detector 被外部移除不會被發現，直到下一次
   deploy 重跑。
+
+### 2.3.5 選用功能：Auto Node Remediation
+
+[Auto Node Remediation](glossaries/terms/auto-node-remediation.md) 是 AMD GPU Operator 自己的節點修復：detector 的 AMD GPU
+檢查（§2.3.4）把四種 AMD condition 之一設為 `True` 時，operator 經 chart 的 Argo Workflows controller 跑它的
+`default-template` Workflow：label、taint、drain 節點，（未略過時）重開機並等節點 Ready，以 test runner 跑 RVS 的
+`gst_single`，condition 不再是 `True` 後移除 taint 與 label。這些都在 swallow 的 Workflow 與 Change Plan 之外發生，swallow
+不啟動也不記錄它們。契約見
+[platforms.md](../../api-server/docs/development/api-contracts/api-server/platforms.md#auto-node-remediation)。
+
+- 設定 `gpuOperator.autoNodeRemediation` 由 Kubernetes 模組擁有（`modules/platform/kubernetes/auto_node_remediation.go` 的
+  `AutoNodeRemediationOf`）。它需要 GPU Operator、`metricsExporter` 與 Node Problem Detector 都開啟（eligible）：省略或
+  `null` 為 eligible 時開啟，`false` 一律接受並關閉，`true` 在不 eligible 時與非布林值一樣是 `ErrInvalidSpec`
+  （`400 validation_error`）。`Required` 記錄 spec 明寫了 `true`。
+- 分類（[desired-state-model.md](desired-state-model.md) §5.2）：`Changes` 比較 applied 與 desired 的生效值，開始生效為破壞性的
+  `enable-auto-node-remediation`、不再生效為破壞性的 `disable-auto-node-remediation`，不論是欄位本身，還是省略時跟著
+  detector、exporter 或 operator 變動。只改這個欄位不算 `change-gpu-operator`（`gpuOperatorChanged` 比較時去掉它）。開啟也算
+  破壞性，因為 operator 會在 swallow 之外 drain 並可能重開節點，需要 user 核准。實現仍是 GPU Operator 的 Task：部署中的
+  `install-gpu-operator` 或 `configure-gpu-operator` Workflow。
+- launcher 以 trusted vars 帶入生效值、`Required` 與是否從 RAM 執行（§4.2）。最後一項是 platform domain 的中性欄位
+  `EphemeralRoot`：部署用受理時判斷的 ephemeral root，部署後調整看任一 deployment target 的 `Provisioning.Ephemeral`。從 RAM
+  執行時 mapping 帶 `skipRebootStep: true`，否則重開機會讓節點失去 OS。
+- SR-IOV VF：AMD 的 remediation 只支援 bare metal，無法對經 VF 使用 GPU 的節點 drain、測試或重開。Server inventory 不帶 PCI
+  device id，API 在 run 之前看不出 VF，所以由 run 判斷：`configure-amd-gpu-operator` 的 host play（`tasks/host_sriov.yml`）
+  讀每個 target 的 `/sys/bus/pci/devices/*/{vendor,device}`，比對 chart 的 `amd-vgpu` NFD rule 列的 device id
+  （`amd_gpu_operator_vf_device_ids`，內容測試核對與 chart 一致）。有 VF 時，`Required` 讓 run 在任何變更前以
+  `[auto_node_remediation_unsupported]` 失敗；否則這次 run 不開 remediation，Task 輸出說明原因。dashboard 因此無法事先停用
+  開關，只在說明文字中提到 VF。
+- 開啟（AMD 模組 role `amd_gpu_operator`）：
+  - chart values 為 `remediation.enabled: true`、`installCRDs: false`，controller image 依 chart 版本固定在 role defaults；
+    AMD 模組的 `artifacts.images` 宣告 controller、同 tag 的 `argoexec` 與 test runner。
+  - Argo CRD 由 swallow 套用：Helm 只在第一次 install 安裝 chart 的 CRD，swallow 的 release 早於它們，chart 的
+    pre-upgrade hook 又只在 `installCRDs` 時套用。所以 role 從 chart archive 取出 8 個 workflow CRD，以 kustomize 加上 owner
+    label，`kubectl apply --server-side --field-manager=swallow`，再等它們 `Established`。
+  - preflight 在任何變更前拒絕另一套 Argo Workflows（`[argo_workflows_conflict]`）：這 8 個 CRD 之一不帶 owner label，或 chart
+    固定名稱的 ClusterRole（`argo-aggregate-to-*`、`argo-cluster-role`）與 ClusterRoleBinding `argo-binding` 屬於別的 Helm
+    release。只看這些名稱，所以 Argo CD 的 `argoproj.io` CRD 不衝突。
+  - DeviceConfig 之前先套 ConfigMap `kube-amd-gpu/swallow-remediation-mappings`（operator 的 validator 要求它已存在）：每種
+    AMD condition 對應 `default-template`、RVS `gst_single`（1 次、600 秒、失敗即停）、`physicalActionNeeded: false`、每節點
+    15 分鐘最多 3 次。DeviceConfig 的 `remediationWorkflow` 指名它、固定 `testerImage`、失敗的 Workflow 保留 24 小時；drain
+    policy 用 AMD 的預設。
+  - 後置條件：controller 的 rollout 完成，且 operator 已建立 `default-template`。operator 只在 controller pod 存在後才建立它，
+    等不到時重啟一次 controller-manager 再等；仍沒有時以 `[gpu_operator_not_ready]` 失敗。
+- 關閉或卸載 operator：仍有未完成的 remediation Workflow（以 controller instance label 選取，phase 不是 `Succeeded`、`Failed`、
+  `Error`）時，在任何變更前以 `[remediation_in_progress]` 失敗（可重試），因為刪掉 CRD 會讓節點停在 taint 與 drain 的狀態。
+  否則先把 DeviceConfig 的 `remediationWorkflow.enable` 改為 `false` 再升級 release（移除 controller），然後刪除 ConfigMap、
+  operator 的 `RemediationWorkflowStatus` `default` 與帶 owner label 的 Argo CRD（連同所有 Workflow），不刪 swallow 沒有套用的
+  CRD。
+- 已知限制：kmsg monitor 的 `AMDGPUKernelCrash` 是 permanent condition，detector 重啟前不會回到 `False`；略過重開機（RAM）時，
+  remediation 最後的 condition 確認可能等不到它。
 
 ### 2.4 Uninstall 的 Job 分組（對稱於 deploy）
 
@@ -712,6 +765,8 @@ client/user **不可偽造**（user 只能提供非 `swallow_` 前綴的變數�
   | `swallow_amd_gpu_operator_images` | 該版本固定的 operand image（`devicePlugin`、`nodeLabeller`、`utils`、`metricsExporter`、`draDriver`） |
   | `swallow_amd_gpu_operator_metrics_exporter_port` | metrics exporter 的 host port（`5001`）；由 launcher 依 platform domain 的 exporter port 填入，與 Site 的 Prometheus 收集的 port 相同 |
   | `swallow_amd_gpu_operator_node_problem_detector` | Platform spec 的 Node Problem Detector 是否開啟（§2.3.4）；由 launcher（`prepareGPUOperatorStep`）從 Kubernetes 模組的設定填入，不在 `buildGPUOperatorVars`。與 `_metrics_exporter` 同為 `true` 時安裝 detector 的 AMD GPU 檢查，否則移除它 |
+  | `swallow_amd_gpu_operator_auto_node_remediation` / `_auto_node_remediation_required` | Auto Node Remediation 是否生效、spec 是否明寫 `true`（§2.3.5）；由 launcher 從 Kubernetes 模組的 `AutoNodeRemediationOf` 填入 |
+  | `swallow_amd_gpu_operator_ephemeral_root` | 任一 target 從 RAM 執行（§2.3.5，remediation 因此略過重開機）；由 launcher 從 `GPUOperatorLaunch`／`DeploymentLaunch` 的 `EphemeralRoot` 填入 |
 
   Kubernetes 的 Platform Grafana（§2.3.3）由 launcher 組裝，token 是 sealed secret（§4.3），不在其中：
 
@@ -1468,6 +1523,7 @@ API 契約的 "Read Slurm Cluster State"。
 | Slurm 功能的 software Job 組入（runtime、Platform Grafana 與其 token、Omnistat、DME） | `internal/app/slurm_composition_adapter.go`（token 在 `platform_deployment_adapter.go` 的 `PersistDeployment` 發出；投影與結果的 handler 在 `internal/app/workflow_completions.go`） |
 | Kubernetes 的 Platform Grafana Job 組入 | `internal/app/kubernetes_grafana_adapter.go`（`planKubernetesGrafana`，由 `prepareKubernetes` 呼叫） |
 | Kubernetes 的 Node Problem Detector：設定與變更分類、Job 組入 | `modules/platform/kubernetes/node_problem_detector.go`；`internal/app/kubernetes_node_problem_detector_adapter.go`（`planKubernetesNodeProblemDetector`，由 `prepareKubernetes` 呼叫） |
+| GPU Operator 的 Auto Node Remediation：設定與生效值、變更分類、trusted vars | `modules/platform/kubernetes/auto_node_remediation.go`；`platform.go` 的 `Changes`；`internal/app/gpu_operator_adapter.go` |
 | Omnistat 與 GPU Operator 的 DME 的 scrape target | `internal/app/exporter_inventory_adapter.go` |
 | Platform spec 的收斂與 Change Plan apply | `internal/core/platform/application/platform_controller.go`、`platform_spec.go` |
 | Platform 模組的 hook（spec 轉換、變更分類、reader、credential） | `modules/platform/<type>/`（`platform.go` 等） |
@@ -1500,7 +1556,7 @@ playbook 使用的內容放在 `shared/`。
 | 依賴鎖 | `api-server/internal/adapters/hostautomation/ansible/requirements.txt`、`requirements.yml` |
 | Kubernetes 模組 | `platform/kubernetes/`：`deploy-kubernetes.yml`、`uninstall-kubernetes.yml`、`configure-kubernetes-grafana.yml`、`configure-node-problem-detector.yml`、`validate-kubernetes-smoke.yml`；roles `k0s_*`（reference 範本：`k0s_host_preflight`、`k0s_prereq`、`k0s_binary`、`k0s_config`、`k0s_controller_bootstrap`、`k0s_controller_join`、`k0s_worker_join`、`k0s_cluster_credential`、`k0s_verify`）、`k0s_platform_grafana`（chart 在 `files/`，chart、image digest 與 NodePort 在 `defaults/`）、`k0s_node_problem_detector`（依 trusted var 以共用 role `node_problem_detector` 安裝或移除 base release）、`k0s_smoke`（suite `kubernetes-smoke`，`files/kube_smoke.py`） |
 | Slurm 模組 | `platform/slurm/`：`deploy-slurm.yml`、`uninstall-slurm.yml`、`configure-omnistat.yml`、`validate-slurm-acceptance.yml`；roles `slurm_*`（`slurm_preflight`、`slurm_packages_verify`、`slurm_munge`、`slurm_config`、`slurm_controller`、`slurm_compute`、`slurm_slurmrestd`、`slurm_verify`、`slurm_cluster_credential`…、`slurm_acceptance`（suite `slurm-acceptance`，`files/slurm_acceptance.py`））、`omnistat` |
-| AMD 模組（GPU Operator） | `accelerator/amd/`：`configure-amd-gpu-operator.yml`、`validate-amd-gpu-basic.yml`、`validate-amd-gpu-ras.yml`、`validate-amd-gpu-stress.yml`；role `amd_gpu_operator`（chart 與 Node Problem Detector 的 AMD monitor 在 `files/`；DeviceConfig 與 metrics exporter 的 ConfigMap 在 `templates/`；detector 的 AMD release 在 `tasks/npd_install.yml`、`npd_remove.yml`）、`amd_gpu_census`（suite `amd-gpu-basic`、`amd-gpu-ras` 與 `amd-gpu-stress`）、`amd_gpu_ras`（suite `amd-gpu-ras`，`amd-gpu-stress` 也以它的 helper 讀取壓測前後的 RAS；helper 在 `files/`）、`amd_gpu_stress`（suite `amd-gpu-stress`；helper 在 `files/`） |
+| AMD 模組（GPU Operator） | `accelerator/amd/`：`configure-amd-gpu-operator.yml`、`validate-amd-gpu-basic.yml`、`validate-amd-gpu-ras.yml`、`validate-amd-gpu-stress.yml`；role `amd_gpu_operator`（chart 與 Node Problem Detector 的 AMD monitor 在 `files/`；DeviceConfig 與 metrics exporter 的 ConfigMap 在 `templates/`；detector 的 AMD release 在 `tasks/npd_install.yml`、`npd_remove.yml`；Auto Node Remediation 的 mappings ConfigMap 在 `templates/remediation-mappings.yaml.j2`，VF 偵測在 `tasks/host_sriov.yml`，preflight、Argo CRD 與移除在 `tasks/remediation_preflight.yml`、`remediation_crds.yml`、`remediation_remove.yml`）、`amd_gpu_census`（suite `amd-gpu-basic`、`amd-gpu-ras` 與 `amd-gpu-stress`）、`amd_gpu_ras`（suite `amd-gpu-ras`，`amd-gpu-stress` 也以它的 helper 讀取壓測前後的 RAS；helper 在 `files/`）、`amd_gpu_stress`（suite `amd-gpu-stress`；helper 在 `files/`） |
 | DME（Managed Software） | `software/device-metrics-exporter/`：`deploy-device-metrics-exporter.yml`、`uninstall-device-metrics-exporter.yml`；role 是共用的 `device_metrics_exporter` |
 | Prometheus／Grafana（Managed Software） | `software/prometheus/`、`software/grafana/`（datasource 與 dashboard bundles 在共用 role `grafana_provisioning`） |
 | Node Exporter（Managed Software，OS 部署組入） | `software/node-exporter/`：`deploy-node-exporter.yml`、`uninstall-node-exporter.yml`；role `node_exporter` |

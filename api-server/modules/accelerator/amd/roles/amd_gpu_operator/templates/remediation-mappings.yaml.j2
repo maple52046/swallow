@@ -1,0 +1,17 @@
+{% set mappings = [] %}
+{% for condition in amd_gpu_operator_npd_conditions %}
+{% set _ = mappings.append({'nodeCondition': condition} | combine(amd_gpu_operator_remediation_mapping,
+     {'skipRebootStep': amd_gpu_operator_remediation_skip_reboot | bool})) %}
+{% endfor %}
+# Rendered by Swallow. The DeviceConfig names this ConfigMap, and the operator reads it as it is:
+# each condition the Node Problem Detector's AMD GPU checks set starts the Workflow it maps to.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ amd_gpu_operator_remediation_config }}
+  namespace: {{ amd_gpu_operator_namespace }}
+  labels:
+    {{ amd_gpu_operator_owner_label }}: {{ amd_gpu_operator_owner_value }}
+data:
+  workflow: |
+    {{ mappings | to_nice_yaml(indent=2) | indent(4) }}

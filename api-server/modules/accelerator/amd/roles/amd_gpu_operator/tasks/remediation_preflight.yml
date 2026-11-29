@@ -1,0 +1,110 @@
+---
+# Part of the cluster play's checks, before anything changes. Auto Node Remediation's Argo Workflows
+# pieces are swallow's only when swallow created them: an Argo CRD without swallow's owner label, or
+# one of the chart's fixed-name cluster roles outside swallow's release, belongs to an Argo Workflows
+# installed otherwise, which Helm would refuse to take over and swallow must not delete. Turning
+# remediation off, or removing the operator, deletes swallow's Argo CRDs and with them every
+# Workflow, so it waits until no remediation is running.
+
+- name: Find the targets that reach their AMD GPUs through an SR-IOV virtual function
+  ansible.builtin.set_fact:
+    amd_gpu_operator_vf_nodes: >-
+      {{ groups['all'] | map('extract', hostvars) | selectattr('amd_gpu_operator_vf_devices', 'defined')
+         | rejectattr('amd_gpu_operator_vf_devices', 'equalto', []) | map(attribute='amd_gpu_operator_node_name') | list }}
+  when: amd_gpu_operator_remediation_wanted | bool
+
+- name: Refuse remediation the spec requires on a target with an SR-IOV virtual function
+  ansible.builtin.fail:
+    msg: >-
+      [auto_node_remediation_unsupported] {{ amd_gpu_operator_vf_nodes | join(', ') }} reach their AMD
+      GPUs through an SR-IOV virtual function, which the GPU Operator's Auto Node Remediation cannot
+      drain, test, or reboot. Set autoNodeRemediation to false for this Platform, or omit it to leave
+      remediation off on such a Platform.
+  when:
+    - amd_gpu_operator_remediation_wanted | bool
+    - amd_gpu_operator_remediation_required | bool
+    - amd_gpu_operator_vf_nodes | length > 0
+
+- name: Leave remediation off on a target with an SR-IOV virtual function
+  ansible.builtin.set_fact:
+    amd_gpu_operator_remediation_wanted: false
+  when:
+    - amd_gpu_operator_remediation_wanted | bool
+    - amd_gpu_operator_vf_nodes | length > 0
+
+- name: Read the Argo Workflows CRDs and cluster roles the remediation controller uses
+  ansible.builtin.command:
+    cmd: >-
+      {{ amd_gpu_operator_kubectl }} get
+      {{ ((amd_gpu_operator_argo_crds | map('regex_replace', '^', 'crd/') | list) + amd_gpu_operator_argo_cluster_objects) | join(' ') }}
+      --ignore-not-found -o json
+  register: amd_gpu_operator_argo_read
+  changed_when: false
+
+- name: Classify them
+  ansible.builtin.set_fact:
+    amd_gpu_operator_argo_owned_crds: >-
+      {%- set found = [] -%}
+      {%- for item in (amd_gpu_operator_argo_read.stdout | default('{"items": []}', true) | from_json)['items'] | default([], true)
+            if item.kind == 'CustomResourceDefinition'
+            and (item.metadata.labels | default({}))[amd_gpu_operator_owner_label] | default('') == amd_gpu_operator_owner_value -%}
+      {%- set _ = found.append(item.metadata.name) -%}
+      {%- endfor -%}
+      {{ found }}
+    amd_gpu_operator_argo_foreign: >-
+      {%- set found = [] -%}
+      {%- for item in (amd_gpu_operator_argo_read.stdout | default('{"items": []}', true) | from_json)['items'] | default([], true) -%}
+      {%- set annotations = item.metadata.annotations | default({}) -%}
+      {%- if item.kind == 'CustomResourceDefinition' -%}
+      {%- set ours = (item.metadata.labels | default({}))[amd_gpu_operator_owner_label] | default('') == amd_gpu_operator_owner_value -%}
+      {%- else -%}
+      {%- set ours = annotations['meta.helm.sh/release-name'] | default('') == amd_gpu_operator_release
+             and annotations['meta.helm.sh/release-namespace'] | default('') == amd_gpu_operator_namespace -%}
+      {%- endif -%}
+      {%- if not ours -%}
+      {%- set _ = found.append(item.kind ~ ' ' ~ item.metadata.name) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ found }}
+
+- name: Refuse an Argo Workflows Swallow did not install
+  ansible.builtin.fail:
+    msg: >-
+      [argo_workflows_conflict] the cluster has {{ amd_gpu_operator_argo_foreign | join(', ') }}, which
+      belong to an Argo Workflows that Swallow did not install. The GPU Operator's remediation
+      controller needs those names, and Swallow does not take over or delete another installation.
+      Remove that Argo Workflows, or turn autoNodeRemediation off.
+  when:
+    - amd_gpu_operator_remediation_wanted | bool
+    - amd_gpu_operator_argo_foreign | length > 0
+
+- name: List the remediation Workflows
+  ansible.builtin.command:
+    cmd: >-
+      {{ amd_gpu_operator_kubectl }} -n {{ amd_gpu_operator_namespace }} get workflows.argoproj.io
+      -l {{ amd_gpu_operator_remediation_instance_label }} -o json
+  register: amd_gpu_operator_remediation_runs
+  changed_when: false
+  when:
+    - not amd_gpu_operator_remediation_wanted | bool
+    - "'workflows.argoproj.io' in amd_gpu_operator_argo_owned_crds"
+
+- name: Find the remediation that has not finished
+  ansible.builtin.set_fact:
+    amd_gpu_operator_remediation_unfinished: >-
+      {%- set found = [] -%}
+      {%- for item in (amd_gpu_operator_remediation_runs.stdout | default('{"items": []}', true) | from_json)['items'] | default([], true)
+            if (item.status | default({})).phase | default('') not in ['Succeeded', 'Failed', 'Error'] -%}
+      {%- set _ = found.append(item.metadata.name) -%}
+      {%- endfor -%}
+      {{ found }}
+
+- name: Refuse to stop a remediation that is running
+  ansible.builtin.fail:
+    msg: >-
+      [remediation_in_progress] the GPU Operator is still remediating ({{ amd_gpu_operator_remediation_unfinished | join(', ') }}
+      in {{ amd_gpu_operator_namespace }}). {{ 'Removing the operator' if not amd_gpu_operator_present | bool
+      else 'Turning Auto Node Remediation off' }} now would leave the node tainted and drained. Wait
+      for the remediation to finish, or abort it by labelling the node operator.amd.com/gpu-abort-workflow=true,
+      then retry.
+  when: amd_gpu_operator_remediation_unfinished | length > 0
