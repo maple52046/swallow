@@ -205,6 +205,20 @@ save it before implementing it:
 Otherwise do not read `docs/plans/`. Plans are historical records, read only when
 the user asks for planning history, decision archaeology, or plan consolidation.
 
+## Project Management
+
+swallow's work is tracked in GitHub: issues in this repository, in the private
+GitHub Project "Swallow" owned by `maple52046`. That is the source of truth for
+status, priority, and owners. The policy (roles, record homes, status flow,
+authority) is `docs/development/project-management.md`.
+
+- The agent acting as swallow's PM follows `skills/manage-project/SKILL.md`. It
+  may read `docs/plans/` to draft the project overview and themes.
+- Other agents: when you start, finish, or block on tracked work, update its
+  issue. When you receive a request that is not tracked yet, pass it to the PM
+  (through the Cursor Project's coordinator, or as a new issue) with the
+  requester and the original words, instead of tracking it elsewhere.
+
 ## Commit Messages
 
 When asked to draft or validate a commit message, read and follow:
