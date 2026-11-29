@@ -970,6 +970,62 @@ test.describe('Kubernetes Node Problem Detector visual review', () => {
     await prepareCapture(page, appearance)
     await capture(page, testInfo, 'kubernetes-node-problem-detector-turn-off-dialog', false)
   })
+
+  // platforms.md "Custom Monitors" and "Remediation Mappings": the custom rules list under the
+  // detector's switch and its dialog with a script, then the GPU Operator's mappings and their dialog.
+  test('kubernetes-node-problem-detector-custom-rules', async ({ page }, testInfo) => {
+    const appearance = testInfo.project.name.endsWith('-dark') ? 'dark' : 'light'
+    const mobile = testInfo.project.name.startsWith('mobile-')
+    await installApiFixtures(page, {
+      nodeProblemDetectorPlatforms: ['platform-a'],
+      nodeProblemDetectorCustomMonitors: {
+        'platform-a': [
+          {
+            name: 'nic-link', kind: 'custom-plugin', target: 'all',
+            config: { plugin: 'custom', source: 'nic-link-monitor', conditions: [{ type: 'NicLinkDown', reason: 'NicLinkUp', message: 'The NIC link is up' }] },
+            scripts: [{ name: 'check-nic-link.sh', content: '#!/bin/sh\nexit 0\n' }],
+          },
+          {
+            name: 'gpu-xgmi-log', kind: 'system-log', target: 'gpu',
+            config: { plugin: 'kmsg', source: 'xgmi-monitor', conditions: [{ type: 'GpuLinkDown', reason: 'GpuLinkUp', message: 'The XGMI links are up' }] },
+          },
+        ],
+      },
+      platformGPUOperatorSettings: {
+        metricsExporter: true,
+        remediationMappings: [
+          { nodeCondition: 'AMDGPUUncorrectableEccError', physicalActionNeeded: true, notifyRemediationMessage: 'Replace the GPU, then label the node to resume.', validationTestsProfile: { recipe: 'gst_stress', timeoutSeconds: 3600 } },
+          { nodeCondition: 'NicLinkDown', skipRebootStep: true, recoveryPolicy: { maxAllowedRunsPerWindow: 1, windowSize: '2h' } },
+        ],
+      },
+    })
+    await setAppearance(page, appearance)
+
+    await page.goto('/platforms/platform-a/configuration?site=site-a')
+    const section = page.getByRole('region', { name: 'Node Problem Detector' })
+    await expect(section.getByRole('button', { name: 'Add rule' })).toBeVisible()
+    await prepareCapture(page, appearance)
+    if (mobile) await expectNoHorizontalOverflow(page)
+    await section.screenshot({ path: testInfo.outputPath(`kubernetes-node-problem-detector-rules-${testInfo.project.name}.png`), animations: 'disabled', caret: 'hide' })
+
+    await section.getByRole('button', { name: 'Add rule' }).click()
+    await expect(page.getByRole('dialog', { name: 'Add a custom rule' })).toBeVisible()
+    await page.getByRole('dialog', { name: 'Add a custom rule' }).getByLabel(/^Name/).fill('nic-errors')
+    await prepareCapture(page, appearance)
+    await capture(page, testInfo, 'kubernetes-node-problem-detector-rule-dialog', false)
+    await page.getByRole('dialog', { name: 'Add a custom rule' }).getByRole('button', { name: 'Cancel' }).click()
+
+    const operator = page.getByRole('region', { name: 'AMD GPU Operator' })
+    await expect(operator.getByRole('heading', { name: 'Remediation mappings' })).toBeVisible()
+    await prepareCapture(page, appearance)
+    if (mobile) await expectNoHorizontalOverflow(page)
+    await operator.screenshot({ path: testInfo.outputPath(`gpu-operator-remediation-mappings-${testInfo.project.name}.png`), animations: 'disabled', caret: 'hide' })
+
+    await operator.getByRole('button', { name: 'Change the mapping of AMDGPUUncorrectableEccError' }).click()
+    await expect(page.getByRole('dialog', { name: 'Change the mapping of AMDGPUUncorrectableEccError' })).toBeVisible()
+    await prepareCapture(page, appearance)
+    await capture(page, testInfo, 'gpu-operator-remediation-mapping-dialog', false)
+  })
 })
 
 /**

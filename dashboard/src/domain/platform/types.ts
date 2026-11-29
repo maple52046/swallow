@@ -239,6 +239,80 @@ export interface GPUOperatorSettings {
    * run on such a node, so the dashboard never sends it.
    */
   autoNodeRemediation?: boolean | null;
+  /**
+   * How the operator remediates the nodes each condition reports (platforms.md "Remediation
+   * Mappings"); omitted, null, or empty keeps only the built-in mappings. They take effect only
+   * while Auto Node Remediation does and are kept in the spec while it is off.
+   */
+  remediationMappings?: GPUOperatorRemediationMapping[] | null;
+}
+
+/**
+ * A remediation mapping of the GPU Operator's Auto Node Remediation (platforms.md "Remediation
+ * Mappings"): how the operator repairs a node on which `nodeCondition` turns `True`. A mapping for
+ * one of the detector's AMD GPU conditions replaces its built-in mapping; one for another condition
+ * type (for example a custom monitor's) makes that condition start a repair too. Every omitted
+ * field takes the built-in value: no physical action, at most 3 runs per node in 15m, and RVS
+ * `gst_single` once with a 600-second timeout, stopping at the first failure. A node that runs
+ * from RAM never reboots, whatever `skipRebootStep` says.
+ */
+export interface GPUOperatorRemediationMapping {
+  nodeCondition: string;
+  skipRebootStep?: boolean | null;
+  /** The node stays out of service until a person adds the operator's resume label to it. */
+  physicalActionNeeded?: boolean | null;
+  /** At most 512 characters, none of them a single quote, a brace, or a control character. */
+  notifyRemediationMessage?: string | null;
+  recoveryPolicy?: GPUOperatorRecoveryPolicy | null;
+  validationTestsProfile?: GPUOperatorValidationTestsProfile | null;
+}
+
+/** How often the operator may remediate one node: runs per window, a duration from 1m to 168h. */
+export interface GPUOperatorRecoveryPolicy {
+  maxAllowedRunsPerWindow?: number | null;
+  windowSize?: string | null;
+}
+
+/** The GPU test a remediation runs before the node returns to service; RVS is the only framework. */
+export interface GPUOperatorValidationTestsProfile {
+  framework?: "RVS" | null;
+  recipe?: string | null;
+  iterations?: number | null;
+  stopOnFailure?: boolean | null;
+  timeoutSeconds?: number | null;
+}
+
+/**
+ * A custom monitor of a Kubernetes Platform's Node Problem Detector (platforms.md "Custom
+ * Monitors"): a check a person writes that the detector runs next to its built-in checks and that
+ * reports condition types of its own; it cannot replace a built-in check or reuse its condition
+ * types. `config` is the detector's monitor configuration, whose `plugin` matches `kind`; `scripts`
+ * are the files a `custom-plugin` monitor runs, mounted executable at `/custom-config/<name>`. The
+ * scripts run as root in a privileged container on the nodes, so only users who may change the
+ * Platform's spec (its Pool's owners and admins) may write them; Pool members can read them.
+ */
+export interface NodeProblemDetectorCustomMonitor {
+  name: string;
+  kind: NodeProblemDetectorMonitorKind;
+  /** Omitted means `all`. */
+  target?: NodeProblemDetectorMonitorTarget;
+  config: Record<string, unknown>;
+  scripts?: NodeProblemDetectorScript[] | null;
+}
+
+/** `system-log` watches a log (kmsg, journald, or a file); `custom-plugin` runs scripts. */
+export type NodeProblemDetectorMonitorKind = "system-log" | "custom-plugin";
+
+/**
+ * `all` runs on every node; `gpu` only on the nodes the GPU Operator's AMD GPU checks cover, so it
+ * runs nowhere while those checks are off.
+ */
+export type NodeProblemDetectorMonitorTarget = "all" | "gpu";
+
+/** A file a custom-plugin monitor runs: content starts with `#!`, and the name does not end in `.json`. */
+export interface NodeProblemDetectorScript {
+  name: string;
+  content: string;
 }
 
 /**
