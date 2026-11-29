@@ -376,7 +376,8 @@ spec.loader.exec_module(stress)
 stress.quick_conf(sys.argv[2], sys.argv[2] + ".quick", stress.QUICK)
 stress.quick_conf(sys.argv[3], sys.argv[3] + ".quick", stress.QUICK_BY_CHECK["power"])
 `
-	out, err := exec.Command("python3", "-c", script, helper, source, filepath.Join(dir, "iet.conf")).CombinedOutput()
+	// -B: importing the helper must not leave __pycache__ beside it in the role's files.
+	out, err := exec.Command("python3", "-B", "-c", script, helper, source, filepath.Join(dir, "iet.conf")).CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
@@ -497,7 +498,8 @@ spec.loader.exec_module(stress)
 r = stress.result("srv", "gemm", "failed", "測" * 2000, "溫度" * 5000, [{}] * 30)
 print(json.dumps([len(r["summary"].encode()), len(r["evidence"].encode()), len(r["measurements"])]))
 `
-	out, err := exec.Command("python3", "-c", script, helper).CombinedOutput()
+	// -B: importing the helper must not leave __pycache__ beside it in the role's files.
+	out, err := exec.Command("python3", "-B", "-c", script, helper).CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}

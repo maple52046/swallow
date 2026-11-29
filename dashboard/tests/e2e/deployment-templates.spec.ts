@@ -104,7 +104,7 @@ test('editing metadata sends a sparse PATCH and mobile cards do not overflow', a
   await dialog.getByLabel('Name').fill('GPU accelerator baseline')
   await dialog.getByRole('button', { name: 'Continue' }).click()
   await dialog.getByRole('button', { name: 'Save changes' }).click()
-  expect(writes).toEqual([{ name: 'GPU accelerator baseline' }])
+  await expect.poll(() => writes).toEqual([{ name: 'GPU accelerator baseline' }])
   await expect(page.getByRole('heading', { name: 'GPU accelerator baseline' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
