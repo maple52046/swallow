@@ -20,6 +20,7 @@ import { ApiChangePlanRepository } from '@/infrastructure/api/ApiChangePlanRepos
 import { ApiLocalRepository } from '@/infrastructure/api/ApiLocalRepository'
 import { ApiValidationRepository } from '@/infrastructure/api/ApiValidationRepository'
 import { ApiKubernetesExplorer } from '@/modules/platform/kubernetes/infrastructure/ApiKubernetesExplorer'
+import { ApiKubernetesPlatform } from '@/modules/platform/kubernetes/infrastructure/ApiKubernetesPlatform'
 import { ApiSlurmPlatform } from '@/modules/platform/slurm/infrastructure/ApiSlurmPlatform'
 import { ApiAMDPlatform } from '@/modules/accelerator/amd/infrastructure/ApiAMDPlatform'
 import {
@@ -49,6 +50,7 @@ import type { LocalRepositoryPort } from '@/application/ports/LocalRepositoryPor
 import type { ValidationRepository } from '@/application/ports/ValidationRepository'
 import type { ExperimentalFeatureSettings } from '@/application/ports/ExperimentalFeatureSettings'
 import type { KubernetesExplorerPort } from '@/modules/platform/kubernetes/KubernetesExplorerPort'
+import type { KubernetesPlatformPort } from '@/modules/platform/kubernetes/KubernetesPlatformPort'
 import type { SlurmPlatformPort } from '@/modules/platform/slurm/SlurmPlatformPort'
 import type { AMDPlatformPort } from '@/modules/accelerator/amd/AMDPlatformPort'
 
@@ -98,13 +100,19 @@ export interface AppContainer {
 /** Type-specific dependencies bound only to the module providers that consume them. */
 export interface PlatformModuleContainer {
   kubernetes: KubernetesExplorerPort
+  kubernetesPlatform: KubernetesPlatformPort
   slurm: SlurmPlatformPort
   amd: AMDPlatformPort
 }
 
 /** Builds module-owned API adapters without widening the generic application container. */
 export function createPlatformModuleContainer(): PlatformModuleContainer {
-  return { kubernetes: new ApiKubernetesExplorer(), slurm: new ApiSlurmPlatform(), amd: new ApiAMDPlatform() }
+  return {
+    kubernetes: new ApiKubernetesExplorer(),
+    kubernetesPlatform: new ApiKubernetesPlatform(),
+    slurm: new ApiSlurmPlatform(),
+    amd: new ApiAMDPlatform(),
+  }
 }
 
 /**

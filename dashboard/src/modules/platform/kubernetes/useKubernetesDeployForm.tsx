@@ -8,9 +8,11 @@ import { Alert } from '@/presentation/components/ui/alert'
 import { Select } from '@/presentation/components/ui/select'
 import { AdvancedSettings } from '@/presentation/pages/platforms/AdvancedSettings'
 import { deployReviewServerNames } from '@/presentation/pages/platforms/deployReviewServers'
+import { FeatureToggleCard } from '@/presentation/pages/platforms/FeatureToggleCard'
 import { PlatformGrafanaFeatureCard } from '@/presentation/pages/platforms/PlatformGrafanaFeatureCard'
 import { EphemeralKubernetesWarning } from './EphemeralKubernetesWarning'
 import { DEFAULT_POD_CIDR, DEFAULT_SERVICE_CIDR } from './kubernetesDefaults'
+import { NODE_PROBLEM_DETECTOR_DESCRIPTION, NODE_PROBLEM_DETECTOR_LIFECYCLE } from './nodeProblemDetector'
 
 const DEFAULT_K0S_VERSION = 'v1.36.3+k0s.2'
 /** Where the deployment puts the Platform Grafana (platforms.md "Platform Monitoring Dashboards"). */
@@ -57,8 +59,8 @@ function selectedNetworkGuidance(addresses: string[]): string {
 
 /**
  * The Kubernetes (k0s) deploy form: the k0s version, a topology with per-Server roles (starting,
- * and reset on a Site change, at `DEFAULT_TOPOLOGY`), the Platform Grafana feature, and the
- * Platform network step. Machine selection precedes networking
+ * and reset on a Site change, at `DEFAULT_TOPOLOGY`), the Platform Grafana and Node Problem
+ * Detector features, and the Platform network step. Machine selection precedes networking
  * because the topology and the selected Servers' observed addresses decide whether a virtual IP
  * exists and give the user concrete allocation context.
  */
@@ -75,6 +77,8 @@ export function useKubernetesDeployForm({ servers, heldBy }: PlatformDeployConte
   const [workloadControllers, setWorkloadControllers] = useState<Record<string, boolean>>({})
   // The spec's monitoringDashboards; on by default like the API's omitted value.
   const [platformGrafana, setPlatformGrafana] = useState(true)
+  // The spec's nodeProblemDetector; off by default like the API's omitted value.
+  const [nodeProblemDetector, setNodeProblemDetector] = useState(false)
 
   const assignments = useMemo<RoleAssignment[]>(
     () =>
@@ -330,6 +334,19 @@ export function useKubernetesDeployForm({ servers, heldBy }: PlatformDeployConte
             checked={platformGrafana}
             onCheckedChange={setPlatformGrafana}
           />
+          <FeatureToggleCard
+            title="Node Problem Detector"
+            description={NODE_PROBLEM_DETECTOR_DESCRIPTION}
+            checked={nodeProblemDetector}
+            onCheckedChange={setNodeProblemDetector}
+            status={(
+              <Badge variant="subtle" colorPalette={nodeProblemDetector ? 'blue' : 'gray'}>
+                {nodeProblemDetector ? 'Included' : 'Not included'}
+              </Badge>
+            )}
+          >
+            <Text color="fg.muted" fontSize="sm">{NODE_PROBLEM_DETECTOR_LIFECYCLE}</Text>
+          </FeatureToggleCard>
         </div>
       ),
       valid: true,
@@ -373,6 +390,7 @@ export function useKubernetesDeployForm({ servers, heldBy }: PlatformDeployConte
         stepId: 'deploy-features',
         items: [
           { label: 'Platform Grafana', value: platformGrafana ? `In the cluster, at port 30300 of every workload node` : 'Not included' },
+          { label: 'Node Problem Detector', value: nodeProblemDetector ? 'On every node' : 'Not included' },
         ],
       },
     ],
@@ -403,6 +421,7 @@ export function useKubernetesDeployForm({ servers, heldBy }: PlatformDeployConte
       podCidr: podCidr.trim(),
       serviceCidr: serviceCidr.trim(),
       monitoringDashboards: platformGrafana,
+      nodeProblemDetector: { enabled: nodeProblemDetector },
       roleAssignments: assignments,
     }),
     reset: () => {
@@ -412,6 +431,7 @@ export function useKubernetesDeployForm({ servers, heldBy }: PlatformDeployConte
       setAPIVip('')
       setAPIVipPrefix('')
       setPlatformGrafana(true)
+      setNodeProblemDetector(false)
     },
   }
 }

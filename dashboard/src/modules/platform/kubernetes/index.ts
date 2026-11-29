@@ -3,6 +3,7 @@ import type { PlatformModuleUI } from '@/modules/types'
 import { KubernetesApplicationsTab, KubernetesClusterTab, KubernetesNamespacesTab } from './KubernetesExplorer'
 import { kubernetesPlatformFacts, kubernetesSpecTopology } from './kubernetesFacts'
 import { KubernetesAccess } from './KubernetesAccess'
+import { KubernetesNodeProblemDetectorSection } from './KubernetesNodeProblemDetectorSection'
 import { useKubernetesDeployForm } from './useKubernetesDeployForm'
 
 /**
@@ -15,7 +16,7 @@ const explorerAvailable = (platform: { origin: string; integrationId: string | n
 
 /**
  * The Kubernetes module's UI: deploy form, compact access summary, live cluster routes,
- * configuration facts, and monitoring contributions.
+ * configuration facts and the Node Problem Detector section, and monitoring contributions.
  */
 export const kubernetesModule: PlatformModuleUI = {
   kind: 'platform',
@@ -39,6 +40,7 @@ export const kubernetesModule: PlatformModuleUI = {
     { value: 'namespaces', label: 'Namespaces', icon: Folders, available: explorerAvailable, requiresOperate: true, Content: KubernetesNamespacesTab },
     { value: 'cluster', label: 'Cluster', icon: Server, available: explorerAvailable, requiresOperate: true, Content: KubernetesClusterTab },
   ],
+  configurationSections: [KubernetesNodeProblemDetectorSection],
   deploy: { icon: Boxes, namePlaceholder: 'lab-k0s', useForm: useKubernetesDeployForm },
   facts: kubernetesPlatformFacts,
   specTopology: kubernetesSpecTopology,
