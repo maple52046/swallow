@@ -1,8 +1,9 @@
 ---
 # Runs on every target before the cluster play when Auto Node Remediation is wanted. It records the
-# host's AMD PCI devices that are SR-IOV virtual functions, so the cluster play refuses remediation
-# before anything changes. swallow's inventory does not keep a GPU's PCI device id, and Node Feature
-# Discovery labels a node only once the release runs, so the host is asked directly.
+# host's AMD PCI devices that are SR-IOV virtual functions, so the cluster play leaves remediation
+# off, or refuses before anything changes when the spec requires remediation. swallow's inventory
+# does not keep a GPU's PCI device id, and Node Feature Discovery labels a node only once the
+# release runs, so the host is asked directly.
 
 - name: Read the PCI device ids of the host's AMD devices
   ansible.builtin.shell: |
