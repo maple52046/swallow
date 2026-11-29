@@ -10,6 +10,7 @@
 #   release           install or upgrade node_problem_detector_release
 #   cover             label exactly node_problem_detector_cover_nodes for node_problem_detector_release
 #   verify            prove a detector runs and reports on the nodes, and report what it found
+#   prune             delete condition types no detector sets any more from nodes
 #   remove            uninstall node_problem_detector_release and delete its conditions
 #   remove_namespace  uninstall what is left, unlabel every node, and delete the namespace
 
@@ -61,14 +62,28 @@ node_problem_detector_release_custom_plugin_monitors: []
 node_problem_detector_release_definitions: {}
 node_problem_detector_release_extra_args: ""
 node_problem_detector_release_values: {}
+node_problem_detector_values_file: "{{ node_problem_detector_home }}/config/{{ node_problem_detector_release }}-values.yaml"
+# The custom monitors the release runs (platforms.md "Custom Monitors"), as the launcher renders
+# them: name, kind (system-log or custom-plugin), target, the condition types they declare, and the
+# base64 of the configuration (definition) and of each script's content. Only the values template
+# decodes them, so the user's text never passes through Ansible's templating.
+node_problem_detector_custom_monitors: []
 # cover: the nodes the release covers; every other node it covered goes back to the base release.
 node_problem_detector_cover_nodes: []
-# verify: the nodes to check (null checks every node), and the condition types each release sets
-# beyond node_problem_detector_conditions.
+# verify: the nodes to check (null checks every node), the condition types every one of them must
+# carry whichever release covers it, and those each release sets beyond node_problem_detector_conditions.
 node_problem_detector_verify_nodes: null
+node_problem_detector_custom_conditions: []
 node_problem_detector_release_conditions: {}
-# remove: the condition types to delete from the nodes.
+# prune: the condition types to delete, from these nodes (null for every node), or only from those
+# among them node_problem_detector_release covers.
+node_problem_detector_prune_conditions: []
+node_problem_detector_prune_nodes: null
+node_problem_detector_prune_covered: false
+# remove: the condition types to delete from the nodes, besides the custom ones the release
+# recorded, except those another release still sets.
 node_problem_detector_remove_conditions: "{{ node_problem_detector_conditions }}"
+node_problem_detector_keep_conditions: []
 
 # Bounded waits (retries x delay seconds).
 node_problem_detector_wait_retries: 60

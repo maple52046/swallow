@@ -1,0 +1,99 @@
+---
+# Renders node_problem_detector_release's values and runs helm only when the release is not deployed
+# at the pinned chart with exactly these values, or its monitor ConfigMap was changed by hand, which
+# the upgrade restores and the detector then rereads. Sets node_problem_detector_dropped_conditions,
+# the custom condition types the release set before and no longer sets. release.yml runs it once
+# the chart and the namespace are in place.
+
+- name: Render the release's values
+  ansible.builtin.include_tasks: values.yml
+
+- name: Read the release's values back
+  ansible.builtin.slurp:
+    src: "{{ node_problem_detector_values_file }}"
+  register: node_problem_detector_values_read
+
+- name: Read the deployed release
+  # A namespace without the release answers non-zero, which means it is not installed.
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_helm }} get metadata {{ node_problem_detector_release }}
+      -n {{ node_problem_detector_namespace }} -o json
+  environment: "{{ node_problem_detector_helm_env }}"
+  register: node_problem_detector_release_metadata
+  changed_when: false
+  failed_when: false
+
+- name: Read the deployed values
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_helm }} get values {{ node_problem_detector_release }}
+      -n {{ node_problem_detector_namespace }} -o json
+  environment: "{{ node_problem_detector_helm_env }}"
+  register: node_problem_detector_release_values_read
+  changed_when: false
+  failed_when: false
+  when: node_problem_detector_release_metadata.rc == 0
+
+- name: Read the release's monitor ConfigMap
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_kubectl }} -n {{ node_problem_detector_namespace }} get configmap
+      {{ node_problem_detector_release }}-custom-config --ignore-not-found -o json
+  register: node_problem_detector_configmap_read
+  changed_when: false
+  when: node_problem_detector_release_metadata.rc == 0
+
+- name: Compare the deployed release with the rendered one
+  # Only booleans and validated condition types become facts here; the values themselves are
+  # compared inside the expressions.
+  ansible.builtin.set_fact:
+    node_problem_detector_release_current: >-
+      {{ node_problem_detector_release_metadata.rc == 0
+         and (node_problem_detector_release_metadata.stdout | from_json).status | default('') == 'deployed'
+         and (node_problem_detector_release_metadata.stdout | from_json).version | default('')
+             == node_problem_detector_chart_version
+         and (node_problem_detector_release_values_read.stdout | default('{}', true) | from_json)
+             == (node_problem_detector_values_read.content | b64decode | from_yaml) }}
+    # A key someone added by hand is left alone; one swallow renders must hold what it renders.
+    node_problem_detector_config_current: >-
+      {{ (node_problem_detector_values_read.content | b64decode | from_yaml).settings.custom_monitor_definitions
+         | dict2items
+         | difference((node_problem_detector_configmap_read.stdout | default('', true) | trim | default('{}', true)
+                       | from_json).data | default({}, true) | dict2items)
+         | length == 0 }}
+    node_problem_detector_dropped_conditions: >-
+      {{ ((node_problem_detector_release_values_read.stdout | default('{}', true) | from_json).swallowCustomConditions
+          | default([], true))
+         | select('string') | select('match', '^[A-Za-z][A-Za-z0-9]{0,62}$')
+         | difference(node_problem_detector_custom_monitors | map(attribute='conditions') | flatten)
+         | list }}
+
+- name: Install or upgrade the release
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_helm }} upgrade --install {{ node_problem_detector_release }}
+      {{ node_problem_detector_chart }} -n {{ node_problem_detector_namespace }} --version {{ node_problem_detector_chart_version }}
+      -f {{ node_problem_detector_values_file }}
+      --labels swallow-managed=true --wait --timeout {{ node_problem_detector_helm_timeout }}
+  environment: "{{ node_problem_detector_helm_env }}"
+  changed_when: true
+  when: not (node_problem_detector_release_current | bool and node_problem_detector_config_current | bool)
+
+- name: Restart the detector so it rereads the restored monitors
+  # The upgrade put the ConfigMap back without changing the values, so the DaemonSet's checksum
+  # did not roll the pods.
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_kubectl }} -n {{ node_problem_detector_namespace }} rollout restart
+      daemonset/{{ node_problem_detector_release }}
+  changed_when: true
+  when: node_problem_detector_release_current | bool and not node_problem_detector_config_current | bool
+
+- name: Wait for the restarted detector
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_kubectl }} -n {{ node_problem_detector_namespace }} rollout status
+      daemonset/{{ node_problem_detector_release }} --timeout={{ node_problem_detector_helm_timeout }}
+  changed_when: false
+  when: node_problem_detector_release_current | bool and not node_problem_detector_config_current | bool

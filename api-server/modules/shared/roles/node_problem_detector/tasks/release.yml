@@ -1,7 +1,9 @@
 ---
 # Installs or upgrades node_problem_detector_release in Swallow's namespace and waits for its pods
-# on the nodes it covers. Idempotent: helm runs only when the release is not deployed at the pinned
-# chart with exactly these values.
+# on the nodes it covers. Idempotent: helm runs only when the release or its monitor ConfigMap
+# differs from what upgrade.yml renders. Sets node_problem_detector_dropped_conditions, the custom
+# condition types the release set before and no longer sets, for the caller to delete once the
+# release covers its nodes.
 
 - name: Create Swallow's Node Problem Detector directories
   ansible.builtin.file:
@@ -49,52 +51,5 @@
   register: node_problem_detector_namespace_apply
   changed_when: "'unchanged' not in node_problem_detector_namespace_apply.stdout"
 
-- name: Compose the release's values
-  ansible.builtin.include_tasks: values.yml
-
-- name: Write the release's values
-  ansible.builtin.copy:
-    content: "{{ node_problem_detector_values | to_nice_yaml(indent=2) }}"
-    dest: "{{ node_problem_detector_home }}/config/{{ node_problem_detector_release }}-values.yaml"
-    owner: root
-    group: root
-    mode: "0644"
-
-- name: Read the deployed release
-  # A namespace without the release answers non-zero, which means it is not installed.
-  ansible.builtin.command:
-    cmd: >-
-      {{ node_problem_detector_helm }} get metadata {{ node_problem_detector_release }}
-      -n {{ node_problem_detector_namespace }} -o json
-  environment: "{{ node_problem_detector_helm_env }}"
-  register: node_problem_detector_release_metadata
-  changed_when: false
-  failed_when: false
-
-- name: Read the deployed values
-  ansible.builtin.command:
-    cmd: >-
-      {{ node_problem_detector_helm }} get values {{ node_problem_detector_release }}
-      -n {{ node_problem_detector_namespace }} -o json
-  environment: "{{ node_problem_detector_helm_env }}"
-  register: node_problem_detector_release_values_read
-  changed_when: false
-  failed_when: false
-  when: node_problem_detector_release_metadata.rc == 0
-
-- name: Install or upgrade the release
-  ansible.builtin.command:
-    cmd: >-
-      {{ node_problem_detector_helm }} upgrade --install {{ node_problem_detector_release }}
-      {{ node_problem_detector_chart }} -n {{ node_problem_detector_namespace }} --version {{ node_problem_detector_chart_version }}
-      -f {{ node_problem_detector_home }}/config/{{ node_problem_detector_release }}-values.yaml
-      --labels swallow-managed=true --wait --timeout {{ node_problem_detector_helm_timeout }}
-  environment: "{{ node_problem_detector_helm_env }}"
-  changed_when: true
-  when: >-
-    not (node_problem_detector_release_metadata.rc == 0
-         and (node_problem_detector_release_metadata.stdout | from_json).status | default('') == 'deployed'
-         and (node_problem_detector_release_metadata.stdout | from_json).version | default('')
-             == node_problem_detector_chart_version
-         and (node_problem_detector_release_values_read.stdout | default('{}', true) | from_json)
-             == node_problem_detector_values)
+- name: Install or upgrade the release when it differs from the rendered one
+  ansible.builtin.include_tasks: upgrade.yml

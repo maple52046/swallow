@@ -3,6 +3,7 @@ package ansible
 import (
 	"archive/tar"
 	"compress/gzip"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -247,6 +248,89 @@ func TestRemediationMappingsSendEveryAMDConditionToTheDefaultWorkflow(t *testing
 			}
 			if fmt.Sprint(conditions) != fmt.Sprint(defaults["amd_gpu_operator_npd_conditions"]) {
 				t.Errorf("mapped conditions %v, the AMD checks set %v", conditions, defaults["amd_gpu_operator_npd_conditions"])
+			}
+		})
+	}
+}
+
+// A spec's remediation mapping replaces the built-in mapping of its condition, or adds one for a
+// custom monitor's condition, and takes the built-in values for the fields it omits; a node that runs
+// from RAM never reboots, whatever the mapping says.
+func TestRemediationMappingsMergeTheSpecsMappings(t *testing.T) {
+	defaults := readRoleDefaults(t, "amd_gpu_operator")
+	mappings, err := json.Marshal([]map[string]any{
+		{"nodeCondition": "AMDGPUKernelCrash", "physicalActionNeeded": true, "recoveryPolicy": map[string]any{"maxAllowedRunsPerWindow": 1}},
+		{"nodeCondition": "NicLinkDown", "skipRebootStep": true, "notifyRemediationMessage": "Check the NIC cabling.",
+			"validationTestsProfile": map[string]any{"recipe": "gst_stress", "iterations": 2}},
+		{"nodeCondition": "GpuLinkDown"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ram := range []bool{false, true} {
+		t.Run(fmt.Sprintf("RAM %v", ram), func(t *testing.T) {
+			rendered := filepath.Join(t.TempDir(), "remediation-mappings.yaml")
+			run := newPlayRun(t, "amd_gpu_operator", `- hosts: localhost
+  gather_facts: false
+  vars_files:
+    - `+absPath(t, filepath.Join(roleDir(t, "amd_gpu_operator"), "defaults", "main.yml"))+`
+  tasks:
+    - ansible.builtin.template:
+        src: `+absPath(t, filepath.Join(roleDir(t, "amd_gpu_operator"), "templates", "remediation-mappings.yaml.j2"))+`
+        dest: `+rendered+`
+`)
+			output, _, failed := run.run(map[string]any{
+				"swallow_amd_gpu_operator_ephemeral_root":       ram,
+				"swallow_amd_gpu_operator_remediation_mappings": base64.StdEncoding.EncodeToString(mappings),
+			})
+			if failed != 0 {
+				t.Fatalf("the play failed:\n%s", output)
+			}
+			raw, err := os.ReadFile(rendered)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var configMap struct {
+				Data struct {
+					Workflow string `yaml:"workflow"`
+				} `yaml:"data"`
+			}
+			if err := yaml.Unmarshal(raw, &configMap); err != nil {
+				t.Fatalf("%v\n%s", err, raw)
+			}
+			var got []map[string]any
+			if err := yaml.Unmarshal([]byte(configMap.Data.Workflow), &got); err != nil {
+				t.Fatalf("data.workflow: %v", err)
+			}
+			builtIn := func(condition string, changes map[string]any) map[string]any {
+				mapping := map[string]any{
+					"nodeCondition": condition, "workflowTemplate": "default-template",
+					"validationTestsProfile": map[string]any{"framework": "RVS", "recipe": "gst_single", "iterations": 1,
+						"stopOnFailure": true, "timeoutSeconds": 600},
+					"physicalActionNeeded": false,
+					"recoveryPolicy":       map[string]any{"maxAllowedRunsPerWindow": 3, "windowSize": "15m"},
+					"skipRebootStep":       ram,
+				}
+				for key, value := range changes {
+					mapping[key] = value
+				}
+				return mapping
+			}
+			var want []map[string]any
+			for _, condition := range defaults["amd_gpu_operator_npd_conditions"].([]any) {
+				if condition != "AMDGPUKernelCrash" {
+					want = append(want, builtIn(condition.(string), nil))
+				}
+			}
+			want = append(want,
+				builtIn("AMDGPUKernelCrash", map[string]any{"physicalActionNeeded": true,
+					"recoveryPolicy": map[string]any{"maxAllowedRunsPerWindow": 1, "windowSize": "15m"}}),
+				builtIn("NicLinkDown", map[string]any{"skipRebootStep": true, "notifyRemediationMessage": "Check the NIC cabling.",
+					"validationTestsProfile": map[string]any{"framework": "RVS", "recipe": "gst_stress", "iterations": 2,
+						"stopOnFailure": true, "timeoutSeconds": 600}}),
+				builtIn("GpuLinkDown", nil))
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("mappings =\n%v\nwant\n%v", got, want)
 			}
 		})
 	}

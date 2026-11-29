@@ -90,6 +90,9 @@ amd_gpu_operator_npd_conditions:
 amd_gpu_operator_metrics_host_dir: /var/lib/amd-metrics-exporter
 # Results other than healthy are logged at --v=2, so a check that cannot run shows in the logs.
 amd_gpu_operator_npd_extra_args: --v=2
+# The detector's custom monitors that run on the managed nodes (targets all and gpu), in the form the
+# shared node_problem_detector role reads (their text base64-encoded).
+amd_gpu_operator_npd_custom_monitors: "{{ swallow_amd_gpu_operator_npd_custom_monitors | default([]) }}"
 amd_gpu_operator_npd_values:
   rbac:
     clusterRole:
@@ -170,7 +173,11 @@ amd_gpu_operator_argo_cluster_objects:
   - clusterrole/argo-cluster-role
   - clusterrolebinding/argo-binding
 # Every condition of the detector's AMD GPU checks starts the operator's default Workflow, which
-# validates the node with an RVS GEMM run before it untaints it.
+# validates the node with an RVS GEMM run before it untaints it. The spec's remediation mappings
+# (platforms.md "Remediation Mappings") arrive as the base64 of their JSON, "" for none; each takes
+# this mapping's values for the fields it omits and replaces the built-in mapping of its condition.
+# Only templates/remediation-mappings.yaml.j2 decodes them, so their text is never templated.
+amd_gpu_operator_remediation_user_mappings: "{{ swallow_amd_gpu_operator_remediation_mappings | default('') }}"
 amd_gpu_operator_remediation_mapping:
   workflowTemplate: default-template
   validationTestsProfile:

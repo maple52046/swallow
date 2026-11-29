@@ -1,7 +1,9 @@
 ---
-# Uninstalls node_problem_detector_release and deletes node_problem_detector_remove_conditions from
-# every node, so nothing that acts on node conditions keeps seeing what a stopped detector last
-# reported. Idempotent: what is already gone is left as it is.
+# Uninstalls node_problem_detector_release and deletes from every node node_problem_detector_remove_conditions,
+# the custom monitors' condition types, and those the release recorded it set, except the ones
+# another release still sets (node_problem_detector_keep_conditions), so nothing that acts on node
+# conditions keeps seeing what a stopped detector last reported. Idempotent: what is already gone is
+# left as it is.
 
 - name: Read the deployed release
   # A namespace without the release answers non-zero, which means it is not installed.
@@ -14,6 +16,17 @@
   changed_when: false
   failed_when: false
 
+- name: Read the deployed values
+  ansible.builtin.command:
+    cmd: >-
+      {{ node_problem_detector_helm }} get values {{ node_problem_detector_release }}
+      -n {{ node_problem_detector_namespace }} -o json
+  environment: "{{ node_problem_detector_helm_env }}"
+  register: node_problem_detector_removed_values
+  changed_when: false
+  failed_when: false
+  when: node_problem_detector_release_metadata.rc == 0
+
 - name: Uninstall the release
   ansible.builtin.command:
     cmd: >-
@@ -23,33 +36,14 @@
   changed_when: true
   when: node_problem_detector_release_metadata.rc == 0
 
-- name: List the cluster's nodes
-  ansible.builtin.command:
-    cmd: "{{ node_problem_detector_kubectl }} get nodes -o json"
-  register: node_problem_detector_nodes_read
-  changed_when: false
-
 - name: Remove the release's conditions from each node
-  # Node conditions merge by type, so a delete directive removes one type and keeps the rest.
-  ansible.builtin.command:
-    cmd: >-
-      {{ node_problem_detector_kubectl }} patch node {{ item.name }} --subresource=status
-      --type=strategic -p {{ {'status': {'conditions': item.deletes}} | to_json | quote }}
-  loop: "{{ node_problem_detector_stale }}"
-  loop_control:
-    label: "{{ item.name }}: {{ item.deletes | map(attribute='type') | join(', ') }}"
-  changed_when: true
+  ansible.builtin.include_tasks: prune.yml
   vars:
-    node_problem_detector_stale: >-
-      {%- set found = [] -%}
-      {%- for node in (node_problem_detector_nodes_read.stdout | from_json)['items'] -%}
-      {%- set deletes = [] -%}
-      {%- for condition in node.status.conditions | default([])
-             if condition.type in node_problem_detector_remove_conditions -%}
-      {%- set _ = deletes.append({'type': condition.type, '$patch': 'delete'}) -%}
-      {%- endfor -%}
-      {%- if deletes | length > 0 -%}
-      {%- set _ = found.append({'name': node.metadata.name, 'deletes': deletes}) -%}
-      {%- endif -%}
-      {%- endfor -%}
-      {{ found }}
+    node_problem_detector_prune_nodes: null
+    node_problem_detector_prune_covered: false
+    node_problem_detector_prune_conditions: >-
+      {{ (node_problem_detector_remove_conditions
+          + (node_problem_detector_custom_monitors | map(attribute='conditions') | flatten)
+          + (((node_problem_detector_removed_values.stdout | default('{}', true) | from_json).swallowCustomConditions
+              | default([], true)) | select('string') | select('match', '^[A-Za-z][A-Za-z0-9]{0,62}$') | list))
+         | unique | difference(node_problem_detector_keep_conditions) }}

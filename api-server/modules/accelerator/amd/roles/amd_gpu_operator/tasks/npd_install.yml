@@ -1,8 +1,9 @@
 ---
 # Runs on the controller after every managed node's exporter answers (state present, with the
-# detector and the exporter on). Installs the release with AMD's checks, hands it exactly the
-# managed nodes, and proves it runs and reports on them; a node that stopped being managed goes
-# back to the base release, which must then run there.
+# detector and the exporter on). Installs the release with AMD's checks and the custom monitors for
+# the managed nodes, hands it exactly the managed nodes, and proves it runs and reports on them; a
+# node that stopped being managed goes back to the base release, which must then run there, and
+# loses the condition types only this release sets.
 
 - name: Read the AMD GPU checks
   # Resolved here, so the shared role receives the content rather than lookups it would resolve
@@ -24,6 +25,7 @@
     node_problem_detector_release_definitions: "{{ amd_gpu_operator_npd_files }}"
     node_problem_detector_release_extra_args: "{{ amd_gpu_operator_npd_extra_args }}"
     node_problem_detector_release_values: "{{ amd_gpu_operator_npd_chart_values }}"
+    node_problem_detector_custom_monitors: "{{ amd_gpu_operator_npd_custom_monitors }}"
 
 - name: Hand the managed nodes to the release
   ansible.builtin.include_role:
@@ -39,4 +41,31 @@
     tasks_from: verify
   vars:
     node_problem_detector_verify_nodes: "{{ amd_gpu_operator_desired_nodes + node_problem_detector_handed_back }}"
-    node_problem_detector_release_conditions: "{{ {amd_gpu_operator_npd_release: amd_gpu_operator_npd_conditions} }}"
+    node_problem_detector_release_conditions: >-
+      {{ {amd_gpu_operator_npd_release: amd_gpu_operator_npd_conditions
+          + amd_gpu_operator_npd_custom_monitors | map(attribute='conditions') | flatten} }}
+
+- name: Delete the condition types of the custom monitors the release stopped running
+  ansible.builtin.include_role:
+    name: node_problem_detector
+    tasks_from: prune
+  vars:
+    node_problem_detector_release: "{{ amd_gpu_operator_npd_release }}"
+    node_problem_detector_prune_conditions: "{{ node_problem_detector_dropped_conditions }}"
+    node_problem_detector_prune_covered: true
+
+- name: Delete the release's condition types from the nodes that left it
+  # Except those of the custom monitors for every node, which the base release sets there.
+  ansible.builtin.include_role:
+    name: node_problem_detector
+    tasks_from: prune
+  vars:
+    node_problem_detector_prune_nodes: "{{ node_problem_detector_handed_back }}"
+    node_problem_detector_prune_conditions: >-
+      {{ (amd_gpu_operator_npd_conditions
+          + amd_gpu_operator_npd_custom_monitors | map(attribute='conditions') | flatten
+          + node_problem_detector_dropped_conditions)
+         | unique
+         | difference(amd_gpu_operator_npd_custom_monitors | selectattr('target', 'equalto', 'all')
+                      | map(attribute='conditions') | flatten) }}
+  when: node_problem_detector_handed_back | length > 0

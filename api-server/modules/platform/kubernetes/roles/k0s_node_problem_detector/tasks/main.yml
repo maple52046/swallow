@@ -1,8 +1,8 @@
 ---
 # Runs on the initial controller: installs the Node Problem Detector's base release, which runs on
-# every node no other release covers, or removes the detector from the cluster, as
-# swallow_k0s_node_problem_detector_enabled says. Removing the Platform's cluster removes the
-# detector with it.
+# every node no other release covers, with the spec's custom monitors for every node, or removes the
+# detector from the cluster, as swallow_k0s_node_problem_detector_enabled says. Removing the
+# Platform's cluster removes the detector with it.
 
 - name: Install the pinned helm
   ansible.builtin.include_role:
@@ -20,11 +20,24 @@
       ansible.builtin.include_role:
         name: node_problem_detector
         tasks_from: release
+      vars:
+        node_problem_detector_custom_monitors: "{{ k0s_node_problem_detector_custom_monitors }}"
 
     - name: Prove the detector runs and reports on every node
+      # Another release that covers a node runs these custom monitors too.
       ansible.builtin.include_role:
         name: node_problem_detector
         tasks_from: verify
+      vars:
+        node_problem_detector_custom_conditions: "{{ k0s_node_problem_detector_custom_monitors | map(attribute='conditions') | flatten }}"
+
+    - name: Delete the condition types of the custom monitors the base release stopped running
+      ansible.builtin.include_role:
+        name: node_problem_detector
+        tasks_from: prune
+      vars:
+        node_problem_detector_prune_conditions: "{{ node_problem_detector_dropped_conditions }}"
+        node_problem_detector_prune_covered: true
 
 - name: Remove the Node Problem Detector
   when: not k0s_node_problem_detector_enabled | bool
@@ -33,6 +46,8 @@
       ansible.builtin.include_role:
         name: node_problem_detector
         tasks_from: remove
+      vars:
+        node_problem_detector_custom_monitors: "{{ k0s_node_problem_detector_custom_monitors }}"
 
     - name: Remove the rest of the detector and its namespace
       ansible.builtin.include_role:
