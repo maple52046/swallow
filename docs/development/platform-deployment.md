@@ -428,17 +428,20 @@ event。它與 GPU Operator 無關，CPU-only 的 Platform 也能開；契約見
 [platforms.md](../../api-server/docs/development/api-contracts/api-server/platforms.md#node-problem-detector)。它和 Platform
 Grafana 一樣是叢集內的 platform 元件，由 deploy 收斂，不是 Managed Software。
 
-- 設定由 Kubernetes 模組擁有（`modules/platform/kubernetes/node_problem_detector.go`）：`{enabled}`，`true`／`false` 是它的
-  簡寫，省略或 `null` 為關閉；其他形狀在建立與每次 spec 寫入時都以 `ErrInvalidSpec`（`400 validation_error`）拒絕。
-  `Changes` 把開啟分類為非破壞性的 `enable-node-problem-detector`、關閉為破壞性的 `disable-node-problem-detector`
-  （[desired-state-model.md](desired-state-model.md) §5.2），兩者都以重跑 deploy 收斂。同一個 spec 寫入同時關閉 GPU Operator
-  時是 plan blocker：關閉 operator 走它自己的 Workflow，不重跑 deploy，所以兩個變更要分開做。
+- 設定由 Kubernetes 模組擁有（`modules/platform/kubernetes/node_problem_detector.go`）：`{enabled, customMonitors}`，
+  `true`／`false` 是 `{enabled}` 的簡寫，省略或 `null` 為關閉；其他形狀在建立與每次 spec 寫入時都以 `ErrInvalidSpec`
+  （`400 validation_error`）拒絕。`Changes` 把開啟分類為非破壞性的 `enable-node-problem-detector`、關閉為破壞性的
+  `disable-node-problem-detector`，detector 保持開啟而 `customMonitors` 改變為非破壞性的 `change-node-problem-detector-rules`
+  （[desired-state-model.md](desired-state-model.md) §5.2），三者都以重跑 deploy 收斂；detector 關閉時 `customMonitors` 保留、
+  不分類。同一個 spec 寫入同時關閉 GPU Operator 時是 plan blocker：關閉 operator 走它自己的 Workflow，不重跑 deploy，所以兩個
+  變更要分開做。
 - launcher（`planKubernetesNodeProblemDetector`）從 `DeploymentLaunch.Spec` 與 Platform 的 applied spec 決定是否組入：spec
   開啟時組入 `install-node-problem-detector`，spec 關閉而 applied spec 開啟時組入 `remove-node-problem-detector`，兩者都不開時
   不組入。Task 在 `validate-platform` 之後、有 GPU Operator 時在 `install-gpu-operator` 之後、Platform Grafana 之前（§2.1 的
   表），以全部 deployment targets 為 targets，讓每個節點的 containerd 經這次 run 的 artifact sources 解析 image；playbook
   名 `configure-node-problem-detector` 由 launcher 硬編碼。trusted vars 是 `swallow_k0s_node_problem_detector_controller_id`
-  （spec 的第一個 control-plane 成員，helm 在這裡執行）與 `swallow_k0s_node_problem_detector_enabled`。
+  （spec 的第一個 control-plane 成員，helm 在這裡執行）、`swallow_k0s_node_problem_detector_enabled` 與
+  `swallow_k0s_node_problem_detector_custom_monitors`（`target: all` 的自訂 monitor，下面）。
 - detector 是同一個 chart 的數個 helm release，都在 namespace `swallow-node-problem-detector`（帶
   `app.kubernetes.io/managed-by=swallow`）、都帶 `--labels swallow-managed=true`：Kubernetes 模組的 base release
   `node-problem-detector`，以及 GPU Operator 的 run 在 detector 開啟時加上的 `node-problem-detector-amd-gpu`（下面的
@@ -460,14 +463,35 @@ Grafana 一樣是叢集內的 platform 元件，由 deploy 收斂，不是 Manag
   以 downward API 帶入 `NODE_NAME`，`--hostname-override=${NODE_NAME}` 讓 condition 寫到 Kubernetes 的 node 名稱；chart
   把 `extraArgs` 的元素無分隔地接起來，所以所有旗標放在同一個元素。tolerate 所有 `NoSchedule` 與 `NoExecute` taint，
   問題節點也保有 detector。metrics port 維持 chart 預設、不建 Service，Site 的 Prometheus 不收集。
-- 冪等：release 已是 `deployed`、chart 版本相同、`helm get values` 等於這次 render 的 values 時不跑 helm。
+- 自訂 monitor（`customMonitors`，契約的 Custom Monitors）：
+  - Kubernetes 模組驗證名稱、kind 與 config 的 `plugin` 相符（`system-log` 為 `kmsg`／`journald`／`filelog`，`custom-plugin`
+    為 `custom`）、condition type 不重複且不是 kubelet 或 detector 內建 monitor 的 type（`DetectorConditionTypes`；
+    `api-server/tests` 核對它等於兩個 role 列的 type）、腳本只屬於 `custom-plugin`、以 `#!` 開頭、名稱不以 `.json` 結尾，以及
+    大小上限。
+  - launcher（`nodeProblemDetectorMonitorVars`）把每個 monitor 轉成 `{name, kind, target, conditions, definition, scripts}`，
+    config（compact JSON）與腳本內容以 base64 帶入。只有共用 role 的 `templates/values.yaml.j2` 解碼，以 template 寫成 values
+    檔，不經 fact：fact 裡的 `{{ }}` 會被 Ansible 再 render，template 輸出的文字不會（內容測試核對）。
+  - config 掛成 `/custom-config/custom-<name>.json`（內建 monitor 不用這個前綴，名稱無法覆寫它們），腳本掛成
+    `/custom-config/<name>`（chart 的 ConfigMap 以 mode 0755 掛入），依 kind 加入 `log_monitors` 或 `custom_plugin_monitors`。
+    base release 跑 `target: all`，AMD release 跑 `all` 與 `gpu`，所以 `gpu` 只在 AMD GPU 檢查開啟時執行。
+  - values 帶非 chart 欄位 `swallowCustomConditions`，記錄 release 設定的自訂 condition type。下一次執行以 `helm get values`
+    讀回（只接受符合 condition type 格式的字串），與這次的差集是 release 不再設定的 type
+    （`node_problem_detector_dropped_conditions`），在 release 涵蓋節點之後以 `tasks/prune.yml` 從它涵蓋的節點刪除。detector
+    約每 10 秒重新同步 condition，所以只能在不再設定它的 release 執行之後刪除。
+  - 腳本在節點上的 privileged container 以 root 執行：只有能寫 Platform spec 的人（Pool owner、admin）能改，與其他 spec 寫入
+    同一個授權類別，不另加程式。
+- 冪等（`tasks/upgrade.yml`）：release 已是 `deployed`、chart 版本相同、`helm get values` 等於這次 render 的 values，而且
+  ConfigMap `<release>-custom-config` 含有 swallow render 的每個檔案時不跑 helm。直接改這個 ConfigMap 的內容會在下一次執行時
+  被 `helm upgrade` 還原；values 沒變，DaemonSet 的 checksum 不會讓 pod 重啟，所以 role 再 `rollout restart` 讓 detector 重讀。
+  手動加的 key 不動。
 - 後置條件只確認 detector 有在執行並回報，每個節點以涵蓋它的 release 計一次：有該 release 的 Ready、未在終止中的
-  pod（以 `app.kubernetes.io/instance` 選取），沒有其他 release 未在終止中的 pod，且帶有 base 的四種 condition type 加上該
-  release 的 condition type；有界的等待逾時後以 `[node_problem_detector_not_ready]` 失敗並列出缺 pod、仍跑著其他 release
+  pod（以 `app.kubernetes.io/instance` 選取），沒有其他 release 未在終止中的 pod，且帶有 base 的四種 condition type、
+  `target: all` 的自訂 type 加上該 release 的 condition type；有界的等待逾時後以 `[node_problem_detector_not_ready]` 失敗並列出缺 pod、仍跑著其他 release
   或缺 condition type 的節點（可重試）。condition 為 `True`（有問題）或 `Unknown` 不讓部署失敗，Task 輸出逐一列出節點、
   type、status、reason 與 message。
 - 移除（`remove-node-problem-detector`）：`helm uninstall --wait` base release，以 status subresource 的 strategic merge
-  `$patch: delete` 從每個節點移除 base 的四種 condition type，免得留下沒人更新的 condition；再解除安裝還留著的 swallow
+  `$patch: delete` 從每個節點移除 base 的四種 condition type、自訂 monitor 的 type 與 release 記錄的 `swallowCustomConditions`，
+  免得留下沒人更新的 condition；再解除安裝還留著的 swallow
   release、移除每個節點的 coverage label，刪除帶 swallow owner label 的 namespace。`uninstall-kubernetes` 的 `k0s reset`
   隨叢集移除 release，保留主機時 playbook 另外刪除 controller 上的 `/usr/local/lib/swallow/node-problem-detector`。
 - AMD GPU 檢查：detector 與 GPU Operator 的 `metricsExporter` 都開啟時，`configure-amd-gpu-operator`（§2.3.1）在
@@ -477,9 +501,12 @@ Grafana 一樣是叢集內的 platform 元件，由 deploy 收斂，不是 Manag
   `amdgpuhealth`（唯讀掛入；它經 service discovery 找到 exporter，release 的 ClusterRole 因此可讀 pods、services 與
   exporter 的 `/metrics`、`/gpumetrics`、`/inbandraserrors`）回報 `AMDGPUHardwareAssertionHwa`、`AMDGPUDeviceInternalError`、
   `AMDGPUUncorrectableEccError`；kmsg monitor 從 `/dev/kmsg` 回報 `AMDGPUKernelCrash`。`amdgpuhealth` 讀不到 exporter 時
-  condition 為 `Unknown`。任一前提關閉時，同一個 run 先把節點交還 base release；detector 仍開啟時確認 base 已涵蓋它們，
-  再解除安裝 AMD release 並移除這四種 condition type。trusted var 是 `swallow_amd_gpu_operator_node_problem_detector`
-  （§4.2），部署與部署後調整都由 launcher 從 Platform 的 spec 帶入。
+  condition 為 `Unknown`。AMD release 也跑 `target: all` 與 `gpu` 的自訂 monitor，驗證時要求這些節點帶它們的 type；離開 AMD
+  release、交還 base 的節點刪除 AMD 的四種 type 與只有 AMD release 設定的自訂 type，保留 `all` 的。任一前提關閉時，同一個
+  run 先把節點交還 base release；detector 仍開啟時確認 base 已涵蓋它們，再解除安裝 AMD release 並移除這四種 condition type
+  與 `gpu` 的自訂 type（detector 仍開啟時保留 `all` 的，base 在那裡設定它們）。trusted vars 是
+  `swallow_amd_gpu_operator_node_problem_detector` 與 `swallow_amd_gpu_operator_npd_custom_monitors`（§4.2），部署與部署後調整
+  都由 launcher 從 Platform 的 spec 帶入。
 - node condition 不改變 swallow 的 Server health（[monitoring.md](monitoring.md) §8）。detector 被外部移除不會被發現，直到下一次
   deploy 重跑。
 
@@ -498,9 +525,20 @@ Grafana 一樣是叢集內的 platform 元件，由 deploy 收斂，不是 Manag
   （`400 validation_error`）。`Required` 記錄 spec 明寫了 `true`。
 - 分類（[desired-state-model.md](desired-state-model.md) §5.2）：`Changes` 比較 applied 與 desired 的生效值，開始生效為破壞性的
   `enable-auto-node-remediation`、不再生效為破壞性的 `disable-auto-node-remediation`，不論是欄位本身，還是省略時跟著
-  detector、exporter 或 operator 變動。只改這個欄位不算 `change-gpu-operator`（`gpuOperatorChanged` 比較時去掉它）。開啟也算
-  破壞性，因為 operator 會在 swallow 之外 drain 並可能重開節點，需要 user 核准。實現仍是 GPU Operator 的 Task：部署中的
-  `install-gpu-operator` 或 `configure-gpu-operator` Workflow。
+  detector、exporter 或 operator 變動。只改這個欄位不算 `change-gpu-operator`（`gpuOperatorChanged` 比較時去掉它與
+  `remediationMappings`）。開啟也算破壞性，因為 operator 會在 swallow 之外 drain 並可能重開節點，需要 user 核准。實現仍是
+  GPU Operator 的 Task：部署中的 `install-gpu-operator` 或 `configure-gpu-operator` Workflow。
+- Remediation Mappings（`gpuOperator.remediationMappings`，契約的 Remediation Mappings）：
+  - Kubernetes 模組驗證（`modules/platform/kubernetes/remediation_mappings.go` 的 `RemediationMappingsOf`）：最多 32 筆、
+    `nodeCondition` 不重複、未知欄位拒絕、`recoveryPolicy` 與 `validationTestsProfile` 的範圍，`framework` 只接受 `RVS`。
+    `notifyRemediationMessage` 不得含單引號、大括號或控制字元：operator 的 notify 步驟把它以 Argo 參數放進 shell 的單引號
+    字串與 YAML，這些字元能改寫那個步驟。
+  - ANR 保持生效而 mappings 改變時，`Changes` 分類為破壞性的 `change-remediation-mappings`，以 GPU Operator 的 Task 實現；
+    ANR 不生效時 mappings 保留、不分類。
+  - launcher 以 `swallow_amd_gpu_operator_remediation_mappings`（JSON 的 base64，沒有時為空字串）帶入，只有
+    `templates/remediation-mappings.yaml.j2` 解碼：每筆以內建 mapping 補上省略的欄位（巢狀物件逐欄位），取代同一 condition
+    的內建 mapping 或新增一筆（例如自訂 monitor 的 condition）；從 RAM 執行時一律 `skipRebootStep: true`。operator 每次啟動
+    Workflow 才讀 ConfigMap，所以進行中的 remediation 沿用它開始時的 mapping。
 - launcher 以 trusted vars 帶入生效值、`Required` 與是否從 RAM 執行（§4.2）。最後一項是 platform domain 的中性欄位
   `EphemeralRoot`：部署用受理時判斷的 ephemeral root，部署後調整看任一 deployment target 的 `Provisioning.Ephemeral`。從 RAM
   執行時 mapping 帶 `skipRebootStep: true`，否則重開機會讓節點失去 OS。
@@ -521,7 +559,7 @@ Grafana 一樣是叢集內的 platform 元件，由 deploy 收斂，不是 Manag
     release。只看這些名稱，所以 Argo CD 的 `argoproj.io` CRD 不衝突。
   - DeviceConfig 之前先套 ConfigMap `kube-amd-gpu/swallow-remediation-mappings`（operator 的 validator 要求它已存在）：每種
     AMD condition 對應 `default-template`、RVS `gst_single`（1 次、600 秒、失敗即停）、`physicalActionNeeded: false`、每節點
-    15 分鐘最多 3 次。DeviceConfig 的 `remediationWorkflow` 指名它、固定 `testerImage`、失敗的 Workflow 保留 24 小時；drain
+    15 分鐘最多 3 次，加上 spec 的 Remediation Mappings（上面）。DeviceConfig 的 `remediationWorkflow` 指名它、固定 `testerImage`、失敗的 Workflow 保留 24 小時；drain
     policy 用 AMD 的預設。
   - 後置條件：controller 的 rollout 完成，且 operator 已建立 `default-template`。operator 只在 controller pod 存在後才建立它，
     等不到時重啟一次 controller-manager 再等；仍沒有時以 `[gpu_operator_not_ready]` 失敗。
@@ -767,6 +805,8 @@ client/user **不可偽造**（user 只能提供非 `swallow_` 前綴的變數�
   | `swallow_amd_gpu_operator_node_problem_detector` | Platform spec 的 Node Problem Detector 是否開啟（§2.3.4）；由 launcher（`prepareGPUOperatorStep`）從 Kubernetes 模組的設定填入，不在 `buildGPUOperatorVars`。與 `_metrics_exporter` 同為 `true` 時安裝 detector 的 AMD GPU 檢查，否則移除它 |
   | `swallow_amd_gpu_operator_auto_node_remediation` / `_auto_node_remediation_required` | Auto Node Remediation 是否生效、spec 是否明寫 `true`（§2.3.5）；由 launcher 從 Kubernetes 模組的 `AutoNodeRemediationOf` 填入 |
   | `swallow_amd_gpu_operator_ephemeral_root` | 任一 target 從 RAM 執行（§2.3.5，remediation 因此略過重開機）；由 launcher 從 `GPUOperatorLaunch`／`DeploymentLaunch` 的 `EphemeralRoot` 填入 |
+  | `swallow_amd_gpu_operator_npd_custom_monitors` | Node Problem Detector 的 `target: all` 與 `gpu` 自訂 monitor（§2.3.4），形狀同 `swallow_k0s_node_problem_detector_custom_monitors`；由 launcher 從 Kubernetes 模組的設定填入 |
+  | `swallow_amd_gpu_operator_remediation_mappings` | spec 的 Remediation Mappings（§2.3.5）的 JSON 以 base64 編碼，沒有時為空字串；只有 role 的 mappings template 解碼 |
 
   Kubernetes 的 Platform Grafana（§2.3.3）由 launcher 組裝，token 是 sealed secret（§4.3），不在其中：
 
@@ -783,6 +823,7 @@ client/user **不可偽造**（user 只能提供非 `swallow_` 前綴的變數�
   | --- | --- |
   | `swallow_k0s_node_problem_detector_controller_id` | 執行 helm 的 controller serverId（初始 controller） |
   | `swallow_k0s_node_problem_detector_enabled` | `true` 安裝或維持 detector，`false` 移除它與它的 node condition |
+  | `swallow_k0s_node_problem_detector_custom_monitors` | `target: all` 的自訂 monitor：`name`、`kind`、`target`、`conditions`，config（`definition`）與每個腳本的 `content` 以 base64 編碼；只有共用 role 的 values template 解碼 |
 
   Slurm 的 GPU GRES 與 Omnistat（§6.3、[decision 063](../decisions/063-omnistat-slurm-observability.md)（omnistat slurm observability））新增：
 
@@ -1522,8 +1563,8 @@ API 契約的 "Read Slurm Cluster State"。
 | Slurm container runtime 功能 | `internal/core/platform/domain/container_runtime.go` |
 | Slurm 功能的 software Job 組入（runtime、Platform Grafana 與其 token、Omnistat、DME） | `internal/app/slurm_composition_adapter.go`（token 在 `platform_deployment_adapter.go` 的 `PersistDeployment` 發出；投影與結果的 handler 在 `internal/app/workflow_completions.go`） |
 | Kubernetes 的 Platform Grafana Job 組入 | `internal/app/kubernetes_grafana_adapter.go`（`planKubernetesGrafana`，由 `prepareKubernetes` 呼叫） |
-| Kubernetes 的 Node Problem Detector：設定與變更分類、Job 組入 | `modules/platform/kubernetes/node_problem_detector.go`；`internal/app/kubernetes_node_problem_detector_adapter.go`（`planKubernetesNodeProblemDetector`，由 `prepareKubernetes` 呼叫） |
-| GPU Operator 的 Auto Node Remediation：設定與生效值、變更分類、trusted vars | `modules/platform/kubernetes/auto_node_remediation.go`；`platform.go` 的 `Changes`；`internal/app/gpu_operator_adapter.go` |
+| Kubernetes 的 Node Problem Detector：設定（含自訂 monitor）與變更分類、Job 組入 | `modules/platform/kubernetes/node_problem_detector.go`；`internal/app/kubernetes_node_problem_detector_adapter.go`（`planKubernetesNodeProblemDetector`、`nodeProblemDetectorMonitorVars`，由 `prepareKubernetes` 呼叫） |
+| GPU Operator 的 Auto Node Remediation：設定與生效值、Remediation Mappings、變更分類、trusted vars | `modules/platform/kubernetes/auto_node_remediation.go`、`remediation_mappings.go`；`platform.go` 的 `Changes`；`internal/app/gpu_operator_adapter.go` |
 | Omnistat 與 GPU Operator 的 DME 的 scrape target | `internal/app/exporter_inventory_adapter.go` |
 | Platform spec 的收斂與 Change Plan apply | `internal/core/platform/application/platform_controller.go`、`platform_spec.go` |
 | Platform 模組的 hook（spec 轉換、變更分類、reader、credential） | `modules/platform/<type>/`（`platform.go` 等） |
@@ -1561,7 +1602,7 @@ playbook 使用的內容放在 `shared/`。
 | Prometheus／Grafana（Managed Software） | `software/prometheus/`、`software/grafana/`（datasource 與 dashboard bundles 在共用 role `grafana_provisioning`） |
 | Node Exporter（Managed Software，OS 部署組入） | `software/node-exporter/`：`deploy-node-exporter.yml`、`uninstall-node-exporter.yml`；role `node_exporter` |
 | 共用 playbook | `shared/playbooks/`：`diagnostic-ping.yml`、`configure-ntp.yml` |
-| 共用 role | `shared/roles/`：`amdgpu_loader`（GPU Operator、Slurm GRES 與 DME）、`gpu_probe`（HIP probe：Slurm 部署以 `main.yml` 安裝並執行，`amd-gpu-basic` 以 `run.yml` 只在執行時複製）、`validation_report`（驗證結果的記錄與寫出，[validation.md](validation.md) §4.2）、`device_metrics_exporter`（Slurm 與 DME）、`helm`（固定版本的 helm 與 SHA-256，GPU Operator、Kubernetes 的 Platform Grafana 與 Node Problem Detector）、`node_problem_detector`（Kubernetes 模組與 GPU Operator 的 detector release：chart 在 `files/`，chart、image digest、monitors 與 condition types 在 `defaults/`；preflight、release、coverage label、驗證與移除分在 `tasks/`）、`grafana_provisioning`（每個 swallow 安裝的 Grafana 共用的 datasource、dashboard provider 與 `files/dashboards/<bundle>`：`node-exporter`、`omnistat`、`device-metrics-exporter`；以檔案交給 Grafana Managed Software，以 Helm values 與 ConfigMap 交給 Kubernetes 的 Platform Grafana）、`time_sync_check`（`deploy-kubernetes.yml` 與 `deploy-slurm.yml` 開頭使用；SNTP 量測 `files/ntp_offset.py`）、`ntp_client`（decision 065；偵測與 client 順序在 `vars/`，timesyncd／chrony／ntpd 設定 template 在 `templates/`）、`package_maintenance_hold`（decision 073；改套件的 playbook 第一個 play 取得、最後一個 play 釋放）、`artifact_sources`（decision 078；取得 hold 之後的下一個 play，把 apt、pip、uv 與 container runtime 指向 Site 選擇的 artifact 來源：Local Repository 或宣告的上游）、`python_toolchain`（decision 080；找出任何 CPython 3.12 與任何 uv，缺少時才從 OS 套件與宣告的 uv release 補上）；`docker_runtime` 與 `rdc_exporter` 仍在，但沒有 playbook 使用 |
+| 共用 role | `shared/roles/`：`amdgpu_loader`（GPU Operator、Slurm GRES 與 DME）、`gpu_probe`（HIP probe：Slurm 部署以 `main.yml` 安裝並執行，`amd-gpu-basic` 以 `run.yml` 只在執行時複製）、`validation_report`（驗證結果的記錄與寫出，[validation.md](validation.md) §4.2）、`device_metrics_exporter`（Slurm 與 DME）、`helm`（固定版本的 helm 與 SHA-256，GPU Operator、Kubernetes 的 Platform Grafana 與 Node Problem Detector）、`node_problem_detector`（Kubernetes 模組與 GPU Operator 的 detector release：chart 在 `files/`，chart、image digest、monitors 與 condition types 在 `defaults/`；values 與自訂 monitor 的解碼在 `templates/values.yaml.j2`；preflight、release（比對與升級在 `upgrade.yml`）、coverage label、驗證、prune 與移除分在 `tasks/`）、`grafana_provisioning`（每個 swallow 安裝的 Grafana 共用的 datasource、dashboard provider 與 `files/dashboards/<bundle>`：`node-exporter`、`omnistat`、`device-metrics-exporter`；以檔案交給 Grafana Managed Software，以 Helm values 與 ConfigMap 交給 Kubernetes 的 Platform Grafana）、`time_sync_check`（`deploy-kubernetes.yml` 與 `deploy-slurm.yml` 開頭使用；SNTP 量測 `files/ntp_offset.py`）、`ntp_client`（decision 065；偵測與 client 順序在 `vars/`，timesyncd／chrony／ntpd 設定 template 在 `templates/`）、`package_maintenance_hold`（decision 073；改套件的 playbook 第一個 play 取得、最後一個 play 釋放）、`artifact_sources`（decision 078；取得 hold 之後的下一個 play，把 apt、pip、uv 與 container runtime 指向 Site 選擇的 artifact 來源：Local Repository 或宣告的上游）、`python_toolchain`（decision 080；找出任何 CPython 3.12 與任何 uv，缺少時才從 OS 套件與宣告的 uv release 補上）；`docker_runtime` 與 `rdc_exporter` 仍在，但沒有 playbook 使用 |
 
 映像：production 於 build 時把 `api-server/modules`（去掉 Go 原始碼）複製到 `/opt/swallow/automation/modules`；`ansible`
 與 API/worker 共用同一映像，以不同 command 啟動。

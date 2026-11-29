@@ -231,6 +231,8 @@ Default User、Boot Media）尚未遷移，維持現行行為。
 | 啟用 Kubernetes 的 Node Problem Detector（2026-11-29 定案） | 非破壞性 | 只在每個節點加一個回報問題的 DaemonSet 與它的 node condition，workload 不受影響；以重跑可收斂的部署安裝 |
 | 停用 Kubernetes 的 Node Problem Detector（2026-11-29 定案） | 需要 Change Plan | 不中斷 workload，但移除 detector 與它的 node condition 後，叢集裡作用在 node condition 上的元件（例如自動修復）不再看得到節點的問題，也沒有任何警示，所以先讓人看到再執行；核准後以重跑部署移除。與停用 GPU Operator 同一次寫入時擋下 |
 | 開始或停止 GPU Operator 的 Auto Node Remediation（2026-11-30 定案） | 需要 Change Plan | 開啟後 operator 在 swallow 之外 taint、drain 並可能重開被回報的節點，關閉則讓有問題的節點留在服務中，兩個方向都改變節點在出問題時的命運，所以先讓人看到；比較的是生效值，所以設定省略時，跟著啟用 Node Problem Detector、Device Metrics Exporter 或 GPU Operator 而開始生效也需要 Change Plan。核准後以 GPU Operator 的 Task 收斂（[platform-deployment.md](platform-deployment.md) §2.3.5） |
+| 變更 Kubernetes 的 Node Problem Detector 自訂 monitor（2026-11-30 定案） | 非破壞性 | 只改變 detector 檢查什麼與它設定的 node condition：detector pod 以新設定重啟，workload 不受影響；套回舊 spec 就以同一次重跑部署回到原狀，不再設定的 condition 從節點刪除。detector 關閉時只保留在 spec，不分類 |
+| 變更 GPU Operator 的 Remediation Mappings（2026-11-30 定案） | 需要 Change Plan | 改變 operator 在 swallow 之外如何 drain、重開與測試被回報的節點，或讓新的 condition 開始觸發修復，和開始 Auto Node Remediation 一樣先讓人看到；只在 Auto Node Remediation 保持生效時分類，核准後以 GPU Operator 的 Task 收斂（[platform-deployment.md](platform-deployment.md) §2.3.5） |
 | 啟用或停用 Omnistat 的 hardware counters（2026-11-09 定案） | 非破壞性 | 只改變 compute node 上 Omnistat exporter 收集什麼與它的 `CAP_PERFMON`：exporter 以新設定重啟，Slurm daemon 與執行中的工作不受影響（§5.1 第 3 點不成立）；套回舊 spec 就以同一個 Workflow 回到原狀（第 4 點不成立）。不能收集的 node 照部署時的規則降級，不讓變更失敗 |
 | 第一次啟用 workload storage 或 container runtime | 非破壞性 | 加入新的能力，不影響執行中的工作 |
 | 變更或停用 workload storage、container runtime | 破壞性 | 重新掛載或改變工作的執行環境 |

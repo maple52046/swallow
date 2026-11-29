@@ -997,8 +997,9 @@ The setting is `settings.nodeProblemDetector`, desired state the user writes wit
 ```
 
 `true` or `false` is accepted for `{ "enabled": true }` or `{ "enabled": false }`, and omitted or
-`null` is off. Any other value, an `enabled` that is not a boolean, or another field in the object
-is `400 validation_error`, both when the Platform is created and on a spec write.
+`null` is off. The object may also carry the Platform's [Custom Monitors](#custom-monitors)
+(`customMonitors`). Any other value, an `enabled` that is not a boolean, or another field in the
+object is `400 validation_error`, both when the Platform is created and on a spec write.
 
 Turning it on for a deployed Platform is a non-destructive change that redeploys the Platform (see
 [Change A Platform](#change-a-platform)), unless it also turns the GPU Operator's
@@ -1062,6 +1063,71 @@ The Task fails (`ansible_failed`) with a message that starts with a bracketed co
 | `node_problem_detector_not_ready` | a node has no Ready pod of the release that covers it, still runs another release's pod, or lacks one of the condition types, within the timeout; the message names the nodes (retryable) |
 
 The GPU Operator's Task reports the same codes for the AMD GPU checks.
+
+### Custom Monitors
+
+`nodeProblemDetector.customMonitors` adds the Platform's own detector monitors to the built-in ones.
+Each is a monitor configuration of the detector, in the form the detector reads from a file, plus the
+scripts a custom plugin monitor runs:
+
+```json
+{
+  "nodeProblemDetector": {
+    "enabled": true,
+    "customMonitors": [
+      {
+        "name": "nic-link",
+        "kind": "custom-plugin",
+        "target": "all",
+        "config": {
+          "plugin": "custom",
+          "pluginConfig": { "invoke_interval": "60s", "timeout": "10s" },
+          "source": "nic-link-monitor",
+          "conditions": [
+            { "type": "NICLinkDown", "reason": "NICLinksUp", "message": "every NIC link is up" }
+          ],
+          "rules": [
+            { "type": "permanent", "condition": "NICLinkDown", "reason": "NICLinkDown", "path": "/custom-config/check-nic-link.sh" }
+          ]
+        },
+        "scripts": [{ "name": "check-nic-link.sh", "content": "#!/bin/sh\n..." }]
+      }
+    ]
+  }
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `name` | string | required; lowercase letters, digits, and `-`, starting and ending with a letter or digit, at most 40 characters; unique among the custom monitors |
+| `kind` | `system-log` \| `custom-plugin` | required; a system log monitor matches lines of the kernel log, the journal, or a log file; a custom plugin monitor runs a program at an interval and reads its exit code |
+| `target` | `all` \| `gpu` | `all` (the default) runs on every node; `gpu` runs only on the nodes the [AMD GPU checks](#node-problem-detector) cover, so only while those checks are installed |
+| `config` | object | required; the detector's monitor configuration. Its `plugin` is `kmsg`, `journald`, or `filelog` for `system-log` and `custom` for `custom-plugin`, its `source` is a non-empty string, and each of its `conditions[].type` is a node condition type the monitor sets |
+| `scripts` | array of `{ name, content }` | `custom-plugin` only, at most 16; each is mounted executable at `/custom-config/<name>`, where the config's rules run it. `content` starts with `#!`; a `name` has letters, digits, `.`, `_`, and `-`, at most 63 characters, does not end in `.json`, and is unique among all custom monitors |
+
+A create or spec write is `400 validation_error` when a monitor has another field, a field of the
+wrong type, or a value the table does not allow; when there are more than 32 monitors; when a
+condition type is not a letter followed by at most 62 letters and digits, appears in two custom
+monitors, or is one of the types Kubernetes or the detector already sets (`Ready`, `MemoryPressure`,
+`DiskPressure`, `PIDPressure`, `NetworkUnavailable`, and the eight condition types above); or when one
+monitor (its `config` as compact JSON plus its scripts) exceeds 64 KiB, or all of them 256 KiB. The
+built-in monitors always run and a custom monitor cannot replace one: its file is
+`/custom-config/custom-<name>.json`, a name no built-in monitor uses. swallow checks nothing else in
+`config`: a configuration the detector cannot read stops the detector on the nodes of the release
+that runs it, and the Task then fails with `node_problem_detector_not_ready`.
+
+A script runs as root in the detector's privileged container on every node it targets, which is why
+only those who may change the Platform's spec (the owners of its Pool, and admins) may change its
+custom monitors. Every member of the Pool can read them with the spec.
+
+Adding, changing, or removing custom monitors while the detector stays on is a non-destructive
+`change-node-problem-detector-rules` that redeploys the Platform; while the detector is off they are
+kept, and run once it is turned on. The Task renders them into the release's ConfigMap
+`<release>-custom-config`, and the detector's pods restart with them; the GPU Operator's Task does the
+same for the AMD GPU checks' release, which runs the `all` and the `gpu` monitors. The Task then
+requires the custom monitors' condition types on the nodes, as it does the built-in ones, and removes
+from the nodes the condition types of the monitors that were removed or no longer run there. A
+ConfigMap changed by hand is restored at the next run; changes belong in the spec.
 
 ## Container Runtime
 
@@ -1343,6 +1409,7 @@ from that result; it never asks a client to enumerate the nodes to manage.
 | `nodeLabeller` | boolean | `true` | label nodes with `amd.com/gpu.*` GPU properties |
 | `metricsExporter` | boolean | `false` | run AMD's Device Metrics Exporter on each managed node's host network at port `5001`, where the Site Prometheus scrapes it (see [What The Workflow Does](#what-the-workflow-does)) |
 | `autoNodeRemediation` | boolean \| `null` | on while `metricsExporter` and the Platform's `nodeProblemDetector` are both on | let the operator remediate a node the Node Problem Detector's AMD GPU checks report (see [Auto Node Remediation](#auto-node-remediation)) |
+| `remediationMappings` | array \| `null` | none | how the operator remediates each node condition, over the built-in mappings (see [Remediation Mappings](#remediation-mappings)) |
 
 Enabling the operator requires at least one workload-capable target of the Platform's deployment
 whose GPU inventory has an AMD `compute` GPU; otherwise it is a `validation_error`. This only
@@ -1469,7 +1536,8 @@ the deploy, or a `configure-gpu-operator` Workflow) carries it out.
   `auto_node_remediation_unsupported` instead.
 - Turning it on applies the chart's Argo Workflows CRDs, labelled `app.kubernetes.io/managed-by:
   swallow`, and the ConfigMap `swallow-remediation-mappings` in `kube-amd-gpu`, which sends each AMD
-  condition type to the operator's `default-template` Workflow. The Task succeeds only when the
+  condition type, and each condition type of the [Remediation Mappings](#remediation-mappings), to the
+  operator's `default-template` Workflow. The Task succeeds only when the
   remediation controller is ready and that Workflow template exists.
 - Turning it off, or uninstalling the operator, removes the ConfigMap, the operator's remediation
   record, and the Argo CRDs swallow applied, with every remediation Workflow; an Argo Workflows CRD
@@ -1483,6 +1551,53 @@ changes anything:
 | `auto_node_remediation_unsupported` | the spec sets `autoNodeRemediation` to `true`, and a target reaches its AMD GPUs through an SR-IOV virtual function; not retryable |
 | `argo_workflows_conflict` | remediation is on, and the cluster has an Argo Workflows CRD without swallow's label, or one of the chart's cluster roles (`argo-aggregate-to-admin`, `argo-aggregate-to-edit`, `argo-aggregate-to-view`, `argo-cluster-role`) or its cluster role binding `argo-binding` from another Helm release: another Argo Workflows installation, which swallow neither takes over nor deletes; not retryable |
 | `remediation_in_progress` | remediation is being turned off or the operator uninstalled while a remediation Workflow has not finished, which would leave its node tainted and drained; retryable once it finishes, or after aborting it by labelling the node `operator.amd.com/gpu-abort-workflow=true` |
+
+### Remediation Mappings
+
+`gpuOperator.remediationMappings` changes how the operator remediates a node condition, or makes it
+remediate one more, for example a type a [custom monitor](#custom-monitors) sets:
+
+```json
+{
+  "gpuOperator": {
+    "enabled": true,
+    "metricsExporter": true,
+    "remediationMappings": [
+      {
+        "nodeCondition": "AMDGPUUncorrectableEccError",
+        "physicalActionNeeded": true,
+        "notifyRemediationMessage": "Replace the GPU, then label the node to resume.",
+        "validationTestsProfile": { "recipe": "gst_stress", "timeoutSeconds": 3600 }
+      }
+    ]
+  }
+}
+```
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `nodeCondition` | string | — (required) | the node condition type; a letter followed by at most 62 letters and digits, unique among the mappings, and none of `Ready`, `MemoryPressure`, `DiskPressure`, `PIDPressure`, `NetworkUnavailable` |
+| `skipRebootStep` | boolean | `false` | skip the reboot; always `true` on a Platform whose members run from RAM |
+| `physicalActionNeeded` | boolean | `false` | after the drain, wait until someone labels the node `operator.amd.com/gpu-force-resume-workflow=true`, for a repair by hand |
+| `notifyRemediationMessage` | string | none | the message of the node event the operator records when it starts; at most 512 characters, none of them a single quote, a brace, or a control character (the operator quotes it into a shell script as it is) |
+| `recoveryPolicy.maxAllowedRunsPerWindow` | integer | `3` | at most this many remediations of the node within the window, 1 to 100 |
+| `recoveryPolicy.windowSize` | string | `15m` | the window, a duration such as `90m` or `2h`, from 1 minute to 168 hours |
+| `validationTestsProfile.framework` | `RVS` | `RVS` | the test framework, AMD's ROCm Validation Suite |
+| `validationTestsProfile.recipe` | string | `gst_single` | the RVS recipe the test runner runs; letters, digits, `.`, `_`, and `-`, at most 64 characters |
+| `validationTestsProfile.iterations` | integer | `1` | 1 to 100 |
+| `validationTestsProfile.stopOnFailure` | boolean | `true` | stop at the first failing iteration |
+| `validationTestsProfile.timeoutSeconds` | integer | `600` | 60 to 86400 |
+
+Each mapping takes the defaults for the fields it omits. A mapping for one of the four AMD condition
+types replaces that type's built-in mapping; any other adds one. At most 32 mappings; another field,
+a wrong type, or a value the table does not allow is `400 validation_error`, when the Platform is
+created and on a spec write. The mappings are kept while Auto Node Remediation is off and take effect
+when it turns on. Changing them while it stays on is destructive, because the operator then drains,
+reboots, or tests nodes differently outside swallow: the Change Plan's action is
+`change-remediation-mappings`, and the GPU Operator's Task (a `configure-gpu-operator` Workflow, or
+the deploy's) rewrites the ConfigMap `swallow-remediation-mappings`. A remediation already running
+keeps the mapping it started with. Like custom monitors, only those who may change the Platform's
+spec may change its mappings.
 
 `gpuOperator.state` follows the Task: `installing` / `uninstalling` while it waits or runs,
 `ready` / `absent` when it succeeds, and `failed` when it fails, needs attention, or is canceled.
@@ -1854,6 +1969,11 @@ transport/auth failures return `provider_unavailable`; provider rejection return
 
 ## Compatibility Notes
 
+- Since 2026-11-30 a Kubernetes Platform reads `nodeProblemDetector.customMonitors` and
+  `gpuOperator.remediationMappings` (additive, default none): [Custom Monitors](#custom-monitors) and
+  [Remediation Mappings](#remediation-mappings). A create or spec write with an invalid one is
+  `400 validation_error`; before, `customMonitors` was `400` as an unknown field of
+  `nodeProblemDetector` and `remediationMappings` was ignored.
 - Since 2026-11-30 a Kubernetes Platform reads `gpuOperator.autoNodeRemediation` (additive). Omitted,
   it is on whenever `metricsExporter` and `nodeProblemDetector` are both on, so a Platform that has
   both turns [Auto Node Remediation](#auto-node-remediation) on at its next GPU Operator change, and a

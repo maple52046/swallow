@@ -13,7 +13,11 @@
   Detector are all on, and is then on unless the spec turns it off. Turning it on or off is a
   destructive change that a user approves through a Change Plan. On a Platform whose nodes run
   from RAM the repair never reboots a node. A node that reaches its AMD GPUs through an SR-IOV
-  virtual function cannot be repaired, so a Platform with such a node leaves it off.
+  virtual function cannot be repaired, so a Platform with such a node leaves it off. The spec's
+  remediation mappings change how the operator repairs the nodes a condition type reports (whether
+  it reboots them, how it tests them, how often it may try, whether a person must act first) or make
+  another condition type, such as a custom monitor's, start a repair too; changing them while the
+  repair is on also goes through a Change Plan.
 - Disallowed meaning: Not a swallow Workflow or Provider Recovery: swallow neither starts nor
   records a repair, and a repair does not change a Server's health in swallow. Not the Node
   Problem Detector, which only reports problems. Not a replacement for a failed GPU: a repair that
@@ -28,4 +32,5 @@
 - Related terms: GPU Operator, Node Problem Detector, Device Metrics Exporter, Platform, Change
   Plan, Workflow, Provider Recovery.
 - Change note: Added 2026-11-30 when swallow started turning on the AMD GPU Operator's remediation
-  for the conditions the Node Problem Detector reports.
+  for the conditions the Node Problem Detector reports; later the same day, remediation mappings
+  written in the Platform's spec.

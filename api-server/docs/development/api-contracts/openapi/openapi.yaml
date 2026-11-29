@@ -11530,6 +11530,65 @@ components:
       required:
         - items
       type: object
+    GPUOperatorRemediationMapping:
+      description: One remediation mapping; omitted fields take the defaults, and any other field is 400.
+      properties:
+        nodeCondition:
+          description: Unique among the mappings; not `Ready`, `MemoryPressure`, `DiskPressure`, `PIDPressure`, or `NetworkUnavailable`.
+          pattern: ^[A-Za-z][A-Za-z0-9]{0,62}$
+          type: string
+        notifyRemediationMessage:
+          description: The message of the node event the operator records when it starts; no single quote, brace, or control character.
+          maxLength: 512
+          type: string
+        physicalActionNeeded:
+          default: false
+          description: Wait after the drain until the node is labelled `operator.amd.com/gpu-force-resume-workflow=true`.
+          type: boolean
+        recoveryPolicy:
+          properties:
+            maxAllowedRunsPerWindow:
+              default: 3
+              maximum: 100
+              minimum: 1
+              type: integer
+            windowSize:
+              default: 15m
+              description: A duration from 1m to 168h, such as `90m`.
+              type: string
+          type: object
+        skipRebootStep:
+          default: false
+          description: Skip the reboot; always true when the members run from RAM.
+          type: boolean
+        validationTestsProfile:
+          properties:
+            framework:
+              default: RVS
+              enum:
+                - RVS
+              type: string
+            iterations:
+              default: 1
+              maximum: 100
+              minimum: 1
+              type: integer
+            recipe:
+              default: gst_single
+              pattern: ^[A-Za-z0-9._-]{1,64}$
+              type: string
+            stopOnFailure:
+              default: true
+              type: boolean
+            timeoutSeconds:
+              default: 600
+              maximum: 86400
+              minimum: 60
+              type: integer
+          type: object
+      required:
+        - nodeCondition
+      type: object
     GPUOperatorSettings:
       description: 'The GPU Operator settings of a Kubernetes Platform; omitted or `enabled: false` installs no operator, and turning it off uninstalls it.'
       properties:
@@ -11554,6 +11613,13 @@ components:
         nodeLabeller:
           default: true
           type: boolean
+        remediationMappings:
+          description: 'How the operator remediates node conditions, over the built-in mapping of each AMD condition type: a mapping for one of them replaces it, any other adds one. Changing them while Auto Node Remediation stays on is destructive and goes through a Change Plan.'
+          items:
+            $ref: '#/components/schemas/GPUOperatorRemediationMapping'
+          maxItems: 32
+          nullable: true
+          type: array
         resourceNaming:
           allOf:
             - $ref: '#/components/schemas/GPUResourceNaming'
@@ -13148,9 +13214,64 @@ components:
         - suggestion
         - network
       type: object
+    NodeProblemDetectorCustomMonitor:
+      description: One custom monitor of the Node Problem Detector; any other field is 400. Its configuration is mounted at `/custom-config/custom-<name>.json` and its scripts at `/custom-config/<name>`; the scripts run as root in the detector's privileged container on every node it targets.
+      properties:
+        config:
+          additionalProperties: true
+          description: The detector's monitor configuration, as the detector reads it from a file. `plugin` must match `kind`, `source` is required, and each `conditions[].type` is a letter followed by at most 62 letters and digits.
+          type: object
+        kind:
+          description: '`system-log` matches log lines (config `plugin` `kmsg`, `journald`, or `filelog`); `custom-plugin` runs a program at an interval (config `plugin` `custom`).'
+          enum:
+            - system-log
+            - custom-plugin
+          type: string
+        name:
+          description: Unique among the custom monitors.
+          pattern: ^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$
+          type: string
+        scripts:
+          description: '`custom-plugin` only: the programs its rules run.'
+          items:
+            $ref: '#/components/schemas/NodeProblemDetectorScript'
+          maxItems: 16
+          type: array
+        target:
+          default: all
+          description: '`all` runs on every node; `gpu` only on the nodes the detector''s AMD GPU checks cover, while those checks are installed.'
+          enum:
+            - all
+            - gpu
+          type: string
+      required:
+        - name
+        - kind
+        - config
+      type: object
+    NodeProblemDetectorScript:
+      properties:
+        content:
+          description: The script, starting with `#!`.
+          type: string
+        name:
+          description: The file name under `/custom-config`; unique among all custom monitors and not ending in `.json`.
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$
+          type: string
+      required:
+        - name
+        - content
+      type: object
     NodeProblemDetectorSettings:
       description: The Node Problem Detector settings of a Kubernetes Platform; any other field is 400.
       properties:
+        customMonitors:
+          description: The Platform's own detector monitors, run next to the built-in ones. One monitor may hold at most 64 KiB (its config as compact JSON plus its scripts), all of them 256 KiB; their condition types are unique and none Kubernetes or the detector already sets. Changing them while the detector stays on redeploys the Platform without a Change Plan.
+          items:
+            $ref: '#/components/schemas/NodeProblemDetectorCustomMonitor'
+          maxItems: 32
+          nullable: true
+          type: array
         enabled:
           description: True installs or keeps the detector; false removes it.
           type: boolean

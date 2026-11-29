@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"maps"
 
@@ -35,6 +37,12 @@ const (
 	gpuOperatorAutoNodeRemediationVar         = "swallow_amd_gpu_operator_auto_node_remediation"
 	gpuOperatorAutoNodeRemediationRequiredVar = "swallow_amd_gpu_operator_auto_node_remediation_required"
 	gpuOperatorEphemeralRootVar               = "swallow_amd_gpu_operator_ephemeral_root"
+	// gpuOperatorCustomMonitorsVar are the detector's custom monitors that run on the managed nodes
+	// (target all and gpu), as nodeProblemDetectorMonitorVars renders them, and
+	// gpuOperatorRemediationMappingsVar the base64 of the spec's remediation mappings as JSON ("" for
+	// none), which only the playbook's template decodes (platform-deployment.md §2.3.5).
+	gpuOperatorCustomMonitorsVar      = "swallow_amd_gpu_operator_npd_custom_monitors"
+	gpuOperatorRemediationMappingsVar = "swallow_amd_gpu_operator_remediation_mappings"
 )
 
 // gpuOperatorTask builds the ansible Task that applies GPU Operator settings. Its gpu-operator-state
@@ -66,8 +74,8 @@ func gpuOperatorTask(
 // deploy's preceding provision-os Tasks satisfy the deployed-state requirement. The exporter port is
 // added here, beside the use case's settings, so the playbook and the exporter inventory read one
 // constant; so are whether spec, the Platform spec the Task realizes (nil for none), turns the Node
-// Problem Detector and Auto Node Remediation on, which the Kubernetes module reads, and whether the
-// targets run from RAM (ephemeralRoot).
+// Problem Detector and Auto Node Remediation on, its custom monitors and remediation mappings, which
+// the Kubernetes module reads, and whether the targets run from RAM (ephemeralRoot).
 func prepareGPUOperatorStep(
 	ctx context.Context,
 	operations *workflowapp.ExecutionService,
@@ -85,6 +93,7 @@ func prepareGPUOperatorStep(
 	}
 	trustedVars[gpuOperatorMetricsPortVar] = platformdomain.DeviceMetricsExporterPort
 	detector, remediation := kubernetes.NodeProblemDetector{}, kubernetes.AutoNodeRemediation{}
+	var mappings []map[string]any
 	if spec != nil {
 		var err error
 		if detector, err = kubernetes.NodeProblemDetectorOf(*spec); err != nil {
@@ -93,11 +102,24 @@ func prepareGPUOperatorStep(
 		if remediation, err = kubernetes.AutoNodeRemediationOf(*spec); err != nil {
 			return nil, err
 		}
+		if mappings, err = kubernetes.RemediationMappingsOf(*spec); err != nil {
+			return nil, err
+		}
 	}
 	trustedVars[gpuOperatorNodeProblemDetectorVar] = detector.Enabled
 	trustedVars[gpuOperatorAutoNodeRemediationVar] = remediation.Enabled
 	trustedVars[gpuOperatorAutoNodeRemediationRequiredVar] = remediation.Required
 	trustedVars[gpuOperatorEphemeralRootVar] = ephemeralRoot
+	trustedVars[gpuOperatorCustomMonitorsVar] = nodeProblemDetectorMonitorVars(detector.CustomMonitors,
+		kubernetes.CustomMonitorTargetAll, kubernetes.CustomMonitorTargetGPU)
+	trustedVars[gpuOperatorRemediationMappingsVar] = ""
+	if len(mappings) > 0 {
+		encoded, err := json.Marshal(mappings)
+		if err != nil {
+			return nil, err
+		}
+		trustedVars[gpuOperatorRemediationMappingsVar] = base64.StdEncoding.EncodeToString(encoded)
+	}
 	return operations.PrepareAnsibleStep(ctx, workflowapp.CreateExecutionInput{
 		Kind: string(workflowdomain.WorkflowKindConfigureGPUOperator), PlaybookName: gpuOperatorPlaybook,
 		Intent: intent, TargetServerIDs: targets, PlatformID: platformID,

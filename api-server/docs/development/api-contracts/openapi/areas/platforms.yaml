@@ -2358,6 +2358,66 @@ components:
         enabled:
           type: boolean
           description: True installs or keeps the detector; false removes it.
+        customMonitors:
+          type: array
+          nullable: true
+          maxItems: 32
+          description: >-
+            The Platform's own detector monitors, run next to the built-in ones. One monitor may
+            hold at most 64 KiB (its config as compact JSON plus its scripts), all of them 256 KiB;
+            their condition types are unique and none Kubernetes or the detector already sets.
+            Changing them while the detector stays on redeploys the Platform without a Change Plan.
+          items:
+            $ref: '#/components/schemas/NodeProblemDetectorCustomMonitor'
+    NodeProblemDetectorCustomMonitor:
+      type: object
+      description: >-
+        One custom monitor of the Node Problem Detector; any other field is 400. Its configuration
+        is mounted at `/custom-config/custom-<name>.json` and its scripts at `/custom-config/<name>`;
+        the scripts run as root in the detector's privileged container on every node it targets.
+      required: [name, kind, config]
+      properties:
+        name:
+          type: string
+          pattern: '^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$'
+          description: Unique among the custom monitors.
+        kind:
+          type: string
+          enum: [system-log, custom-plugin]
+          description: >-
+            `system-log` matches log lines (config `plugin` `kmsg`, `journald`, or `filelog`);
+            `custom-plugin` runs a program at an interval (config `plugin` `custom`).
+        target:
+          type: string
+          enum: [all, gpu]
+          default: all
+          description: >-
+            `all` runs on every node; `gpu` only on the nodes the detector's AMD GPU checks cover,
+            while those checks are installed.
+        config:
+          type: object
+          additionalProperties: true
+          description: >-
+            The detector's monitor configuration, as the detector reads it from a file. `plugin`
+            must match `kind`, `source` is required, and each `conditions[].type` is a letter
+            followed by at most 62 letters and digits.
+        scripts:
+          type: array
+          maxItems: 16
+          description: '`custom-plugin` only: the programs its rules run.'
+          items:
+            $ref: '#/components/schemas/NodeProblemDetectorScript'
+    NodeProblemDetectorScript:
+      type: object
+      required: [name, content]
+      properties:
+        name:
+          type: string
+          pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$'
+          description: The file name under `/custom-config`; unique among all custom monitors and not ending in `.json`.
+        content:
+          type: string
+          description: The script, starting with `#!`.
     GPUOperatorSettings:
       type: object
       description: >-
@@ -2402,6 +2462,79 @@ components:
             `nodeProblemDetector` are both on, and stays off when a node reaches its GPUs through
             an SR-IOV virtual function; true while either is off is 400. Turning it on or off is
             destructive and goes through a Change Plan.
+        remediationMappings:
+          type: array
+          nullable: true
+          maxItems: 32
+          description: >-
+            How the operator remediates node conditions, over the built-in mapping of each AMD
+            condition type: a mapping for one of them replaces it, any other adds one. Changing
+            them while Auto Node Remediation stays on is destructive and goes through a Change Plan.
+          items:
+            $ref: '#/components/schemas/GPUOperatorRemediationMapping'
+    GPUOperatorRemediationMapping:
+      type: object
+      description: One remediation mapping; omitted fields take the defaults, and any other field is 400.
+      required: [nodeCondition]
+      properties:
+        nodeCondition:
+          type: string
+          pattern: '^[A-Za-z][A-Za-z0-9]{0,62}$'
+          description: >-
+            Unique among the mappings; not `Ready`, `MemoryPressure`, `DiskPressure`,
+            `PIDPressure`, or `NetworkUnavailable`.
+        skipRebootStep:
+          type: boolean
+          default: false
+          description: Skip the reboot; always true when the members run from RAM.
+        physicalActionNeeded:
+          type: boolean
+          default: false
+          description: >-
+            Wait after the drain until the node is labelled
+            `operator.amd.com/gpu-force-resume-workflow=true`.
+        notifyRemediationMessage:
+          type: string
+          maxLength: 512
+          description: >-
+            The message of the node event the operator records when it starts; no single quote,
+            brace, or control character.
+        recoveryPolicy:
+          type: object
+          properties:
+            maxAllowedRunsPerWindow:
+              type: integer
+              minimum: 1
+              maximum: 100
+              default: 3
+            windowSize:
+              type: string
+              default: 15m
+              description: A duration from 1m to 168h, such as `90m`.
+        validationTestsProfile:
+          type: object
+          properties:
+            framework:
+              type: string
+              enum: [RVS]
+              default: RVS
+            recipe:
+              type: string
+              pattern: '^[A-Za-z0-9._-]{1,64}$'
+              default: gst_single
+            iterations:
+              type: integer
+              minimum: 1
+              maximum: 100
+              default: 1
+            stopOnFailure:
+              type: boolean
+              default: true
+            timeoutSeconds:
+              type: integer
+              minimum: 60
+              maximum: 86400
+              default: 600
     GPUOperatorReleaseCatalog:
       type: object
       required: [items]

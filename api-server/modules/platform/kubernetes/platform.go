@@ -3,6 +3,7 @@ package kubernetes
 import (
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -94,12 +95,14 @@ func (Platform) SpecFromDeployRequest(body map[string]any) (platformdomain.Platf
 }
 
 // Changes classifies a Kubernetes change: creating and uninstalling are destructive; adding a
-// member, enabling the GPU Operator, the monitoring dashboards, or the Node Problem Detector
-// converge directly; removing a member, changing a Node Role, changing the k0s version, the GPU
-// stack owner, or the driver options, disabling or changing the GPU Operator, disabling the
-// Node Problem Detector, and Auto Node Remediation taking or losing effect are destructive.
-// swallow cannot yet remove members, change roles, upgrade, or disable the monitoring dashboards.
-// A malformed nodeProblemDetector or gpuOperator.autoNodeRemediation setting is ErrInvalidSpec.
+// member, enabling the GPU Operator, the monitoring dashboards, or the Node Problem Detector, and
+// changing the detector's custom monitors converge directly; removing a member, changing a Node
+// Role, changing the k0s version, the GPU stack owner, or the driver options, disabling or changing
+// the GPU Operator, disabling the Node Problem Detector, Auto Node Remediation taking or losing
+// effect, and changing the remediation mappings while it stays on are destructive. swallow cannot
+// yet remove members, change roles, upgrade, or disable the monitoring dashboards. A malformed
+// nodeProblemDetector, gpuOperator.autoNodeRemediation, or gpuOperator.remediationMappings setting
+// is ErrInvalidSpec.
 func (Platform) Changes(applied *platformdomain.PlatformSpec, desired platformdomain.PlatformSpec) (platformdomain.PlatformChanges, error) {
 	platform := convergence.ResourceRef{Kind: "platform"}
 	if desired.Desired == platformdomain.PlatformAbsent {
@@ -113,6 +116,10 @@ func (Platform) Changes(applied *platformdomain.PlatformSpec, desired platformdo
 		return platformdomain.PlatformChanges{}, err
 	}
 	remediationWanted, err := AutoNodeRemediationOf(desired)
+	if err != nil {
+		return platformdomain.PlatformChanges{}, err
+	}
+	mappingsWanted, err := RemediationMappingsOf(desired)
 	if err != nil {
 		return platformdomain.PlatformChanges{}, err
 	}
@@ -174,6 +181,15 @@ func (Platform) Changes(applied *platformdomain.PlatformSpec, desired platformdo
 	case remediationHad.Enabled && !remediationWanted.Enabled:
 		add(convergence.PlannedAction{Target: platform, Action: "disable-auto-node-remediation", From: "enabled", To: "disabled", Destructive: true,
 			Reason: "nodes with a reported GPU problem are no longer remediated"}, true)
+	case remediationHad.Enabled && remediationWanted.Enabled:
+		mappingsHad, err := RemediationMappingsOf(*applied)
+		if err != nil {
+			return platformdomain.PlatformChanges{}, err
+		}
+		if !reflect.DeepEqual(mappingsHad, mappingsWanted) {
+			add(convergence.PlannedAction{Target: platform, Action: "change-remediation-mappings", Destructive: true,
+				Reason: "the GPU Operator drains, reboots, or tests the nodes it remediates differently, outside swallow's Workflows"}, true)
+		}
 	}
 	for _, key := range []string{"gpuStackOwner", "gpuDriver"} {
 		if platformdomain.SettingChanged(*applied, desired, key) && !(key == "gpuStackOwner" && before != after) {
@@ -200,12 +216,18 @@ func (Platform) Changes(applied *platformdomain.PlatformSpec, desired platformdo
 		add(convergence.PlannedAction{Target: platform, Action: "disable-node-problem-detector", From: "enabled", To: "disabled", Destructive: true,
 			Reason: "the nodes' problem conditions are removed, so whatever acts on them no longer sees node problems"}, true)
 	}
-	if detectorChanges && before && !after {
+	// The custom monitors run only with the detector; turning it on or off carries them along.
+	monitorsChange := detectorHad.Enabled && detectorWanted.Enabled && !reflect.DeepEqual(detectorHad.CustomMonitors, detectorWanted.CustomMonitors)
+	if monitorsChange {
+		add(convergence.PlannedAction{Target: platform, Action: "change-node-problem-detector-rules",
+			Reason: "the detector restarts on the nodes with the changed custom monitors"}, true)
+	}
+	if (detectorChanges || monitorsChange) && before && !after {
 		// The deploy that carries the detector change does not uninstall the GPU Operator.
 		changes.Blockers = append(changes.Blockers, "turn the GPU Operator off and change the Node Problem Detector in separate changes")
 	}
 	switch {
-	case len(added) > 0 || !dashboardsWere && dashboardsAre || detectorChanges:
+	case len(added) > 0 || !dashboardsWere && dashboardsAre || detectorChanges || monitorsChange:
 		// The convergent deploy reruns over every member, and composes the Grafana last.
 		changes.Realization = platformdomain.RealizeDeploy
 	case before || after:
