@@ -849,6 +849,12 @@ the `install-node-problem-detector` Task lists it. On a deployed platform,
 proposes a Change Plan that removes it and the node conditions it set (`--approve` approves it with
 the write). Both keep the detector's custom rules.
 
+After each membership sync, the conditions a node reports appear on its Server as
+`status.membership.conditions`: `swallow servers list --platform <platformId> -o yaml` (or
+`swallow servers get <serverId>`) shows them. A detector condition is `false` when its problem is
+absent and `true` when it is present; the conditions change neither the member's state nor the
+Server's health.
+
 Custom rules are checks of your own that the detector runs next to its built-in ones, each setting
 node conditions of its own (the platforms contract's `nodeProblemDetector.customMonitors`).
 `enable --npd-rules-file rules.yaml` replaces them with the file's list; `[]` removes them. While
