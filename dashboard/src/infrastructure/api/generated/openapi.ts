@@ -5319,6 +5319,47 @@ export interface components {
             /** @description Newest first. */
             items: components["schemas"]["GPUOperatorRelease"][];
         };
+        /** @description One remediation mapping; omitted fields take the defaults, and any other field is 400. */
+        GPUOperatorRemediationMapping: {
+            /** @description Unique among the mappings; not `Ready`, `MemoryPressure`, `DiskPressure`, `PIDPressure`, or `NetworkUnavailable`. */
+            nodeCondition: string;
+            /** @description The message of the node event the operator records when it starts; no single quote, brace, or control character. */
+            notifyRemediationMessage?: string;
+            /**
+             * @description Wait after the drain until the node is labelled `operator.amd.com/gpu-force-resume-workflow=true`.
+             * @default false
+             */
+            physicalActionNeeded: boolean;
+            recoveryPolicy?: {
+                /** @default 3 */
+                maxAllowedRunsPerWindow: number;
+                /**
+                 * @description A duration from 1m to 168h, such as `90m`.
+                 * @default 15m
+                 */
+                windowSize: string;
+            };
+            /**
+             * @description Skip the reboot; always true when the members run from RAM.
+             * @default false
+             */
+            skipRebootStep: boolean;
+            validationTestsProfile?: {
+                /**
+                 * @default RVS
+                 * @enum {string}
+                 */
+                framework: "RVS";
+                /** @default 1 */
+                iterations: number;
+                /** @default gst_single */
+                recipe: string;
+                /** @default true */
+                stopOnFailure: boolean;
+                /** @default 600 */
+                timeoutSeconds: number;
+            };
+        };
         /** @description The GPU Operator settings of a Kubernetes Platform; omitted or `enabled: false` installs no operator, and turning it off uninstalls it. */
         GPUOperatorSettings: {
             /** @default device-plugin */
@@ -5336,6 +5377,8 @@ export interface components {
             metricsExporter: boolean;
             /** @default true */
             nodeLabeller: boolean;
+            /** @description How the operator remediates node conditions, over the built-in mapping of each AMD condition type: a mapping for one of them replaces it, any other adds one. Changing them while Auto Node Remediation stays on is destructive and goes through a Change Plan. */
+            remediationMappings?: components["schemas"]["GPUOperatorRemediationMapping"][] | null;
             /** @default single */
             resourceNaming: components["schemas"]["GPUResourceNaming"];
             /** @description A `version` from the release catalog; defaults to the release marked `default`. */
@@ -6017,8 +6060,38 @@ export interface components {
             serverId: string;
             suggestion: components["schemas"]["NetworkInspectionSuggestion"];
         };
+        /** @description One custom monitor of the Node Problem Detector; any other field is 400. Its configuration is mounted at `/custom-config/custom-<name>.json` and its scripts at `/custom-config/<name>`; the scripts run as root in the detector's privileged container on every node it targets. */
+        NodeProblemDetectorCustomMonitor: {
+            /** @description The detector's monitor configuration, as the detector reads it from a file. `plugin` must match `kind`, `source` is required, and each `conditions[].type` is a letter followed by at most 62 letters and digits. */
+            config: {
+                [key: string]: unknown;
+            };
+            /**
+             * @description `system-log` matches log lines (config `plugin` `kmsg`, `journald`, or `filelog`); `custom-plugin` runs a program at an interval (config `plugin` `custom`).
+             * @enum {string}
+             */
+            kind: "system-log" | "custom-plugin";
+            /** @description Unique among the custom monitors. */
+            name: string;
+            /** @description `custom-plugin` only: the programs its rules run. */
+            scripts?: components["schemas"]["NodeProblemDetectorScript"][];
+            /**
+             * @description `all` runs on every node; `gpu` only on the nodes the detector's AMD GPU checks cover, while those checks are installed.
+             * @default all
+             * @enum {string}
+             */
+            target: "all" | "gpu";
+        };
+        NodeProblemDetectorScript: {
+            /** @description The script, starting with `#!`. */
+            content: string;
+            /** @description The file name under `/custom-config`; unique among all custom monitors and not ending in `.json`. */
+            name: string;
+        };
         /** @description The Node Problem Detector settings of a Kubernetes Platform; any other field is 400. */
         NodeProblemDetectorSettings: {
+            /** @description The Platform's own detector monitors, run next to the built-in ones. One monitor may hold at most 64 KiB (its config as compact JSON plus its scripts), all of them 256 KiB; their condition types are unique and none Kubernetes or the detector already sets. Changing them while the detector stays on redeploys the Platform without a Change Plan. */
+            customMonitors?: components["schemas"]["NodeProblemDetectorCustomMonitor"][] | null;
             /** @description True installs or keeps the detector; false removes it. */
             enabled: boolean;
         };

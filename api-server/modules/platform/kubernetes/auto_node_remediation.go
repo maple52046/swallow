@@ -56,17 +56,18 @@ func AutoNodeRemediationOf(spec platformdomain.PlatformSpec) (AutoNodeRemediatio
 }
 
 // gpuOperatorChanged reports whether the gpuOperator setting changed in anything but
-// autoNodeRemediation, whose change Changes classifies by its effect.
+// autoNodeRemediation and remediationMappings, whose changes Changes classifies by their effect.
 func gpuOperatorChanged(applied, desired platformdomain.PlatformSpec) bool {
-	return !reflect.DeepEqual(withoutAutoNodeRemediation(applied), withoutAutoNodeRemediation(desired))
+	return !reflect.DeepEqual(withoutRemediation(applied), withoutRemediation(desired))
 }
 
-func withoutAutoNodeRemediation(spec platformdomain.PlatformSpec) any {
+func withoutRemediation(spec platformdomain.PlatformSpec) any {
 	operator, ok := spec.Settings[settingGPUOperator].(map[string]any)
 	if !ok {
 		return spec.Settings[settingGPUOperator]
 	}
 	operator = maps.Clone(operator)
 	delete(operator, fieldAutoNodeRemediation)
+	delete(operator, fieldRemediationMappings)
 	return operator
 }

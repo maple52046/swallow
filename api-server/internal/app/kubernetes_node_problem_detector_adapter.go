@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"slices"
 
@@ -29,7 +30,36 @@ const (
 	varK0sNodeProblemDetectorControllerID = "swallow_k0s_node_problem_detector_controller_id"
 	// varK0sNodeProblemDetectorEnabled is true to install or keep the detector and false to remove it.
 	varK0sNodeProblemDetectorEnabled = "swallow_k0s_node_problem_detector_enabled"
+	// varK0sNodeProblemDetectorCustomMonitors are the spec's custom monitors that run on every node,
+	// as nodeProblemDetectorMonitorVars renders them.
+	varK0sNodeProblemDetectorCustomMonitors = "swallow_k0s_node_problem_detector_custom_monitors"
 )
+
+// nodeProblemDetectorMonitorVars renders the custom monitors of the given targets for the shared
+// node_problem_detector role: name, kind, target, and condition types as they are, and the
+// configuration ("definition") and each script's content base64-encoded. Only the role's values
+// template decodes them, so the user's text never passes through Ansible's templating.
+func nodeProblemDetectorMonitorVars(monitors []kubernetes.CustomMonitor, targets ...string) []map[string]any {
+	rendered := []map[string]any{}
+	for _, monitor := range monitors {
+		if !slices.Contains(targets, monitor.Target) {
+			continue
+		}
+		scripts := []map[string]any{}
+		for _, script := range monitor.Scripts {
+			scripts = append(scripts, map[string]any{"name": script.Name, "content": base64.StdEncoding.EncodeToString([]byte(script.Content))})
+		}
+		conditions := slices.Clone(monitor.Conditions)
+		if conditions == nil {
+			conditions = []string{}
+		}
+		rendered = append(rendered, map[string]any{
+			"name": monitor.Name, "kind": monitor.Kind, "target": monitor.Target, "conditions": conditions,
+			"definition": base64.StdEncoding.EncodeToString(monitor.ConfigJSON()), "scripts": scripts,
+		})
+	}
+	return rendered
+}
 
 // planKubernetesNodeProblemDetector builds the Node Problem Detector Task of a Kubernetes
 // deployment, depending on after, or nil when the deployment has none: it is not written from a
@@ -50,6 +80,10 @@ func (l platformDeploymentLauncher) planKubernetesNodeProblemDetector(
 	if err != nil || !compose {
 		return nil, err
 	}
+	detector, err := kubernetes.NodeProblemDetectorOf(*launch.Spec)
+	if err != nil {
+		return nil, err
+	}
 	controllers := kubernetes.Platform{}.AccessServers(*launch.Spec)
 	if len(controllers) == 0 {
 		return nil, fmt.Errorf("%w: the Node Problem Detector is installed from a control-plane member, and the spec names none",
@@ -64,8 +98,9 @@ func (l platformDeploymentLauncher) planKubernetesNodeProblemDetector(
 		Intent:          intent + launch.Platform.Name,
 		TargetServerIDs: launch.TargetServerIDs, PlatformID: launch.Platform.ID,
 		TrustedVars: map[string]any{
-			varK0sNodeProblemDetectorControllerID: controllers[0],
-			varK0sNodeProblemDetectorEnabled:      enabled,
+			varK0sNodeProblemDetectorControllerID:   controllers[0],
+			varK0sNodeProblemDetectorEnabled:        enabled,
+			varK0sNodeProblemDetectorCustomMonitors: nodeProblemDetectorMonitorVars(detector.CustomMonitors, kubernetes.CustomMonitorTargetAll),
 		},
 		RequestedBy: launch.RequestedBy,
 	}, operationID, provisionFirst)
