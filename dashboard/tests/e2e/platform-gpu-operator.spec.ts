@@ -270,7 +270,7 @@ test('uninstalling the GPU Operator asks first, then sends enabled false and sta
   const confirm = page.getByRole('alertdialog', { name: 'Uninstall AMD GPU Operator' })
   await expect(confirm).toContainText('the Platform itself keeps running')
   await confirm.getByRole('button', { name: 'Uninstall GPU Operator' }).click()
-  expect(requests).toEqual([{ enabled: false }])
+  await expect.poll(() => requests).toEqual([{ enabled: false }])
   await expect(page).toHaveURL('/platforms/platform-a/configuration?site=site-a')
   await expect(page.getByText('GPU Operator uninstall started')).toBeVisible()
   await expect(section.getByText('Uninstalling', { exact: true })).toBeVisible()

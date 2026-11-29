@@ -506,12 +506,12 @@ test.describe('user interactions', () => {
     await editor.getByRole('radio', { name: 'Static' }).locator('..').click()
     await editor.getByLabel('IPv4 address').fill('192.168.40.90')
     await editor.getByRole('button', { name: 'Save configuration' }).click()
-    expect(requests[0]).toEqual({ method: 'PUT', linkId: 'link-srv-1', body: { mode: 'static', subnetId: 'subnet-a', ipAddress: '192.168.40.90', defaultGateway: true } })
+    await expect.poll(() => requests[0]).toEqual({ method: 'PUT', linkId: 'link-srv-1', body: { mode: 'static', subnetId: 'subnet-a', ipAddress: '192.168.40.90', defaultGateway: true } })
     await expect(row).toContainText('STATIC')
 
     await row.getByRole('button', { name: 'Unbind' }).click()
     await page.getByRole('dialog', { name: 'Unbind network link' }).getByRole('button', { name: 'Unbind' }).click()
-    expect(requests[1]).toEqual({ method: 'DELETE', linkId: 'link-srv-1', body: null })
+    await expect.poll(() => requests[1]).toEqual({ method: 'DELETE', linkId: 'link-srv-1', body: null })
     await expect(row).toContainText('Unconfigured')
   })
 
