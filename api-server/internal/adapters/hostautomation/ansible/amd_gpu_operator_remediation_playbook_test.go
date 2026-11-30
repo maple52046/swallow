@@ -502,7 +502,7 @@ func TestAutoNodeRemediationStaysOffOnATargetWithAVirtualFunction(t *testing.T) 
 				t.Fatalf("refused = %v, want %v:\n%s", refused, tc.refused, output)
 			}
 			if tc.refused {
-				if !strings.Contains(output, "[auto_node_remediation_unsupported] gpu-01 reach their AMD GPUs through an SR-IOV virtual function") {
+				if !strings.Contains(output, "[auto_node_remediation_unsupported] gpu-01 reaches its AMD GPUs through an SR-IOV virtual function") {
 					t.Errorf("output does not name gpu-01:\n%s", output)
 				}
 				wantCalls(t, calls, nil, []string{"kubectl"})
