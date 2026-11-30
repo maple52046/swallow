@@ -16,7 +16,8 @@
 - name: Refuse remediation the spec requires on a target with an SR-IOV virtual function
   ansible.builtin.fail:
     msg: >-
-      [auto_node_remediation_unsupported] {{ amd_gpu_operator_vf_nodes | join(', ') }} reach their AMD
+      [auto_node_remediation_unsupported] {{ amd_gpu_operator_vf_nodes | join(', ') }}
+      {{ 'reaches its' if amd_gpu_operator_vf_nodes | length == 1 else 'reach their' }} AMD
       GPUs through an SR-IOV virtual function, which the GPU Operator's Auto Node Remediation cannot
       drain, test, or reboot. Set autoNodeRemediation to false for this Platform, or omit it to leave
       remediation off on such a Platform.

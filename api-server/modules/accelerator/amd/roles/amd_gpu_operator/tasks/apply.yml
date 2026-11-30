@@ -220,5 +220,7 @@
       mode on {{ amd_gpu_operator_desired_nodes | join(', ') }}; Auto Node Remediation is
       {{ ('on, without the reboot step' if amd_gpu_operator_remediation_skip_reboot | bool else 'on')
          if amd_gpu_operator_remediation_wanted | bool
-         else ('off, because ' ~ amd_gpu_operator_vf_nodes | join(', ') ~ ' reach their AMD GPUs through an SR-IOV virtual function')
+         else ('off, because ' ~ amd_gpu_operator_vf_nodes | join(', ')
+               ~ (' reaches its' if amd_gpu_operator_vf_nodes | length == 1 else ' reach their')
+               ~ ' AMD GPUs through an SR-IOV virtual function')
          if amd_gpu_operator_vf_nodes | default([]) | length > 0 else 'off' }}.
