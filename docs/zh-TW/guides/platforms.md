@@ -133,6 +133,18 @@ step 把它列在 **Monitoring** 之下。
 `install-node-problem-detector` Task 會逐一列出這些節點與 condition、它的 status、reason 與 message。node condition
 不會改變 Server 在 swallow 的 health，Site 的 Prometheus 也不收集 detector。
 
+Platform 的 [AMD GPU Operator](#amd-gpu-operator) 執行 **Device Metrics Exporter** 時，detector 也會檢查 operator
+納管節點的 AMD GPU。這些節點多回報四個 condition：`AMDGPUHardwareAssertionHwa` 與 `AMDGPUDeviceInternalError`
+回報致命的 in-band RAS 錯誤，`AMDGPUUncorrectableEccError` 回報 uncorrectable ECC 錯誤，這三個每 30 秒從 exporter
+讀取，exporter 連不上時為 `Unknown`；`AMDGPUKernelCrash` 回報 kernel log 裡 `amdgpu` 的 page fault、hang、reset 或
+RAS 錯誤。GPU Operator 的 Workflow 會安裝這些檢查，exporter、operator 或 detector 關閉時再把它們移除。
+
+Platform 的 **Cluster** 分頁在 **Conditions** 欄顯示每個節點的 condition，內容是最近一次 membership sync 的結果：
+有問題時列出問題（detector 的 condition 為 `True` 表示問題存在），否則顯示有幾個 `Unknown`，再否則顯示
+**No problems**；沒有 condition 的節點顯示 **None reported**。**Details** 列出每個 condition 的 status、reason、
+message 與起始時間。CLI 在成員 Server 的 `status.membership.conditions` 顯示它們
+（`swallow servers list --platform <platformId> -o yaml`）。
+
 佈署完成後，Platform **Configuration** 分頁的 **Node Problem Detector** 區塊可以開啟或關閉它。開啟會立即重新佈署
 Platform，節點與 workload 照常運作。關閉是一份 Change Plan，因為作用在 node condition 上的元件之後就看不到節點的問題：
 detector 與它設下的 condition 會從每個節點移除。確認對話框就核准它、變更立即開始，除非安全開關讓它在
@@ -150,6 +162,40 @@ condition。detector 關閉時，規則會保留到它再開啟。CLI 以 `swall
 腳本規則的腳本以 root 身分在節點上的 privileged container 裡執行，所以只有 Platform 所屬 Pool 的 owner 或 admin
 可以修改規則。Pool 的每個成員都讀得到它們，不要在裡面放機密。規則是 Platform spec 的一部分：重新佈署會保留它們，
 直接在叢集裡修改的規則會被取代。
+
+### Auto Node Remediation
+
+detector 與 GPU Operator 的 **Device Metrics Exporter** 都開啟時，節點的某個 AMD GPU condition 變成 `True`，
+AMD GPU Operator 會自行修復該節點：taint 節點、drain 它的 workload、重開機、在它的 GPU 上執行 AMD 的 RVS
+`gst_single` 測試，測試通過且 condition 解除後讓節點恢復服務。同一個節點 15 分鐘內最多修復 3 次；下面的
+remediation mapping 可以依 condition 改變這些步驟與上限。operator 在 swallow 的 Workflow 與 Change Plan
+之外做這些事：swallow 不啟動也不記錄修復，Server 在 swallow 的 health 也不會改變。一直修不好的節點會維持
+停止服務，等人處理。
+
+exporter 與 detector 都開啟時，它預設開啟。**AMD GPU Operator** 區塊會顯示它，**Configure** 對話框有
+**Auto Node Remediation** 開關；關掉後會維持關閉，直到你再打開。因為 operator 之後會自行讓節點停止服務，
+remediation 開始或停止都是一份 Change Plan，不論是哪個變更造成的：這個開關，或開關 exporter、detector、
+operator。做這個變更的對話框會說明這件事，確認就核准這份 plan；CLI 的 `--approve` 也一樣。
+
+- Platform 的節點從 RAM 執行時，修復會跳過重開機，因為重開機會讓節點失去 OS；區塊會顯示
+  **without the reboot step**。
+- 透過 SR-IOV virtual function 使用 AMD GPU 的節點無法修復。只有 operator 的 Workflow 能判斷哪些節點如此，
+  所以它找到這種節點時會讓 remediation 維持關閉，區塊接著顯示 **Off** 與它找到的 Server。在這種 Platform 上
+  透過 API 或 `gpu-operator set` 檔案設定 `autoNodeRemediation: true`，會提出一份 Change Plan，它的 Workflow
+  接著以 `auto_node_remediation_unsupported` 失敗。
+- remediation 開啟時，若叢集裡執行著另一套 Argo Workflows，GPU Operator 的變更會失敗；swallow 不接管也不移除
+  它。仍有修復在執行時，關閉 remediation 或卸載 operator 會被拒絕，因為節點會一直停在 drain 狀態；等修復結束
+  再重試。
+
+設定下方的 **Remediation mappings** 可以改變 operator 修復某個 condition 所回報節點的方式，或讓另一個
+condition（例如 custom rule 的）也啟動修復。**Add mapping** 會詢問 **Node condition**，並提供 **Skip the reboot**、
+**Wait for a person**（drain 之後，修復會等到有人為節點加上 label
+`operator.amd.com/gpu-force-resume-workflow=true`）、修復開始時所記錄 node event 的 **Notification message**、
+每個時間窗允許的次數，以及 **RVS test recipe**、它的 iterations 與 timeout。為四個 AMD GPU condition 之一寫的
+mapping 會取代它內建的修復方式。remediation 關閉時 mapping 會保留。remediation 執行中修改它們是一份 Change Plan，
+因為 operator 之後會用不同方式修復節點；已經在執行的修復沿用它開始時的 mapping。只有 Platform 所屬 Pool 的
+owner 或 admin 可以修改。CLI 以 `swallow platforms gpu-operator set` 檔案裡的 `gpuOperator.remediationMappings`
+設定它們。
 
 ## Slurm
 
