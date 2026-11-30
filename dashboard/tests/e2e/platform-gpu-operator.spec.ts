@@ -149,8 +149,8 @@ test('Auto Node Remediation is proposed with the exporter and is sent only when 
   })
 })
 
-// The record does not carry Auto Node Remediation, so the section and the dialog read it from the
-// desired spec; on RAM-deployed members both say the reboot is skipped. Turning it back on drops the
+// The record carries only a run's Auto Node Remediation outcome, not the setting, so the section and
+// the dialog read the setting from the desired spec; on RAM-deployed members both say the reboot is skipped. Turning it back on drops the
 // field rather than sending true, which the API refuses without the Node Problem Detector.
 test('a Platform shows Auto Node Remediation from its spec and turns it back on by omitting it', async ({ page }) => {
   const requests: Array<Record<string, unknown>> = []
@@ -179,6 +179,18 @@ test('a Platform shows Auto Node Remediation from its spec and turns it back on 
     nodeLabeller: true, metricsExporter: true,
   }])
   await expect(section.getByRole('definition').filter({ hasText: 'On while the Node Problem Detector runs, without the reboot step' })).toBeVisible()
+})
+
+// platforms.md "Auto Node Remediation": only the run finds the nodes that use an SR-IOV virtual
+// function, so the section reads that from the record's last outcome, not from the spec.
+test('the GPU Operator section names the Servers whose virtual functions left Auto Node Remediation off', async ({ page }) => {
+  await installApiFixtures(page, {
+    platformGPUOperatorSettings: { metricsExporter: true, autoNodeRemediationOutcome: { active: false, virtualFunctionServerIds: ['srv-2', 'srv-3'] } },
+  })
+  await page.goto('/platforms/platform-a/configuration?site=site-a')
+  const section = page.getByRole('region', { name: 'AMD GPU Operator' })
+  await expect(section.getByRole('definition').filter({ hasText: 'Off: gpu-node-02, gpu-node-03 use SR-IOV virtual functions' })).toBeVisible()
+  await expect(section).not.toContainText('On while the Node Problem Detector runs')
 })
 
 test('the GPU Operator is not proposed and cannot be chosen without an AMD workload node', async ({ page }) => {

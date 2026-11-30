@@ -11,7 +11,7 @@ import {
   isGPUOperatorInProgress,
 } from '@/domain/platform/gpuOperator'
 import type { Platform } from '@/domain/platform/types'
-import type { Server } from '@/domain/server/types'
+import { serverDisplayName, type Server } from '@/domain/server/types'
 import { changePlanWaitDescription } from '@/presentation/components/changePlanWait'
 import { ConfirmDialog } from '@/presentation/components/ConfirmDialog'
 import { FailureMessage } from '@/presentation/components/FailureMessage'
@@ -85,6 +85,19 @@ export function PlatformGPUOperatorSection({ platform, members, canOperate, onCh
     }), [platform.deployment, serversById])
   // The backend skips the remediation reboot when any target runs from RAM, as these Servers are.
   const runsFromRAM = members.some((server) => server.status.provisioning?.ephemeral === true)
+  // The last run left remediation off because these Servers use an SR-IOV virtual function; the
+  // spec alone cannot say so, since only the run finds them.
+  const virtualFunctionServers = operator?.autoNodeRemediationOutcome?.active === false
+    ? operator.autoNodeRemediationOutcome.virtualFunctionServerIds.map((id) => {
+      const server = serversById.get(id)
+      return server ? serverDisplayName(server) : id
+    })
+    : []
+  const remediationSummary = !autoNodeRemediationAllowed(platform.spec)
+    ? 'Off'
+    : virtualFunctionServers.length > 0
+      ? `Off: ${virtualFunctionServers.join(', ')} ${virtualFunctionServers.length === 1 ? 'uses an SR-IOV virtual function' : 'use SR-IOV virtual functions'}`
+      : `On while the Node Problem Detector runs${runsFromRAM ? ', without the reboot step' : ''}`
 
   const blockedReason = platform.origin !== 'deployed'
     ? 'Only a Platform Swallow deployed can have a Swallow-managed GPU Operator.'
@@ -175,14 +188,7 @@ export function PlatformGPUOperatorSection({ platform, members, canOperate, onCh
                 : [{ label: 'Resource naming', value: GPU_RESOURCE_NAMING_LABELS[operator.resourceNaming] }]),
               { label: 'Node Labeller', value: operator.nodeLabeller ? 'On' : 'Off' },
               { label: 'Device Metrics Exporter', value: operator.metricsExporter ? 'On, collected by the Site Prometheus at port 5001' : 'Off' },
-              ...(operator.metricsExporter
-                ? [{
-                    label: 'Auto Node Remediation',
-                    value: autoNodeRemediationAllowed(platform.spec)
-                      ? `On while the Node Problem Detector runs${runsFromRAM ? ', without the reboot step' : ''}`
-                      : 'Off',
-                  }]
-                : []),
+              ...(operator.metricsExporter ? [{ label: 'Auto Node Remediation', value: remediationSummary }] : []),
             ]}
           />
         ) : (
