@@ -825,6 +825,8 @@ privileged container 裡執行，所以只有平台所屬 Pool 的 owner 或 adm
 Auto Node Remediation 就會開啟：某個節點的 AMD GPU 檢查回報問題時，operator 會自行把節點加上 taint 並 drain、重開機
 （從 RAM 執行的平台不重開機），再測試它的 GPU，這些都在 swallow 的 workflow 之外。使用 SR-IOV virtual function 的節點上
 它維持關閉。開啟或關閉它都是 Change Plan，所以會連帶開啟它的 `enable` 也會提出一份，`--approve` 在寫入時一併核准。
+`swallow platforms get <platformId> -o yaml` 的 `gpuOperator.autoNodeRemediationOutcome` 是最近一次 run 的結果：
+`active: true`，或 `active: false` 並在 `virtualFunctionServerIds` 列出使用 virtual function 而讓它維持關閉的 Server。
 
 `gpu-operator.yaml` 裡的 `gpuOperator.remediationMappings` 會改變 operator 修復某個 node condition 的方式，或讓它多修復一種，
 例如自訂規則的 condition：每個 mapping 寫出它的 `nodeCondition`，並可設定 `skipRebootStep`、`physicalActionNeeded`、
