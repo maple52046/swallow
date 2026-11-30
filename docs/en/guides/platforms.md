@@ -250,7 +250,12 @@ says so, and confirming it approves the plan; the CLI's `--approve` does the sam
   remediation off when it finds one, and the section then shows **Off** with the
   Servers it found. Setting `autoNodeRemediation: true` on such a Platform, through
   the API or a `gpu-operator set` file, proposes a Change Plan whose Workflow then
-  fails with `auto_node_remediation_unsupported`.
+  fails with `auto_node_remediation_unsupported`. The cluster does not change, but
+  the operator is then reported as failed, and the Site Prometheus stops collecting
+  its exporter, so the Platform Grafana's GPU dashboard gets no new data. To recover,
+  set `autoNodeRemediation` to `false`: that Change Plan's Workflow succeeds and
+  collection resumes. Removing the setting again starts no Workflow, so the operator
+  stays failed.
 - With remediation on, a GPU Operator change fails while the cluster runs another
   Argo Workflows installation, which swallow neither takes over nor removes. Turning
   remediation off, or uninstalling the operator, is refused while a repair is still
