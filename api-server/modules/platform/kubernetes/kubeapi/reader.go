@@ -6,6 +6,7 @@ package kubeapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -93,8 +94,9 @@ func (ReaderBuilder) NewReader(conn platformdomain.Connection) (platformdomain.P
 type nodeListJSON struct {
 	Items []struct {
 		Metadata struct {
-			Name   string            `json:"name"`
-			Labels map[string]string `json:"labels"`
+			Name          string              `json:"name"`
+			Labels        map[string]string   `json:"labels"`
+			ManagedFields []managedFieldsJSON `json:"managedFields"`
 		} `json:"metadata"`
 		Status struct {
 			Addresses []struct {
@@ -114,23 +116,65 @@ type nodeConditionJSON struct {
 	LastTransitionTime string `json:"lastTransitionTime"`
 }
 
+// managedFieldsJSON is the part of a node's managed fields entry that names who last wrote which
+// status conditions. Node conditions are a list keyed by type, so each written condition is a
+// key k:{"type":"<type>"} under f:status.f:conditions.
+type managedFieldsJSON struct {
+	Manager  string `json:"manager"`
+	FieldsV1 struct {
+		Status struct {
+			Conditions map[string]json.RawMessage `json:"f:conditions"`
+		} `json:"f:status"`
+	} `json:"fieldsV1"`
+}
+
+// detectorFieldManager is the field manager the API server records for the Node Problem Detector:
+// the name of its binary, which every swallow detector release (base, AMD GPU, custom monitors)
+// runs from the same pinned image.
+const detectorFieldManager = "node-problem-detector"
+
 // kubeletConditionTypes are the node condition types Kubernetes sets itself: Ready, which is the
 // member's state, and the resource pressure and network types.
 var kubeletConditionTypes = []string{"Ready", "MemoryPressure", "DiskPressure", "PIDPressure", "NetworkUnavailable"}
 
-// KubeletConditionTypes returns the node condition types Kubernetes sets itself, which a member's
-// conditions leave out.
+// KubeletConditionTypes returns the node condition types Kubernetes sets itself, which no detector
+// monitor may set.
 func KubeletConditionTypes() []string {
 	return slices.Clone(kubeletConditionTypes)
 }
 
-// memberConditions are a node's conditions other than the kubelet's, sorted by type, with the
-// status in lower case. A status Kubernetes does not define reads unknown, and a transition time
-// that is missing or unparseable is left out rather than guessed.
-func memberConditions(conditions []nodeConditionJSON) []platformdomain.MemberCondition {
+// detectorConditionTypes are the condition types the node's managed fields record as last written
+// by the Node Problem Detector.
+func detectorConditionTypes(fields []managedFieldsJSON) map[string]bool {
+	types := map[string]bool{}
+	for _, entry := range fields {
+		if entry.Manager != detectorFieldManager {
+			continue
+		}
+		for key := range entry.FieldsV1.Status.Conditions {
+			item, ok := strings.CutPrefix(key, "k:")
+			if !ok {
+				continue
+			}
+			var condition struct {
+				Type string `json:"type"`
+			}
+			if json.Unmarshal([]byte(item), &condition) == nil && condition.Type != "" {
+				types[condition.Type] = true
+			}
+		}
+	}
+	return types
+}
+
+// memberConditions are the node's conditions the Node Problem Detector wrote, sorted by type, with
+// the status in lower case. A condition another component sets (the kubelet's, k0s's own such as
+// ContainerdHasNoDeprecations) is not a member condition. A status Kubernetes does not define reads
+// unknown, and a transition time that is missing or unparseable is left out rather than guessed.
+func memberConditions(conditions []nodeConditionJSON, detectorTypes map[string]bool) []platformdomain.MemberCondition {
 	members := make([]platformdomain.MemberCondition, 0, len(conditions))
 	for _, condition := range conditions {
-		if condition.Type == "" || slices.Contains(kubeletConditionTypes, condition.Type) {
+		if !detectorTypes[condition.Type] {
 			continue
 		}
 		member := platformdomain.MemberCondition{
@@ -192,7 +236,7 @@ func (r *Reader) ListMembers(ctx context.Context) ([]platformdomain.Member, erro
 				member.Addresses = append(member.Addresses, address.Address)
 			}
 		}
-		member.Conditions = memberConditions(item.Status.Conditions)
+		member.Conditions = memberConditions(item.Status.Conditions, detectorConditionTypes(item.Metadata.ManagedFields))
 
 		seen[strings.ToLower(member.Name)] = true
 		members = append(members, member)

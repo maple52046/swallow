@@ -184,10 +184,12 @@ exporter every 30 seconds and `Unknown` while it cannot be reached, and
 kernel log. The GPU Operator's Workflow installs these checks and removes them again
 when the exporter, the operator, or the detector is turned off.
 
-The Platform's **Cluster** tab shows each node's conditions in its **Conditions**
-column, as of the last membership sync: the problems present (a detector condition
-is `True` when its problem is present), else how many are `Unknown`, else **No
-problems**; a node without conditions shows **None reported**. **Details** lists
+The Platform's **Cluster** tab shows the detector's conditions on each node in its
+**Conditions** column, as of the last membership sync; conditions other components
+set, such as the kubelet's or k0s's own, are left out. It shows the problems present
+(a detector condition is `True` when its problem is present), else how many are
+`Unknown`, else **No problems**; a node without detector conditions shows **None
+reported**. **Details** lists
 each condition with its status, reason, message, and since when. The CLI shows them
 on the member Server as `status.membership.conditions`
 (`swallow servers list --platform <platformId> -o yaml`).

@@ -139,9 +139,10 @@ Platform 的 [AMD GPU Operator](#amd-gpu-operator) 執行 **Device Metrics Expor
 讀取，exporter 連不上時為 `Unknown`；`AMDGPUKernelCrash` 回報 kernel log 裡 `amdgpu` 的 page fault、hang、reset 或
 RAS 錯誤。GPU Operator 的 Workflow 會安裝這些檢查，exporter、operator 或 detector 關閉時再把它們移除。
 
-Platform 的 **Cluster** 分頁在 **Conditions** 欄顯示每個節點的 condition，內容是最近一次 membership sync 的結果：
-有問題時列出問題（detector 的 condition 為 `True` 表示問題存在），否則顯示有幾個 `Unknown`，再否則顯示
-**No problems**；沒有 condition 的節點顯示 **None reported**。**Details** 列出每個 condition 的 status、reason、
+Platform 的 **Cluster** 分頁在 **Conditions** 欄顯示 detector 在每個節點設下的 condition，內容是最近一次 membership
+sync 的結果；其他元件設的 condition（例如 kubelet 或 k0s 自己的）不會列出。有問題時列出問題（detector 的 condition 為
+`True` 表示問題存在），否則顯示有幾個 `Unknown`，再否則顯示 **No problems**；沒有 detector condition 的節點顯示
+**None reported**。**Details** 列出每個 condition 的 status、reason、
 message 與起始時間。CLI 在成員 Server 的 `status.membership.conditions` 顯示它們
 （`swallow servers list --platform <platformId> -o yaml`）。
 

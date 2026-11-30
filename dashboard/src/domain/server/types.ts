@@ -193,10 +193,9 @@ export interface MembershipAxis {
  * A condition a Platform reports on a member node (servers-list.md, `membership.conditions`).
  *
  * Observed and display-only: it changes neither the member's `state` nor the Server's health. For
- * a Kubernetes Platform these are the node conditions the kubelet does not set itself, which on a
- * Platform swallow deployed are the Node Problem Detector's: `true` means the problem it checks is
- * present and `false` that it is not. `reason` and `message` are the platform's display text and
- * may be empty.
+ * a Kubernetes Platform these are only the Node Problem Detector's conditions: `true` means the
+ * problem it checks is present and `false` that it is not. `reason` and `message` are the
+ * platform's display text and may be empty.
  */
 export interface MembershipCondition {
   type: string

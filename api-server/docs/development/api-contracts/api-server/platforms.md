@@ -1073,9 +1073,8 @@ created. Uninstalling the Platform removes the detector with the cluster. Node c
 change a Server's health in swallow.
 
 The conditions appear on the Platform's members: [Sync Membership](#sync-membership) reads each
-node's conditions with the node, and every member Server shows the detector's (with any other
-condition that is not the kubelet's own) in `status.membership.conditions`
-([servers-list.md](servers-list.md#spec-and-status)), as of that sync.
+node's conditions with the node, and every member Server shows the detector's, and only those, in
+`status.membership.conditions` ([servers-list.md](servers-list.md#spec-and-status)), as of that sync.
 
 The Task fails (`ansible_failed`) with a message that starts with a bracketed code:
 
