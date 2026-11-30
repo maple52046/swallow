@@ -95,6 +95,18 @@ flowchart LR
 - **單機**：[Device Metrics Exporter](glossaries/terms/device-metrics-exporter.md) 裝在主機上（port 5001）。
 - **Kubernetes**：GPU Operator 的 metrics exporter 就是 DME。swallow 讓它使用主機網路與 port 5001，並設成與其他兩條
   路徑相同的指標前綴，讓同一份 Grafana dashboard 在三個情境都適用。
+- **SR-IOV virtual function 上的 DME**（2026-11-30 在 MI308X VF 的 Kubernetes Platform 實測，GPU Operator v1.5.1，一個
+  guest 8 個 VF）：
+  - **有的**：exporter 照常回應。Node Problem Detector 經 `amdgpuhealth` 需要的資料都在：每個區塊的 correctable、
+    uncorrectable 與 deferred ECC 計數器，以及 `amd_gpu_health`；in-band RAS 的 `/inbandraserrors` 也回應。所以 VF
+    上的 AMD GPU condition 是 `False`，不是 `Unknown`。
+  - **缺的**：沒有溫度、功耗、使用率與時脈；VRAM 只有一張 GPU 有值。
+  - **GPU 的身分不可靠**：8 個 VF 都回報 `gpu_id` 0，只有一條 series 帶 VF 的身分（`deployment_mode="vm_vf"` 與
+    型號），其餘七條標成 `baremetal`，沒有型號，UUID 是占位值，所以依 GPU 分開的圖會疊在一起。
+  - **結論**：VF 上的 DME 足以讓 detector 判斷 GPU 的健康，不足以做 GPU 監控；Platform Grafana 的 DME dashboard
+    在 VF 的 Platform 上大多是空的。
+  - **未完成**：與 bare metal（MI250X）的對照這次沒有在 lab 完成，因為那台主機無法部署，所以這裡只回答了 VF
+    這一側。
 - **Slurm**：[Omnistat](glossaries/terms/omnistat.md) 是預設，它除了 GPU，也收集主機與 Slurm job 的指標，所以 CPU-only
   的 Slurm Platform 也適用（沒有 GPU 時只收集主機與 job）；也可以改選 DME（需要至少一台 GPU compute node），或明確
   選擇不安裝。部署精靈預設 Omnistat；API 的請求省略監控功能時不安裝，避免既有 spec 重新部署時被改成獨佔節點。
