@@ -886,6 +886,9 @@ report a problem, the operator taints and drains the node, reboots it (not on a 
 from RAM), and tests its GPUs, on its own and outside swallow's workflows. It stays off on a node
 that uses an SR-IOV virtual function. Turning it on or off is a Change Plan, so an `enable` that
 turns it on proposes one too, and `--approve` approves it with the write.
+`swallow platforms get <platformId> -o yaml` shows the last run's outcome as
+`gpuOperator.autoNodeRemediationOutcome`: `active: true`, or `active: false` with the Servers whose
+virtual functions kept it off in `virtualFunctionServerIds`.
 
 `gpuOperator.remediationMappings` in `gpu-operator.yaml` changes how the operator repairs a node
 condition, or makes it repair one more, such as a custom rule's: each mapping names its
