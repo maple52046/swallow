@@ -183,7 +183,10 @@ operator。做這個變更的對話框會說明這件事，確認就核准這份
 - 透過 SR-IOV virtual function 使用 AMD GPU 的節點無法修復。只有 operator 的 Workflow 能判斷哪些節點如此，
   所以它找到這種節點時會讓 remediation 維持關閉，區塊接著顯示 **Off** 與它找到的 Server。在這種 Platform 上
   透過 API 或 `gpu-operator set` 檔案設定 `autoNodeRemediation: true`，會提出一份 Change Plan，它的 Workflow
-  接著以 `auto_node_remediation_unsupported` 失敗。
+  接著以 `auto_node_remediation_unsupported` 失敗。叢集不會改變，但 operator 之後會顯示為失敗，Site 的 Prometheus
+  也不再收集它的 exporter，Platform Grafana 的 GPU dashboard 因此沒有新資料。要恢復，把 `autoNodeRemediation`
+  設為 `false`：這份 Change Plan 的 Workflow 會成功，收集隨之恢復。再次移除這個設定不會啟動 Workflow，operator
+  會維持失敗。
 - remediation 開啟時，若叢集裡執行著另一套 Argo Workflows，GPU Operator 的變更會失敗；swallow 不接管也不移除
   它。仍有修復在執行時，關閉 remediation 或卸載 operator 會被拒絕，因為節點會一直停在 drain 狀態；等修復結束
   再重試。

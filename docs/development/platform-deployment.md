@@ -561,7 +561,9 @@ Grafana 一樣是叢集內的 platform 元件，由 deploy 收斂，不是 Manag
 - 分類看這個結果：Kubernetes 模組實作 `ChangesObserved`（module-authoring §1.1）。上一次 run 因 VF 沒開 remediation
   （`LeftOffForVirtualFunctions`），而 desired 把省略的設定改成 `true` 時，applied 的 remediation 算作關閉，所以分類出
   破壞性的 `enable-auto-node-remediation`；核准後的 run 以 `[auto_node_remediation_unsupported]` 拒絕。只看 spec 時這次寫入
-  沒有動作，會不經 run 直接套用，使用者看不到拒絕。其他寫入的分類不變。
+  沒有動作，會不經 run 直接套用，使用者看不到拒絕。其他寫入的分類不變。被拒絕的 run 和其他失敗的 run 一樣讓 GPU Operator
+  State 變成 `failed`，叢集雖然沒變，Site 的 Prometheus 也不再收集它的 exporter（[monitoring.md](monitoring.md) §5.2）。
+  要恢復就把設定改為 `false`，它的 run 會成功；改回省略不啟動 run。
 - 開啟（AMD 模組 role `amd_gpu_operator`）：
   - chart values 為 `remediation.enabled: true`、`installCRDs: false`，controller image 依 chart 版本固定在 role defaults；
     AMD 模組的 `artifacts.images` 宣告 controller、同 tag 的 `argoexec` 與 test runner。

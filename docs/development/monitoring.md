@@ -138,6 +138,15 @@ exporter 則依 §4.2 的情境決定，不再有「誰擁有 exporter」的政�
 - **只收集確知存在的 exporter**：Prometheus 只有一個 scrape job，從 api-server 的單一 http_sd 端點取得 target。端點只
   回傳 swallow 確知已經安裝的 exporter：node-exporter 看 Software Assignment，DME 看 Software Assignment 或 Platform
   的設定，Omnistat 看 Slurm Platform 的設定。沒有 exporter 的 Server 不會出現，所以不會被誤判成 down。
+- **Kubernetes 的 DME 跟著 GPU Operator State**：
+  - **規則**：GPU Operator 的 DME 只在 Platform 的 GPU Operator State 是 `ready`、且 `metricsExporter` 開啟時列為
+    target。任何一次失敗的 GPU Operator run 都會讓 state 變成 `failed`，Site 的 Prometheus 隨即不再收集它，即使
+    exporter 仍在執行。Platform Grafana 的 DME dashboard 也就沒有新資料，直到下一次成功的 run。
+  - **最明顯的情況**：在 SR-IOV virtual function 的 Platform 上把 Auto Node Remediation 明確設為 `true` 時，拒絕
+    發生在叢集改變之前（[platform-deployment.md](platform-deployment.md) §2.3.5）。operator、exporter 與 detector
+    都照常執行，exporter 卻不再被收集。
+  - **恢復**：把 `autoNodeRemediation` 設為 `false`。這是一份 Change Plan，它的 run 會成功。改回省略則與 applied
+    spec 相同，不啟動 run，state 維持 `failed`。
 - **哪些 exporter 存在由模組宣告**：每個 exporter 由提供它的模組宣告名稱與 port（node-exporter 9100、DME 5001、
   Omnistat 8001）。新增一種 exporter 不必改 Prometheus 的設定，core 也不出現產品名稱
   （[core-and-extensions.md](core-and-extensions.md)）。
