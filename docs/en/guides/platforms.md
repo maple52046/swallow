@@ -174,6 +174,24 @@ that already reports a problem does not fail it: the
 the condition, its status, reason, and message. Node conditions do not change a
 Server's health in swallow, and the Site Prometheus does not collect the detector.
 
+When the Platform's [AMD GPU Operator](#amd-gpu-operator) runs its **Device Metrics
+Exporter**, the detector also checks the AMD GPUs of the nodes the operator manages.
+Those nodes report four more conditions: `AMDGPUHardwareAssertionHwa` and
+`AMDGPUDeviceInternalError` for fatal in-band RAS errors and
+`AMDGPUUncorrectableEccError` for uncorrectable ECC errors, all three read from the
+exporter every 30 seconds and `Unknown` while it cannot be reached, and
+`AMDGPUKernelCrash` for an `amdgpu` page fault, hang, reset, or RAS error in the
+kernel log. The GPU Operator's Workflow installs these checks and removes them again
+when the exporter, the operator, or the detector is turned off.
+
+The Platform's **Cluster** tab shows each node's conditions in its **Conditions**
+column, as of the last membership sync: the problems present (a detector condition
+is `True` when its problem is present), else how many are `Unknown`, else **No
+problems**; a node without conditions shows **None reported**. **Details** lists
+each condition with its status, reason, message, and since when. The CLI shows them
+on the member Server as `status.membership.conditions`
+(`swallow servers list --platform <platformId> -o yaml`).
+
 After deployment, the **Node Problem Detector** section of the Platform's
 **Configuration** tab turns it on or off. Turning it on deploys the Platform
 again at once; nodes and workloads keep running. Turning it off is a Change Plan,
@@ -202,6 +220,53 @@ only an owner of the Platform's Pool or an admin can change the rules. Every
 member of the Pool can read them; keep secrets out of them. The rules are part of
 the Platform's spec: a redeploy keeps them, and a rule edited directly in the
 cluster is replaced.
+
+### Auto Node Remediation
+
+With the detector and the GPU Operator's **Device Metrics Exporter** both on, the
+AMD GPU Operator repairs a node on its own when one of the node's AMD GPU conditions
+turns `True`: it taints the node, drains its workloads, reboots it, runs AMD's RVS
+`gst_single` test on its GPUs, and returns it to service once the test passes and
+the condition has cleared. It repairs a node at most 3 times within 15 minutes;
+remediation mappings (below) change these steps and limits per condition. The
+operator does this outside swallow's Workflows and Change Plans: swallow neither
+starts nor records a repair, and the Server's health in swallow does not change. A
+repair that keeps failing leaves the node out of service for someone to act on.
+
+It is on by default whenever the exporter and the detector are on. The **AMD GPU
+Operator** section shows it, and its **Configure** dialog has the **Auto Node
+Remediation** switch; turned off, it stays off until you turn it back on. Because
+the operator then takes nodes out of service by itself, remediation starting or
+stopping is a Change Plan, whichever change causes it: the switch, or turning the
+exporter, the detector, or the operator on or off. The dialog that makes the change
+says so, and confirming it approves the plan; the CLI's `--approve` does the same.
+
+- On a Platform whose nodes run from RAM, the repair skips the reboot, which would
+  lose the node's OS; the section says **without the reboot step**.
+- A node that reaches its AMD GPUs through an SR-IOV virtual function cannot be
+  repaired. Only the operator's Workflow can tell which nodes do, so it leaves
+  remediation off when it finds one, and the section then shows **Off** with the
+  Servers it found. Setting `autoNodeRemediation: true` on such a Platform, through
+  the API or a `gpu-operator set` file, proposes a Change Plan whose Workflow then
+  fails with `auto_node_remediation_unsupported`.
+- With remediation on, a GPU Operator change fails while the cluster runs another
+  Argo Workflows installation, which swallow neither takes over nor removes. Turning
+  remediation off, or uninstalling the operator, is refused while a repair is still
+  running, since the node would stay drained; retry once the repair finishes.
+
+Below the settings, **Remediation mappings** changes how the operator repairs the
+nodes a condition reports, or makes another condition, such as a custom rule's,
+start a repair. **Add mapping** asks for the **Node condition** and offers **Skip
+the reboot**, **Wait for a person** (after the drain, the repair waits until someone
+labels the node `operator.amd.com/gpu-force-resume-workflow=true`), a **Notification
+message** for the node event recorded when the repair starts, how many runs are
+allowed per window, and the **RVS test recipe**, its iterations, and its timeout. A
+mapping for one of the four AMD GPU conditions replaces its built-in repair. The
+mappings are kept while remediation is off. Changing them while it runs is a Change
+Plan, because the operator then repairs nodes differently; a repair already running
+keeps the mapping it started with. Only an owner of the Platform's Pool or an admin
+can change them. With the CLI, they are `gpuOperator.remediationMappings` in the
+`swallow platforms gpu-operator set` file.
 
 ## Slurm
 
