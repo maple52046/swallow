@@ -35,6 +35,9 @@ const (
 	// completionPlatformGrafanaResult records the Grafana URL a Platform's own Grafana install
 	// reported as the Platform's Platform Grafana Monitoring Link.
 	completionPlatformGrafanaResult = "platform-grafana-result"
+	// completionGPUOperatorResult records the Auto Node Remediation outcome a GPU Operator run
+	// reported, fenced on the GPU Operator record.
+	completionGPUOperatorResult = "gpu-operator-result"
 )
 
 // Completion parameter names.
@@ -65,6 +68,7 @@ func completionClasses() map[string]workflowdomain.CompletionClass {
 		completionOmnistatHardwareCounters: result,
 		completionPlatformUninstall:        result, completionPlatformGrafanaResult: result,
 		completionValidationResult: result, completionValidationRunState: projection,
+		completionGPUOperatorResult: result,
 	}
 }
 
@@ -237,6 +241,11 @@ func workflowResults(observer platformDeploymentObserver, credentials ...platfor
 			recordID, _ := r.Completion.Params[completionParamRecord].(string)
 			return observer.completeDeviceMetricsExporter(ctx, r.Workflow.PlatformID, r.Workflow.ID, recordID,
 				workflowdomain.RunnerResult{Data: r.Data})
+		}),
+		completionGPUOperatorResult: resultFunc(func(ctx context.Context, r workflowapp.TaskResult) error {
+			platformID, _ := r.Completion.Params[completionParamPlatform].(string)
+			recordID, _ := r.Completion.Params[completionParamRecord].(string)
+			return observer.recordRemediationOutcome(ctx, platformID, r.Workflow.ID, recordID, r.Data)
 		}),
 		completionOmnistatHardwareCounters: resultFunc(func(ctx context.Context, r workflowapp.TaskResult) error {
 			recordID, _ := r.Completion.Params[completionParamRecord].(string)

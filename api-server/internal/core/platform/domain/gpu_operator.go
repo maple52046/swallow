@@ -75,6 +75,26 @@ type GPUOperator struct {
 	State          GPUOperatorState
 	LastWorkflowID string
 	UpdatedAt      time.Time
+	// RemediationOutcome is what the last run that reported one found about Auto Node Remediation,
+	// nil before any did. A new request keeps it: it describes the cluster until that request's
+	// run reports, under the same fence as State.
+	RemediationOutcome *AutoNodeRemediationOutcome
+}
+
+// AutoNodeRemediationOutcome is a GPU Operator run's report on Auto Node Remediation
+// (platform-deployment.md §2.3.5): whether the operator now remediates the managed nodes, and the
+// targets, by Server id, on which remediation stayed off because they reach their GPUs through an
+// SR-IOV virtual function. Only the run sees those functions; the Server inventory does not.
+type AutoNodeRemediationOutcome struct {
+	Active                   bool
+	VirtualFunctionServerIDs []string
+	ReportedAt               time.Time
+}
+
+// LeftOffForVirtualFunctions reports whether the run left remediation off because targets reach
+// their GPUs through an SR-IOV virtual function. A nil outcome did not.
+func (o *AutoNodeRemediationOutcome) LeftOffForVirtualFunctions() bool {
+	return o != nil && !o.Active && len(o.VirtualFunctionServerIDs) > 0
 }
 
 // Managed reports whether swallow currently manages an operator on the Platform, which is every

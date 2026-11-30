@@ -2010,6 +2010,10 @@ func (fakeFeatureRecorder) UpdateGPUOperatorState(context.Context, string, strin
 	return false, nil
 }
 
+func (fakeFeatureRecorder) RecordRemediationOutcome(context.Context, string, string, platformdomain.AutoNodeRemediationOutcome) (bool, error) {
+	return false, nil
+}
+
 func (r fakeFeatureRecorder) SetOmnistat(_ context.Context, platformID string, omnistat *platformdomain.Omnistat) error {
 	platform, ok := r.platforms.platforms[platformID]
 	if !ok {

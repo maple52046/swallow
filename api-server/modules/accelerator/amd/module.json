@@ -15,7 +15,8 @@
   ],
   "taskKinds": [],
   "completions": [
-    "gpu-operator-state"
+    "gpu-operator-state",
+    "gpu-operator-result"
   ],
   "hooks": [
     {

@@ -4636,6 +4636,14 @@ export interface components {
             /** @description Trimmed, then 1–64 characters without control characters. */
             name: string;
         };
+        /** @description A GPU Operator run's Auto Node Remediation outcome: whether the operator remediates the managed nodes, and the deployment targets on which remediation stayed off because they reach their AMD GPUs through an SR-IOV virtual function. */
+        AutoNodeRemediationOutcome: {
+            /** @description Whether the operator remediates the managed nodes after the run. */
+            active: boolean;
+            reportedAt: components["schemas"]["Timestamp"];
+            /** @description The Servers on which the run found an AMD GPU SR-IOV virtual function, sorted; empty when it found none or did not look because remediation was not wanted. */
+            virtualFunctionServerIds: string[];
+        };
         /** @description A Site's settings for swallow's embedded Ansible execution (glossary Automation Configuration). Secret material never appears. */
         AutomationConfiguration: {
             createdAt: components["schemas"]["Timestamp"];
@@ -6497,9 +6505,11 @@ export interface components {
                 [key: string]: string;
             };
         };
-        /** @description The latest requested GPU Operator settings and the state of the Workflow applying them. */
+        /** @description The latest requested GPU Operator settings, the state of the Workflow applying them, and the last run's Auto Node Remediation outcome. */
         PlatformGPUOperator: {
             allocationMode: components["schemas"]["GPUAllocationMode"];
+            /** @description What the last GPU Operator run that reported it found about Auto Node Remediation; null until a run reported one, and after the Platform's uninstall removed the cluster. */
+            autoNodeRemediationOutcome: components["schemas"]["AutoNodeRemediationOutcome"] | null;
             /** @description Null unless `allocationMode` is `dra`. */
             draDriverVersion: string | null;
             /** @description The latest requested intent. */

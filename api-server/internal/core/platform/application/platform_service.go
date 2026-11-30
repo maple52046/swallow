@@ -145,6 +145,17 @@ func (s *PlatformService) RecordHardwareCounterNodes(ctx context.Context, platfo
 	return err
 }
 
+// RecordRemediationOutcome records the Auto Node Remediation outcome a successful GPU Operator run
+// reported, fenced on recordID like the record's state, so a superseded Workflow's late result
+// changes nothing. Servers are kept sorted. It is called from the Task's completion, so a write
+// failure fails that Task and its retry records the outcome again.
+func (s *PlatformService) RecordRemediationOutcome(ctx context.Context, platformID, recordID string, outcome platformdomain.AutoNodeRemediationOutcome) error {
+	outcome.VirtualFunctionServerIDs = slices.Sorted(slices.Values(outcome.VirtualFunctionServerIDs))
+	outcome.ReportedAt = time.Now().UTC()
+	_, err := s.gpuOperators.RecordRemediationOutcome(ctx, platformID, recordID, outcome)
+	return err
+}
+
 // RecordMonitoringLink registers a monitoring UI swallow installed for the Platform as a
 // Monitoring Link: it replaces the link of the same name, removes the links named in replaces
 // (other names swallow registered for the same UI), and keeps every other link (glossary Monitoring
@@ -274,18 +285,28 @@ type DeviceMetricsExporterItem struct {
 
 // GPUOperatorItem is the wire shape of a Platform's swallow-managed GPU Operator (platforms.md,
 // "Manage The GPU Operator"): the latest requested settings plus the GPU Operator State of the
-// Workflow applying them. DRADriverVersion is null outside DRA mode.
+// Workflow applying them, and the last run's Auto Node Remediation outcome (null before a run
+// reported one). DRADriverVersion is null outside DRA mode.
 type GPUOperatorItem struct {
-	Enabled          bool    `json:"enabled"`
-	Version          string  `json:"version"`
-	AllocationMode   string  `json:"allocationMode"`
-	DRADriverVersion *string `json:"draDriverVersion"`
-	ResourceNaming   string  `json:"resourceNaming"`
-	NodeLabeller     bool    `json:"nodeLabeller"`
-	MetricsExporter  bool    `json:"metricsExporter"`
-	State            string  `json:"state"`
-	LastWorkflowID   *string `json:"lastWorkflowId"`
-	UpdatedAt        string  `json:"updatedAt"`
+	Enabled                    bool                            `json:"enabled"`
+	Version                    string                          `json:"version"`
+	AllocationMode             string                          `json:"allocationMode"`
+	DRADriverVersion           *string                         `json:"draDriverVersion"`
+	ResourceNaming             string                          `json:"resourceNaming"`
+	NodeLabeller               bool                            `json:"nodeLabeller"`
+	MetricsExporter            bool                            `json:"metricsExporter"`
+	State                      string                          `json:"state"`
+	LastWorkflowID             *string                         `json:"lastWorkflowId"`
+	UpdatedAt                  string                          `json:"updatedAt"`
+	AutoNodeRemediationOutcome *AutoNodeRemediationOutcomeItem `json:"autoNodeRemediationOutcome"`
+}
+
+// AutoNodeRemediationOutcomeItem is the wire shape of a GPU Operator run's Auto Node Remediation
+// outcome. VirtualFunctionServerIDs is always an array.
+type AutoNodeRemediationOutcomeItem struct {
+	Active                   bool     `json:"active"`
+	VirtualFunctionServerIDs []string `json:"virtualFunctionServerIds"`
+	ReportedAt               string   `json:"reportedAt"`
 }
 
 // MonitoringLinkItem is the wire shape of one Monitoring Link, used both in the projection and
@@ -696,6 +717,7 @@ func (s *PlatformService) completeUninstall(ctx context.Context, id string, dele
 		operator := *platform.GPUOperator
 		operator.State = platformdomain.GPUOperatorAbsent
 		operator.UpdatedAt = platform.UpdatedAt
+		operator.RemediationOutcome = nil
 		if err := s.gpuOperators.SetGPUOperator(ctx, id, &operator, platformdomain.GPUStackOwnerProvisioning); err != nil {
 			return err
 		}
@@ -842,7 +864,16 @@ func toGPUOperatorItem(operator *platformdomain.GPUOperator) *GPUOperatorItem {
 		NodeLabeller:     settings.NodeLabeller, MetricsExporter: settings.MetricsExporter,
 		State:          string(operator.State),
 		LastWorkflowID: wire.String(operator.LastWorkflowID), UpdatedAt: wire.Time(operator.UpdatedAt),
+		AutoNodeRemediationOutcome: toAutoNodeRemediationOutcomeItem(operator.RemediationOutcome),
 	}
+}
+
+func toAutoNodeRemediationOutcomeItem(outcome *platformdomain.AutoNodeRemediationOutcome) *AutoNodeRemediationOutcomeItem {
+	if outcome == nil {
+		return nil
+	}
+	servers := append([]string{}, outcome.VirtualFunctionServerIDs...)
+	return &AutoNodeRemediationOutcomeItem{Active: outcome.Active, VirtualFunctionServerIDs: servers, ReportedAt: wire.Time(outcome.ReportedAt)}
 }
 
 // toOmnistatItem projects the record.

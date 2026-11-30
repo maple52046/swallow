@@ -134,6 +134,34 @@ type PlatformModule interface {
 	AccessServers(spec PlatformSpec) []string
 }
 
+// PlatformObservation is what swallow recorded about a Platform's features from the runs that
+// applied them, beyond the applied spec: facts only a run can see.
+type PlatformObservation struct {
+	// GPUOperator is the Platform's GPU Operator record; nil when swallow never managed one.
+	GPUOperator *GPUOperator
+}
+
+// ObservationOf returns what swallow recorded about platform's features.
+func ObservationOf(platform *Platform) PlatformObservation {
+	return PlatformObservation{GPUOperator: platform.GPUOperator}
+}
+
+// ObservingPlatformModule is implemented by a Platform module whose classification also depends on
+// what a run observed, not only on the applied spec. ChangesObserved is Changes given that
+// observation.
+type ObservingPlatformModule interface {
+	ChangesObserved(applied *PlatformSpec, desired PlatformSpec, observed PlatformObservation) (PlatformChanges, error)
+}
+
+// ClassifyChanges is module's classification of desired over applied: ChangesObserved with observed
+// when module is an ObservingPlatformModule, Changes otherwise.
+func ClassifyChanges(module PlatformModule, applied *PlatformSpec, desired PlatformSpec, observed PlatformObservation) (PlatformChanges, error) {
+	if observing, ok := module.(ObservingPlatformModule); ok {
+		return observing.ChangesObserved(applied, desired, observed)
+	}
+	return module.Changes(applied, desired)
+}
+
 // MemberChanges compares the members of two specs: the Servers only desired has, the ones only
 // applied has, and the ones whose roles differ, each in the order of the spec that has them.
 func MemberChanges(applied, desired PlatformSpec) (added, removed, changed []PlatformMember) {

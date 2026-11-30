@@ -199,7 +199,7 @@ func (s *PlatformSpecService) UpdateSpec(ctx context.Context, platformID string,
 	if err := s.deploy.checkTemplatePools(ctx, module, platform.Spec, spec); err != nil {
 		return nil, err
 	}
-	changes, err := module.Changes(platform.Status.Applied, spec)
+	changes, err := platformdomain.ClassifyChanges(module, platform.Status.Applied, spec, platformdomain.ObservationOf(platform))
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +296,7 @@ func (s *PlatformSpecService) Delete(ctx context.Context, platformID string, rem
 	}
 	spec := platform.Spec.Clone()
 	spec.Desired, spec.Removal = platformdomain.PlatformAbsent, removal
-	changes, err := module.Changes(platform.Status.Applied, spec)
+	changes, err := platformdomain.ClassifyChanges(module, platform.Status.Applied, spec, platformdomain.ObservationOf(platform))
 	if err != nil {
 		return nil, err
 	}
@@ -739,18 +739,20 @@ func (p *PlatformPlanner) changes(ctx context.Context, platformID string) (*plat
 	if !ok || platform.Spec == nil {
 		return nil, platformdomain.PlatformChanges{}, ErrPlatformNotAdopted
 	}
-	changes, err := p.classify(ctx, module, platform.Status.Applied, *platform.Spec)
+	changes, err := p.classify(ctx, module, platform, platform.Status.Applied)
 	if err != nil {
 		return platform, changes, err
 	}
 	return platform, changes, p.deploy.queueBlockers(ctx, platform, &changes)
 }
 
-// classify is the module's classification of spec against applied plus the templates the spec
-// generates that do not exist yet; the controller judges a spec realized by the same changes the
-// plan lists, so it never applies a spec whose templates still wait on a Change Plan.
-func (p *PlatformPlanner) classify(ctx context.Context, module platformdomain.PlatformModule, applied *platformdomain.PlatformSpec, spec platformdomain.PlatformSpec) (platformdomain.PlatformChanges, error) {
-	changes, err := module.Changes(applied, spec)
+// classify is the module's classification of platform's spec against applied, given what swallow
+// observed of its features, plus the templates the spec generates that do not exist yet; the
+// controller judges a spec realized by the same changes the plan lists, so it never applies a spec
+// whose templates still wait on a Change Plan.
+func (p *PlatformPlanner) classify(ctx context.Context, module platformdomain.PlatformModule, platform *platformdomain.Platform, applied *platformdomain.PlatformSpec) (platformdomain.PlatformChanges, error) {
+	spec := *platform.Spec
+	changes, err := platformdomain.ClassifyChanges(module, applied, spec, platformdomain.ObservationOf(platform))
 	if err != nil {
 		return changes, err
 	}

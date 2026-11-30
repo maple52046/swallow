@@ -535,6 +535,9 @@ func (s *DeployService) deployKubernetes(ctx context.Context, input DeployPlatfo
 			Settings: *gpuOperator, State: platformdomain.GPUOperatorInstalling,
 			LastWorkflowID: operationID, UpdatedAt: time.Now().UTC(),
 		}
+		if platform.GPUOperator != nil {
+			record.RemediationOutcome = platform.GPUOperator.RemediationOutcome
+		}
 		records = append(records, func(ctx context.Context) error {
 			return s.gpuOperators.SetGPUOperator(ctx, platform.ID, record, platform.GPUStackOwner)
 		})

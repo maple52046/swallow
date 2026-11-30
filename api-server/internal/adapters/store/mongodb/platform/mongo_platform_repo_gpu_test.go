@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -75,5 +76,64 @@ func TestGPUOperatorRecordIsFencedOnItsWorkflow(t *testing.T) {
 	}
 	if err := repo.SetGPUOperator(ctx, "missing", record, platformdomain.GPUStackOwnerGPUOperator); err != platformdomain.ErrPlatformNotFound {
 		t.Errorf("SetGPUOperator(missing) error = %v, want ErrPlatformNotFound", err)
+	}
+}
+
+// A run's Auto Node Remediation outcome is written only under the record's fence, survives a
+// rewrite of the record that carries it, and reads back with an empty Server list rather than none.
+func TestRemediationOutcomeIsFencedAndRoundTrips(t *testing.T) {
+	ctx := context.Background()
+	repo, err := NewMongoPlatformRepo(platformTestDatabase(t), nil)
+	if err != nil {
+		t.Fatalf("NewMongoPlatformRepo: %v", err)
+	}
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	if err := repo.Create(ctx, &platformdomain.Platform{
+		ID: "p1", SiteID: "site-1", Name: "lab-k0s", Type: platformdomain.PlatformTypeKubernetes,
+		GPUStackOwner: platformdomain.GPUStackOwnerProvisioning, CreatedAt: now, UpdatedAt: now,
+	}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	record := &platformdomain.GPUOperator{
+		Settings: platformdomain.GPUOperatorSettings{Enabled: true, Version: "v1.5.1"},
+		State:    platformdomain.GPUOperatorInstalling, LastWorkflowID: "wf-2", UpdatedAt: now,
+	}
+	if err := repo.SetGPUOperator(ctx, "p1", record, platformdomain.GPUStackOwnerGPUOperator); err != nil {
+		t.Fatalf("SetGPUOperator: %v", err)
+	}
+	if read, _ := repo.FindByID(ctx, "p1"); read.GPUOperator.RemediationOutcome != nil {
+		t.Fatalf("outcome before any report = %+v, want none", read.GPUOperator.RemediationOutcome)
+	}
+
+	vf := platformdomain.AutoNodeRemediationOutcome{VirtualFunctionServerIDs: []string{"s1", "s2"}, ReportedAt: now}
+	if recorded, err := repo.RecordRemediationOutcome(ctx, "p1", "wf-1", vf); err != nil || recorded {
+		t.Errorf("RecordRemediationOutcome(superseded wf-1) = %v, %v; want false, nil", recorded, err)
+	}
+	if recorded, err := repo.RecordRemediationOutcome(ctx, "p1", "wf-2", vf); err != nil || !recorded {
+		t.Fatalf("RecordRemediationOutcome(wf-2) = %v, %v; want true, nil", recorded, err)
+	}
+	read, err := repo.FindByID(ctx, "p1")
+	if err != nil {
+		t.Fatalf("FindByID: %v", err)
+	}
+	if got := read.GPUOperator.RemediationOutcome; got == nil || got.Active || !reflect.DeepEqual(got.VirtualFunctionServerIDs, vf.VirtualFunctionServerIDs) ||
+		!got.ReportedAt.Equal(now) {
+		t.Fatalf("outcome = %+v, want %+v", got, vf)
+	}
+
+	rewritten := *read.GPUOperator
+	rewritten.LastWorkflowID, rewritten.State = "wf-3", platformdomain.GPUOperatorInstalling
+	if err := repo.SetGPUOperator(ctx, "p1", &rewritten, platformdomain.GPUStackOwnerGPUOperator); err != nil {
+		t.Fatalf("SetGPUOperator(rewrite): %v", err)
+	}
+	if recorded, err := repo.RecordRemediationOutcome(ctx, "p1", "wf-3", platformdomain.AutoNodeRemediationOutcome{Active: true, ReportedAt: now}); err != nil || !recorded {
+		t.Fatalf("RecordRemediationOutcome(wf-3) = %v, %v; want true, nil", recorded, err)
+	}
+	read, _ = repo.FindByID(ctx, "p1")
+	if got := read.GPUOperator.RemediationOutcome; got == nil || !got.Active || got.VirtualFunctionServerIDs == nil || len(got.VirtualFunctionServerIDs) != 0 {
+		t.Errorf("outcome = %+v, want active with an empty Server list", got)
+	}
+	if recorded, err := repo.RecordRemediationOutcome(ctx, "missing", "wf-3", vf); err != nil || recorded {
+		t.Errorf("RecordRemediationOutcome(missing) = %v, %v; want false, nil", recorded, err)
 	}
 }

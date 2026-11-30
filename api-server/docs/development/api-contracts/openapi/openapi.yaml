@@ -9987,6 +9987,24 @@ components:
       required:
         - name
       type: object
+    AutoNodeRemediationOutcome:
+      description: 'A GPU Operator run''s Auto Node Remediation outcome: whether the operator remediates the managed nodes, and the deployment targets on which remediation stayed off because they reach their AMD GPUs through an SR-IOV virtual function.'
+      properties:
+        active:
+          description: Whether the operator remediates the managed nodes after the run.
+          type: boolean
+        reportedAt:
+          $ref: '#/components/schemas/Timestamp'
+        virtualFunctionServerIds:
+          description: The Servers on which the run found an AMD GPU SR-IOV virtual function, sorted; empty when it found none or did not look because remediation was not wanted.
+          items:
+            type: string
+          type: array
+      required:
+        - active
+        - virtualFunctionServerIds
+        - reportedAt
+      type: object
     AutomationConfiguration:
       description: A Site's settings for swallow's embedded Ansible execution (glossary Automation Configuration). Secret material never appears.
       properties:
@@ -14196,10 +14214,15 @@ components:
         - moduleOptions
       type: object
     PlatformGPUOperator:
-      description: The latest requested GPU Operator settings and the state of the Workflow applying them.
+      description: The latest requested GPU Operator settings, the state of the Workflow applying them, and the last run's Auto Node Remediation outcome.
       properties:
         allocationMode:
           $ref: '#/components/schemas/GPUAllocationMode'
+        autoNodeRemediationOutcome:
+          allOf:
+            - $ref: '#/components/schemas/AutoNodeRemediationOutcome'
+          description: What the last GPU Operator run that reported it found about Auto Node Remediation; null until a run reported one, and after the Platform's uninstall removed the cluster.
+          nullable: true
         draDriverVersion:
           description: Null unless `allocationMode` is `dra`.
           nullable: true
@@ -14234,6 +14257,7 @@ components:
         - state
         - lastWorkflowId
         - updatedAt
+        - autoNodeRemediationOutcome
       type: object
     PlatformLifecycleState:
       description: Platform Lifecycle State, derived by the API from durable Workflow history. `planned` is a Platform created from its spec whose install waits on its Change Plan. `registered` is the one-release compatibility state of records created before registration was removed.

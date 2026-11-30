@@ -1742,7 +1742,9 @@ components:
           description: An absolute `http` or `https` URL with a host.
     PlatformGPUOperator:
       type: object
-      description: The latest requested GPU Operator settings and the state of the Workflow applying them.
+      description: >-
+        The latest requested GPU Operator settings, the state of the Workflow applying them, and
+        the last run's Auto Node Remediation outcome.
       required:
         - enabled
         - version
@@ -1754,6 +1756,7 @@ components:
         - state
         - lastWorkflowId
         - updatedAt
+        - autoNodeRemediationOutcome
       properties:
         enabled:
           type: boolean
@@ -1779,6 +1782,36 @@ components:
           nullable: true
           description: The Workflow applying, or last applying, the settings.
         updatedAt:
+          $ref: '#/components/schemas/Timestamp'
+        autoNodeRemediationOutcome:
+          allOf:
+            - $ref: '#/components/schemas/AutoNodeRemediationOutcome'
+          nullable: true
+          description: >-
+            What the last GPU Operator run that reported it found about Auto Node Remediation; null
+            until a run reported one, and after the Platform's uninstall removed the cluster.
+    AutoNodeRemediationOutcome:
+      type: object
+      description: >-
+        A GPU Operator run's Auto Node Remediation outcome: whether the operator remediates the
+        managed nodes, and the deployment targets on which remediation stayed off because they
+        reach their AMD GPUs through an SR-IOV virtual function.
+      required:
+        - active
+        - virtualFunctionServerIds
+        - reportedAt
+      properties:
+        active:
+          type: boolean
+          description: Whether the operator remediates the managed nodes after the run.
+        virtualFunctionServerIds:
+          type: array
+          description: >-
+            The Servers on which the run found an AMD GPU SR-IOV virtual function, sorted; empty when
+            it found none or did not look because remediation was not wanted.
+          items:
+            type: string
+        reportedAt:
           $ref: '#/components/schemas/Timestamp'
     PlatformOmnistat:
       type: object
