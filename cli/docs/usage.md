@@ -849,7 +849,8 @@ the `install-node-problem-detector` Task lists it. On a deployed platform,
 proposes a Change Plan that removes it and the node conditions it set (`--approve` approves it with
 the write). Both keep the detector's custom rules.
 
-After each membership sync, the conditions a node reports appear on its Server as
+After each membership sync, the detector's conditions on a node (only its own, not the kubelet's or
+k0s's) appear on its Server as
 `status.membership.conditions`: `swallow servers list --platform <platformId> -o yaml` (or
 `swallow servers get <serverId>`) shows them. A detector condition is `false` when its problem is
 absent and `true` when it is present; the conditions change neither the member's state nor the

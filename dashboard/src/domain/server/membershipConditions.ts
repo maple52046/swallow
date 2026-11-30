@@ -15,9 +15,7 @@ export interface MembershipConditionSummary {
 
 /**
  * Groups a member's conditions by status for display. It reads `true` as a present problem, which
- * holds for the Node Problem Detector conditions servers-list.md describes; a condition another
- * component sets with the opposite sense is shown the same way, because the contract offers no
- * per-type polarity.
+ * holds because servers-list.md lists only the Node Problem Detector's conditions.
  */
 export function summarizeMembershipConditions(conditions: readonly MembershipCondition[]): MembershipConditionSummary {
   return {

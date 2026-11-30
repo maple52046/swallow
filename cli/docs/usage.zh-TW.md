@@ -795,7 +795,7 @@ network 上以 port `5001` 執行，由 Site 的 Prometheus 收集，Grafana 也
 `install-node-problem-detector` Task 會列出它。已部署的平台以 `swallow platforms node-problem-detector enable <platformId>`
 立即開啟它；`disable` 會提出一份 Change Plan，移除它與它設下的 node condition（`--approve` 在寫入時一併核准）。兩者都會保留偵測器的自訂規則。
 
-每次 membership sync 之後，節點回報的 condition 會出現在對應 Server 的 `status.membership.conditions`：
+每次 membership sync 之後，偵測器在節點設下的 condition（只有偵測器的，kubelet 或 k0s 自己的不列）會出現在對應 Server 的 `status.membership.conditions`：
 `swallow servers list --platform <platformId> -o yaml`（或 `swallow servers get <serverId>`）會顯示它們。偵測器的 condition
 是 `false` 代表沒有問題、`true` 代表問題存在；它們不改變成員的 state，也不改變 Server 的 health。
 

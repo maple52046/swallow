@@ -1545,7 +1545,8 @@ components:
           type: array
           description: >-
             The conditions the platform reports on the node besides its readiness, sorted by type;
-            for Kubernetes, every node condition but the kubelet's own. Empty when there are none.
+            for Kubernetes, only the node conditions the Node Problem Detector wrote (field manager
+            `node-problem-detector`). Empty when there are none.
           items:
             $ref: '#/components/schemas/ServerMembershipCondition'
         observedAt:

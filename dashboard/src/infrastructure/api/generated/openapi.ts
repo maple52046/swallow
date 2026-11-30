@@ -7263,7 +7263,7 @@ export interface components {
         };
         /** @description The platform runtime's own answer about this Server. */
         ServerMembershipAxis: {
-            /** @description The conditions the platform reports on the node besides its readiness, sorted by type; for Kubernetes, every node condition but the kubelet's own. Empty when there are none. */
+            /** @description The conditions the platform reports on the node besides its readiness, sorted by type; for Kubernetes, only the node conditions the Node Problem Detector wrote (field manager `node-problem-detector`). Empty when there are none. */
             conditions: components["schemas"]["ServerMembershipCondition"][];
             /** @description The platform's own name for this machine. */
             nodeName: string;

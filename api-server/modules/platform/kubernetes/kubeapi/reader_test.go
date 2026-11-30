@@ -12,10 +12,24 @@ import (
 
 // nodeListBody and leaseListBody mirror the shapes observed on a live k0s HA platform:
 // dedicated controllers do not appear as nodes, and are visible only as k0s-ctrl-* leases
-// whose name suffix is the controller's hostname.
+// whose name suffix is the controller's hostname. The managed fields are those of a k0s v1.36
+// node with the Node Problem Detector: k0s writes ContainerdHasNoDeprecations=True itself.
 const nodeListBody = `{
   "items": [
-    {"metadata": {"name": "lab-compute-1", "labels": {}},
+    {"metadata": {"name": "lab-compute-1", "labels": {}, "managedFields": [
+       {"manager": "kubelet", "operation": "Update", "apiVersion": "v1", "fieldsType": "FieldsV1",
+        "fieldsV1": {"f:metadata": {"f:labels": {".": {}}}}},
+       {"manager": "k0s", "operation": "Update", "apiVersion": "v1", "subresource": "status", "fieldsType": "FieldsV1",
+        "fieldsV1": {"f:status": {"f:conditions": {"k:{\"type\":\"ContainerdHasNoDeprecations\"}": {".": {}, "f:status": {}}}}}},
+       {"manager": "node-problem-detector", "operation": "Update", "apiVersion": "v1", "subresource": "status", "fieldsType": "FieldsV1",
+        "fieldsV1": {"f:status": {"f:conditions": {
+          "k:{\"type\":\"AMDGPUUnhealthy\"}": {".": {}, "f:status": {}},
+          "k:{\"type\":\"FrequentKubeletRestart\"}": {".": {}, "f:status": {}},
+          "k:{\"type\":\"KernelDeadlock\"}": {".": {}, "f:status": {}}}}}},
+       {"manager": "kubelet", "operation": "Update", "apiVersion": "v1", "subresource": "status", "fieldsType": "FieldsV1",
+        "fieldsV1": {"f:status": {"f:addresses": {}, "f:conditions": {".": {},
+          "k:{\"type\":\"MemoryPressure\"}": {".": {}, "f:status": {}},
+          "k:{\"type\":\"Ready\"}": {".": {}, "f:status": {}}}}}}]},
      "status": {"conditions": [
                   {"type": "Ready", "status": "True"},
                   {"type": "MemoryPressure", "status": "False"},
@@ -23,10 +37,15 @@ const nodeListBody = `{
                    "message": "kernel has no deadlock", "lastTransitionTime": "2026-11-30T01:02:03+08:00"},
                   {"type": "AMDGPUUnhealthy", "status": "True", "reason": "AMDGPUUnhealthy",
                    "message": "GPU 2 is unhealthy", "lastTransitionTime": "not-a-time"},
-                  {"type": "FrequentKubeletRestart", "status": "Maybe"}],
+                  {"type": "FrequentKubeletRestart", "status": "Maybe"},
+                  {"type": "ContainerdHasNoDeprecations", "status": "True", "reason": "NoDeprecations",
+                   "message": "No containerd deprecation warnings detected"}],
                 "addresses": [{"type": "InternalIP", "address": "192.168.100.4"}]}},
-    {"metadata": {"name": "lab-compute-2", "labels": {}},
-     "status": {"conditions": [{"type": "Ready", "status": "False"}],
+    {"metadata": {"name": "lab-compute-2", "labels": {}, "managedFields": [
+       {"manager": "kubectl-edit", "operation": "Update", "apiVersion": "v1", "subresource": "status", "fieldsType": "FieldsV1",
+        "fieldsV1": {"f:status": {"f:conditions": {"k:{\"type\":\"KernelDeadlock\"}": {".": {}, "f:status": {}}}}}}]},
+     "status": {"conditions": [{"type": "Ready", "status": "False"},
+                               {"type": "KernelDeadlock", "status": "True", "reason": "SetByHand"}],
                 "addresses": [{"type": "InternalIP", "address": "192.168.100.7"}]}}
   ]
 }`
@@ -81,7 +100,7 @@ func TestListMembersNodesOnly(t *testing.T) {
 	}
 }
 
-func TestListMembersReadsConditionsOtherThanTheKubelets(t *testing.T) {
+func TestListMembersReadsOnlyTheDetectorsConditions(t *testing.T) {
 	server := newTestServer(t, leaseListBody("2000-01-01T00:00:00Z"))
 	defer server.Close()
 
@@ -99,11 +118,11 @@ func TestListMembersReadsConditionsOtherThanTheKubelets(t *testing.T) {
 	}
 
 	if got := byName["lab-compute-2"].Conditions; len(got) != 0 {
-		t.Errorf("a node with only Ready should report no conditions, got %+v", got)
+		t.Errorf("a condition the detector did not write should not be reported, even with a detector type, got %+v", got)
 	}
 	got := byName["lab-compute-1"].Conditions
 	if len(got) != 3 {
-		t.Fatalf("expected the three non-kubelet conditions, got %+v", got)
+		t.Fatalf("expected the detector's three conditions without the kubelet's or k0s's ContainerdHasNoDeprecations, got %+v", got)
 	}
 	gpu, restart, deadlock := got[0], got[1], got[2]
 	if gpu.Type != "AMDGPUUnhealthy" || restart.Type != "FrequentKubeletRestart" || deadlock.Type != "KernelDeadlock" {

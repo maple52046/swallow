@@ -220,12 +220,17 @@ is the platform's own name for the machine.
 readiness, as it reported them at the last membership sync, sorted by `type`. Each has the
 platform's `type`; a `status` of `true`, `false`, or `unknown`; the platform's `reason` and
 `message`, which are display text; and `lastTransitionTime`, when `status` last changed (`null`
-when the platform did not say). For a Kubernetes Platform they are the node's conditions other than
-the kubelet's own: `Ready`, which `state` already reflects, and `MemoryPressure`, `DiskPressure`,
-`PIDPressure`, and `NetworkUnavailable`. On a swallow-deployed Platform these are the
-[Node Problem Detector](platforms.md#node-problem-detector)'s, where `false` means the node does not
-have the problem the type names. A Slurm Platform reports none. The list is always present, empty
-when there are none, and it changes neither `state` nor [`health`](#health).
+when the platform did not say). For a Kubernetes Platform they are the
+[Node Problem Detector](platforms.md#node-problem-detector)'s conditions and no others: the node
+conditions whose entry in the node's managed fields names the field manager `node-problem-detector`,
+which every detector release swallow installs runs as (its default, AMD GPU, and custom monitors).
+`false` means the node does not have the problem the type names. Conditions other writers set are
+not listed: the kubelet's own (`Ready`, which `state` already reflects, and `MemoryPressure`,
+`DiskPressure`, `PIDPressure`, and `NetworkUnavailable`), those k0s sets such as
+`ContainerdHasNoDeprecations`, and a condition a person or another controller last wrote, even with
+a detector type, until the detector writes it again. A node without the detector lists none. A Slurm
+Platform reports none. The list is always present, empty when there are none, and it changes neither
+`state` nor [`health`](#health).
 
 ### GPU inventory
 
