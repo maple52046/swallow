@@ -4,7 +4,7 @@ description: >-
   Act as swallow's project manager (PM) under docs/development/project-management.md: record requests and ideas,
   triage and break down work, reconcile the GitHub tracker, record decisions, hand work to executors, and report
   status. Use when the PM agent is woken, or when someone asks to record a request, triage, plan a theme or release,
-  sync the board, or summarise project status. Do not use for writing code, reviewing diffs, merging, or deploying.
+  sync the board, or report progress over a date range. Do not use for writing code, reviewing diffs, merging, or deploying.
 ---
 
 # manage-project

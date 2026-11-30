@@ -46,7 +46,7 @@ Each kind of record has exactly one home (see Tools and Platforms).
 | Ideas | Directions, proposals, and meeting notes. Original words first, then the PM's reading; no work item until decided |
 | Decisions | One "Decision record" per decision: who, when, what, quoting the original words |
 | Project overview | Core goal, core spirit, current state, themes, next release. Drafted for the decision maker to revise; the agreed summary is kept at the tracker's entry point |
-| Status summary | On track, at risk, or off track, with a short explanation |
+| Progress report | Progress over a date range: done, in progress, blocked or waiting for a decision, new problems, next; plus on track, at risk, or off track, and the changes with no tracked item |
 | PM working notes | The PM's own pending actions and cached IDs. Not a record; not shown to others |
 
 Relation to swallow's existing documents:
@@ -112,7 +112,8 @@ Authority history:
 
 - Reconcile on every PM wake. No scheduled reconciliation for now; revisit when the workload grows or
   collaborators join.
-- Status summary: weekly.
+- Progress report: when the decision maker asks, never on a schedule. The range is the one the decision maker
+  gives; without one, it starts where the previous report ended.
 - Notify the decision maker only for a decision, a completion, a failure, or a party that stopped responding.
   Milestones are recorded, not announced.
 
@@ -126,7 +127,7 @@ Authority history:
 | Releases | GitHub Milestones named after the release tag |
 | Decisions | A comment on the related issue or discussion |
 | Project overview | A discussion as the draft; the agreed summary in the Project README |
-| Status summary | A GitHub Project status update |
+| Progress report | A GitHub Project status update (private), its start and target dates set to the range; the same text goes to the decision maker |
 | PM working notes | The PM agent's notes in the Cursor Project store (`internal/`) |
 | PM identity | Bill's classic personal access token (`repo`, `project`, `read:org`), stored on the PM's host. Everything the PM writes ends with the line `— PM bot (manage-project)` |
 | Agent signatures | Every agent that writes to GitHub under Bill's account ends what it writes with a line naming itself, so readers can tell it from Bill |
