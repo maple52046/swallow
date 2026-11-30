@@ -319,6 +319,7 @@ export interface NodeProblemDetectorScript {
  * A Platform's swallow-managed GPU Operator as the API records it: the latest requested settings
  * (normalized, so every field is present) and the state of the Workflow applying them.
  * `draDriverVersion` is null outside DRA mode; `lastWorkflowId` links to that Workflow.
+ * `autoNodeRemediationOutcome` is null until a run reports on Auto Node Remediation.
  */
 export interface PlatformGPUOperator {
   enabled: boolean;
@@ -331,6 +332,18 @@ export interface PlatformGPUOperator {
   state: GPUOperatorState;
   lastWorkflowId: string | null;
   updatedAt: string;
+  autoNodeRemediationOutcome: AutoNodeRemediationOutcome | null;
+}
+
+/**
+ * What the last GPU Operator run reported about Auto Node Remediation: `active`, or left off while
+ * `virtualFunctionServerIds` names the Servers that reach their AMD GPUs through an SR-IOV virtual
+ * function (empty when the spec or a missing exporter or detector left it off).
+ */
+export interface AutoNodeRemediationOutcome {
+  active: boolean;
+  virtualFunctionServerIds: string[];
+  reportedAt: string;
 }
 
 /**

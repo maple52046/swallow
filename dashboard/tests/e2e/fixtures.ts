@@ -281,7 +281,7 @@ const platforms = [
     gpuOperator: {
       enabled: true, version: 'v1.5.1', allocationMode: 'device-plugin', draDriverVersion: null,
       resourceNaming: 'single', nodeLabeller: true, metricsExporter: false,
-      state: 'ready', lastWorkflowId: 'op-gpu-operator', updatedAt: now,
+      state: 'ready', lastWorkflowId: 'op-gpu-operator', updatedAt: now, autoNodeRemediationOutcome: null,
     } as Record<string, unknown> | null,
     sync: { lastStartedAt: now, lastSucceededAt: now, lastError: null, memberCount: 5, matchedCount: 4 },
     createdAt: '2026-08-10T00:00:00Z', updatedAt: now,
@@ -590,10 +590,16 @@ export interface FixtureOptions {
   /** Removes platform-a's seeded GPU Operator, modelling a Platform that never had one. */
   withoutPlatformGPUOperator?: boolean
   /**
-   * Overrides platform-a's GPU Operator: `metricsExporter` in its record and spec, and
-   * `autoNodeRemediation` in its spec only, which is the only place the API carries it.
+   * Overrides platform-a's GPU Operator: `metricsExporter` in its record and spec,
+   * `autoNodeRemediation` in its spec only, and the last run's `autoNodeRemediationOutcome` in its
+   * record only.
    */
-  platformGPUOperatorSettings?: { metricsExporter?: boolean; autoNodeRemediation?: boolean; remediationMappings?: Array<Record<string, unknown>> }
+  platformGPUOperatorSettings?: {
+    metricsExporter?: boolean
+    autoNodeRemediation?: boolean
+    remediationMappings?: Array<Record<string, unknown>>
+    autoNodeRemediationOutcome?: { active: boolean; virtualFunctionServerIds: string[] }
+  }
   /**
    * Receives each spec write that changes only platform-a's `gpuOperator.remediationMappings`
    * (platforms.md "Remediation Mappings"), with whether the write approved its Change Plan.
@@ -2259,6 +2265,9 @@ export async function installApiFixtures(page: Page, options: FixtureOptions = {
   })).map((platform) => {
     const operatorSettings = platform.id === 'platform-a' ? options.platformGPUOperatorSettings : undefined
     if (operatorSettings?.metricsExporter !== undefined && platform.gpuOperator) platform.gpuOperator.metricsExporter = operatorSettings.metricsExporter
+    if (operatorSettings?.autoNodeRemediationOutcome && platform.gpuOperator) {
+      platform.gpuOperator.autoNodeRemediationOutcome = { ...operatorSettings.autoNodeRemediationOutcome, reportedAt: now }
+    }
     const spec = fixturePlatformSpec(platform)
     if (options.nodeProblemDetectorPlatforms?.includes(platform.id)) spec.settings.nodeProblemDetector = { enabled: true }
     const customMonitors = options.nodeProblemDetectorCustomMonitors?.[platform.id]
@@ -4436,7 +4445,7 @@ export async function installApiFixtures(page: Page, options: FixtureOptions = {
         draDriverVersion: body.allocationMode === 'dra' ? (body.draDriverVersion as string | undefined) ?? 'v1.0.1' : null,
         resourceNaming: body.resourceNaming ?? 'single', nodeLabeller: body.nodeLabeller ?? true,
         metricsExporter: body.metricsExporter ?? false,
-        state: 'installing', lastWorkflowId: 'op-gpu-operator-new', updatedAt: now,
+        state: 'installing', lastWorkflowId: 'op-gpu-operator-new', updatedAt: now, autoNodeRemediationOutcome: null,
       }
       platform.gpuStackOwner = 'gpu-operator'
       return json(route, { platform, plan: null, warnings: [] })
@@ -4594,7 +4603,7 @@ export async function installApiFixtures(page: Page, options: FixtureOptions = {
               draDriverVersion: body.gpuOperator.allocationMode === 'dra' ? 'v1.0.1' : null,
               resourceNaming: body.gpuOperator.resourceNaming ?? 'single', nodeLabeller: body.gpuOperator.nodeLabeller ?? true,
               metricsExporter: body.gpuOperator.metricsExporter ?? false,
-              state: 'installing', lastWorkflowId: operationId, updatedAt: now,
+              state: 'installing', lastWorkflowId: operationId, updatedAt: now, autoNodeRemediationOutcome: null,
             }
           : null,
         sync: { lastStartedAt: null, lastSucceededAt: null, lastError: null, memberCount: 0, matchedCount: 0 },
