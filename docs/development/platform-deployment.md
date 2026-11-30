@@ -282,7 +282,8 @@ Server 的設定（例如 `serverIds` 清單、預先勾好的節點清單）。
   記錄 credential。
 - Platform 保存目標設定與 GPU Operator State。`install-gpu-operator` 宣告投影類完成行為 `gpu-operator-state`
   （參數 `platformId`、`recordId`、`mode`），在 Task 每次轉換時寫回 GPU Operator State，並以 `recordId` 擋下
-  較舊的 Workflow。
+  較舊的 Workflow；也宣告結果類完成行為 `gpu-operator-result`（參數 `platformId`、`recordId`），以同一個 fence 記下 run
+  回報的 Auto Node Remediation 結果（§2.3.5、§4.4）。
 - 只沿用 OS image 的 driver：chart 以 `kmm.enabled=false` 安裝，不需 cert-manager；`remediation.enabled` 只在
   Auto Node Remediation 生效時開啟（§2.3.5）。
   節點檢查只確認 image 有 `amdgpu` module（`modinfo`）；image 可能以 `modprobe.blacklist=amdgpu` 讓開機時不載入，
@@ -550,6 +551,16 @@ Grafana 一樣是叢集內的 platform 元件，由 deploy 收斂，不是 Manag
   （`amd_gpu_operator_vf_device_ids`，內容測試核對與 chart 一致）。有 VF 時，`Required` 讓 run 在任何變更前以
   `[auto_node_remediation_unsupported]` 失敗；否則這次 run 不開 remediation，Task 輸出說明原因。dashboard 因此無法事先停用
   開關，只在說明文字中提到 VF。
+- run 的結果：成功的 run 最後在 controller 上以 `tasks/report.yml` 寫 result
+  `{"autoNodeRemediation": {"active", "virtualFunctionServerIds"}}`（§4.4）：`active` 是 run 結束時 remediation 是否生效，
+  `virtualFunctionServerIds` 是讀到 VF 的 target（serverId，只有想開 remediation 的 run 才讀 PCI id，其他 run 是空陣列）。
+  `gpu-operator-result` 以 GPU Operator 紀錄的 `lastWorkflowId` 為 fence 把它記成 `RemediationOutcome`，契約上是
+  `gpuOperator.autoNodeRemediationOutcome`；result 缺少它或形狀不對時只記 log、不讓 Task 失敗。新的請求（設定變更、部署）
+  保留上一個結果，直到它自己的 run 回報；Platform 卸載移除叢集時清掉。
+- 分類看這個結果：Kubernetes 模組實作 `ChangesObserved`（module-authoring §1.1）。上一次 run 因 VF 沒開 remediation
+  （`LeftOffForVirtualFunctions`），而 desired 把省略的設定改成 `true` 時，applied 的 remediation 算作關閉，所以分類出
+  破壞性的 `enable-auto-node-remediation`；核准後的 run 以 `[auto_node_remediation_unsupported]` 拒絕。只看 spec 時這次寫入
+  沒有動作，會不經 run 直接套用，使用者看不到拒絕。其他寫入的分類不變。
 - 開啟（AMD 模組 role `amd_gpu_operator`）：
   - chart values 為 `remediation.enabled: true`、`installCRDs: false`，controller image 依 chart 版本固定在 role defaults；
     AMD 模組的 `artifacts.images` 宣告 controller、同 tag 的 `argoexec` 與 test runner。
@@ -905,6 +916,9 @@ playbook 若需回傳結果（例如叢集 credential），寫入 runner 提供�
   `hardwareCounters.nodes`：每台 compute 一筆 `{serverId, state, reason}`，`state` 是 `collecting` 或 `unavailable`，`reason`
   是 `unavailable` 的原因（glossary Omnistat Hardware Counters），`collecting` 時是空字串。Task 宣告的結果類完成行為
   `omnistat-hardware-counters` 以 record id 為 fence 把它記在 Platform 的 Omnistat 上（§6.3）。
+- **GPU Operator 的 Auto Node Remediation**：`configure-amd-gpu-operator` 成功時寫入
+  `{"autoNodeRemediation": {"active": <bool>, "virtualFunctionServerIds": [<serverId>...]}}`，`gpu-operator-result` 以 record
+  id 為 fence 記在 Platform 的 GPU Operator 上（§2.3.5）。
 - **k0s membership 來源**：worker 與帶 `--enable-worker` 的 controller 從 `/api/v1/nodes` 讀，只回報一次；node 的
   condition 除了 kubelet 自己設定的（`Ready`、`MemoryPressure`、`DiskPressure`、`PIDPressure`、`NetworkUnavailable`）都帶進
   member 的 conditions，依 type 排序、status 轉成小寫（Kubernetes 沒定義的值是 `unknown`）。dedicated
@@ -1561,14 +1575,14 @@ API 契約的 "Read Slurm Cluster State"。
 | --- | --- |
 | Deploy 意圖與驗證（trusted vars、ephemeral 防呆） | `internal/core/platform/application/deploy_platform.go` |
 | GPU Operator 設定、版本清單與驗證 | `internal/core/platform/domain/gpu_operator.go`、`internal/core/platform/application/gpu_operator.go` |
-| GPU Operator Workflow 組裝 | `internal/app/gpu_operator_adapter.go`（狀態投影的 handler 在 `internal/app/workflow_completions.go`） |
+| GPU Operator Workflow 組裝 | `internal/app/gpu_operator_adapter.go`（狀態投影與結果的 handler 在 `internal/app/workflow_completions.go`；result 的解析是 `remediationOutcomeOf`） |
 | Omnistat 記錄與 State | `internal/core/platform/domain/omnistat.go` |
 | Device Metrics Exporter 記錄、State 與 GPU identity | `internal/core/platform/domain/device_metrics_exporter.go` |
 | Slurm container runtime 功能 | `internal/core/platform/domain/container_runtime.go` |
 | Slurm 功能的 software Job 組入（runtime、Platform Grafana 與其 token、Omnistat、DME） | `internal/app/slurm_composition_adapter.go`（token 在 `platform_deployment_adapter.go` 的 `PersistDeployment` 發出；投影與結果的 handler 在 `internal/app/workflow_completions.go`） |
 | Kubernetes 的 Platform Grafana Job 組入 | `internal/app/kubernetes_grafana_adapter.go`（`planKubernetesGrafana`，由 `prepareKubernetes` 呼叫） |
 | Kubernetes 的 Node Problem Detector：設定（含自訂 monitor）與變更分類、Job 組入 | `modules/platform/kubernetes/node_problem_detector.go`；`internal/app/kubernetes_node_problem_detector_adapter.go`（`planKubernetesNodeProblemDetector`、`nodeProblemDetectorMonitorVars`，由 `prepareKubernetes` 呼叫） |
-| GPU Operator 的 Auto Node Remediation：設定與生效值、Remediation Mappings、變更分類、trusted vars | `modules/platform/kubernetes/auto_node_remediation.go`、`remediation_mappings.go`；`platform.go` 的 `Changes`；`internal/app/gpu_operator_adapter.go` |
+| GPU Operator 的 Auto Node Remediation：設定與生效值、Remediation Mappings、變更分類、trusted vars、run 回報的結果 | `modules/platform/kubernetes/auto_node_remediation.go`、`remediation_mappings.go`；`platform.go` 的 `Changes` 與 `ChangesObserved`；`internal/app/gpu_operator_adapter.go`；結果的紀錄是 `internal/core/platform/domain/gpu_operator.go` 的 `AutoNodeRemediationOutcome`，分類的入口是 `platform_module.go` 的 `ClassifyChanges` |
 | Omnistat 與 GPU Operator 的 DME 的 scrape target | `internal/app/exporter_inventory_adapter.go` |
 | Platform spec 的收斂與 Change Plan apply | `internal/core/platform/application/platform_controller.go`、`platform_spec.go` |
 | Platform 模組的 hook（spec 轉換、變更分類、reader、credential） | `modules/platform/<type>/`（`platform.go` 等） |
@@ -1601,7 +1615,7 @@ playbook 使用的內容放在 `shared/`。
 | 依賴鎖 | `api-server/internal/adapters/hostautomation/ansible/requirements.txt`、`requirements.yml` |
 | Kubernetes 模組 | `platform/kubernetes/`：`deploy-kubernetes.yml`、`uninstall-kubernetes.yml`、`configure-kubernetes-grafana.yml`、`configure-node-problem-detector.yml`、`validate-kubernetes-smoke.yml`；roles `k0s_*`（reference 範本：`k0s_host_preflight`、`k0s_prereq`、`k0s_binary`、`k0s_config`、`k0s_controller_bootstrap`、`k0s_controller_join`、`k0s_worker_join`、`k0s_cluster_credential`、`k0s_verify`）、`k0s_platform_grafana`（chart 在 `files/`，chart、image digest 與 NodePort 在 `defaults/`）、`k0s_node_problem_detector`（依 trusted var 以共用 role `node_problem_detector` 安裝或移除 base release）、`k0s_smoke`（suite `kubernetes-smoke`，`files/kube_smoke.py`） |
 | Slurm 模組 | `platform/slurm/`：`deploy-slurm.yml`、`uninstall-slurm.yml`、`configure-omnistat.yml`、`validate-slurm-acceptance.yml`；roles `slurm_*`（`slurm_preflight`、`slurm_packages_verify`、`slurm_munge`、`slurm_config`、`slurm_controller`、`slurm_compute`、`slurm_slurmrestd`、`slurm_verify`、`slurm_cluster_credential`…、`slurm_acceptance`（suite `slurm-acceptance`，`files/slurm_acceptance.py`））、`omnistat` |
-| AMD 模組（GPU Operator） | `accelerator/amd/`：`configure-amd-gpu-operator.yml`、`validate-amd-gpu-basic.yml`、`validate-amd-gpu-ras.yml`、`validate-amd-gpu-stress.yml`；role `amd_gpu_operator`（chart 與 Node Problem Detector 的 AMD monitor 在 `files/`；DeviceConfig 與 metrics exporter 的 ConfigMap 在 `templates/`；detector 的 AMD release 在 `tasks/npd_install.yml`、`npd_remove.yml`；Auto Node Remediation 的 mappings ConfigMap 在 `templates/remediation-mappings.yaml.j2`，VF 偵測在 `tasks/host_sriov.yml`，preflight、Argo CRD 與移除在 `tasks/remediation_preflight.yml`、`remediation_crds.yml`、`remediation_remove.yml`）、`amd_gpu_census`（suite `amd-gpu-basic`、`amd-gpu-ras` 與 `amd-gpu-stress`）、`amd_gpu_ras`（suite `amd-gpu-ras`，`amd-gpu-stress` 也以它的 helper 讀取壓測前後的 RAS；helper 在 `files/`）、`amd_gpu_stress`（suite `amd-gpu-stress`；helper 在 `files/`） |
+| AMD 模組（GPU Operator） | `accelerator/amd/`：`configure-amd-gpu-operator.yml`、`validate-amd-gpu-basic.yml`、`validate-amd-gpu-ras.yml`、`validate-amd-gpu-stress.yml`；role `amd_gpu_operator`（chart 與 Node Problem Detector 的 AMD monitor 在 `files/`；DeviceConfig 與 metrics exporter 的 ConfigMap 在 `templates/`；detector 的 AMD release 在 `tasks/npd_install.yml`、`npd_remove.yml`；Auto Node Remediation 的 mappings ConfigMap 在 `templates/remediation-mappings.yaml.j2`，VF 偵測在 `tasks/host_sriov.yml`，preflight、Argo CRD 與移除在 `tasks/remediation_preflight.yml`、`remediation_crds.yml`、`remediation_remove.yml`，回報結果在 `tasks/report.yml`）、`amd_gpu_census`（suite `amd-gpu-basic`、`amd-gpu-ras` 與 `amd-gpu-stress`）、`amd_gpu_ras`（suite `amd-gpu-ras`，`amd-gpu-stress` 也以它的 helper 讀取壓測前後的 RAS；helper 在 `files/`）、`amd_gpu_stress`（suite `amd-gpu-stress`；helper 在 `files/`） |
 | DME（Managed Software） | `software/device-metrics-exporter/`：`deploy-device-metrics-exporter.yml`、`uninstall-device-metrics-exporter.yml`；role 是共用的 `device_metrics_exporter` |
 | Prometheus／Grafana（Managed Software） | `software/prometheus/`、`software/grafana/`（datasource 與 dashboard bundles 在共用 role `grafana_provisioning`） |
 | Node Exporter（Managed Software，OS 部署組入） | `software/node-exporter/`：`deploy-node-exporter.yml`、`uninstall-node-exporter.yml`；role `node_exporter` |

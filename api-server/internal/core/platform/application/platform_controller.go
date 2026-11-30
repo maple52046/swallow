@@ -278,7 +278,7 @@ func (c *PlatformController) Reconcile(ctx context.Context, request convergence.
 // non-destructive change. A change that needs no Workflow is applied at once.
 func (c *PlatformController) act(ctx context.Context, module platformdomain.PlatformModule, platform *platformdomain.Platform, status *platformdomain.PlatformStatus) error {
 	started := c.now()
-	changes, classifyErr := c.planner.classify(ctx, module, status.Applied, *platform.Spec)
+	changes, classifyErr := c.planner.classify(ctx, module, platform, status.Applied)
 	workflowID, err := c.plans.ApplyApproved(ctx, platformRef(platform.ID))
 	if err != nil {
 		return err
@@ -374,7 +374,7 @@ func (c *PlatformController) judge(
 			// module classifies any absent spec as an uninstall, which would read as a missing plan.
 			break
 		}
-		if changes, err := c.planner.classify(ctx, module, status.Applied, *platform.Spec); err != nil || !changes.Empty() {
+		if changes, err := c.planner.classify(ctx, module, platform, status.Applied); err != nil || !changes.Empty() {
 			realized.Status, realized.Reason = convergence.ConditionFalse, ReasonPlanRequired
 			realized.Message = "the change needs an approved Change Plan; write the spec again to propose one"
 			if platform.Spec.Desired == platformdomain.PlatformAbsent {

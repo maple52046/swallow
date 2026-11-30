@@ -164,18 +164,27 @@ type deviceMetricsExporterDoc struct {
 }
 
 // gpuOperatorDoc persists the swallow-managed GPU Operator record. lastWorkflowId is the fence
-// UpdateGPUOperatorState matches on.
+// UpdateGPUOperatorState and RecordRemediationOutcome match on; remediationOutcome is absent until
+// a run reported one.
 type gpuOperatorDoc struct {
-	Enabled          bool      `bson:"enabled"`
-	Version          string    `bson:"version"`
-	AllocationMode   string    `bson:"allocationMode"`
-	DRADriverVersion string    `bson:"draDriverVersion,omitempty"`
-	ResourceNaming   string    `bson:"resourceNaming"`
-	NodeLabeller     bool      `bson:"nodeLabeller"`
-	MetricsExporter  bool      `bson:"metricsExporter"`
-	State            string    `bson:"state"`
-	LastWorkflowID   string    `bson:"lastWorkflowId"`
-	UpdatedAt        time.Time `bson:"updatedAt"`
+	Enabled            bool                   `bson:"enabled"`
+	Version            string                 `bson:"version"`
+	AllocationMode     string                 `bson:"allocationMode"`
+	DRADriverVersion   string                 `bson:"draDriverVersion,omitempty"`
+	ResourceNaming     string                 `bson:"resourceNaming"`
+	NodeLabeller       bool                   `bson:"nodeLabeller"`
+	MetricsExporter    bool                   `bson:"metricsExporter"`
+	State              string                 `bson:"state"`
+	LastWorkflowID     string                 `bson:"lastWorkflowId"`
+	UpdatedAt          time.Time              `bson:"updatedAt"`
+	RemediationOutcome *remediationOutcomeDoc `bson:"remediationOutcome,omitempty"`
+}
+
+// remediationOutcomeDoc persists a GPU Operator run's Auto Node Remediation outcome.
+type remediationOutcomeDoc struct {
+	Active                   bool      `bson:"active"`
+	VirtualFunctionServerIDs []string  `bson:"virtualFunctionServerIds"`
+	ReportedAt               time.Time `bson:"reportedAt"`
 }
 
 // monitoringLinkDoc persists one user-registered Monitoring Link.
@@ -372,6 +381,26 @@ func (r *MongoPlatformRepo) UpdateGPUOperatorState(
 	result, err := r.col.UpdateOne(ctx,
 		bson.M{"_id": platformID, "gpuOperator.lastWorkflowId": workflowID},
 		bson.M{"$set": set},
+	)
+	if err != nil {
+		return false, err
+	}
+	return result.MatchedCount > 0, nil
+}
+
+// RecordRemediationOutcome implements platformdomain.GPUOperatorRecorder, fenced on lastWorkflowId
+// like UpdateGPUOperatorState.
+func (r *MongoPlatformRepo) RecordRemediationOutcome(
+	ctx context.Context,
+	platformID, workflowID string,
+	outcome platformdomain.AutoNodeRemediationOutcome,
+) (bool, error) {
+	if workflowID == "" {
+		return false, nil
+	}
+	result, err := r.col.UpdateOne(ctx,
+		bson.M{"_id": platformID, "gpuOperator.lastWorkflowId": workflowID},
+		bson.M{"$set": bson.M{"gpuOperator.remediationOutcome": toRemediationOutcomeDoc(outcome)}},
 	)
 	if err != nil {
 		return false, err
@@ -580,7 +609,33 @@ func toGPUOperatorDoc(operator platformdomain.GPUOperator) *gpuOperatorDoc {
 		ResourceNaming: string(settings.ResourceNaming),
 		NodeLabeller:   settings.NodeLabeller, MetricsExporter: settings.MetricsExporter,
 		State: string(operator.State), LastWorkflowID: operator.LastWorkflowID,
-		UpdatedAt: operator.UpdatedAt,
+		UpdatedAt:          operator.UpdatedAt,
+		RemediationOutcome: optionalRemediationOutcomeDoc(operator.RemediationOutcome),
+	}
+}
+
+func optionalRemediationOutcomeDoc(outcome *platformdomain.AutoNodeRemediationOutcome) *remediationOutcomeDoc {
+	if outcome == nil {
+		return nil
+	}
+	doc := toRemediationOutcomeDoc(*outcome)
+	return &doc
+}
+
+func toRemediationOutcomeDoc(outcome platformdomain.AutoNodeRemediationOutcome) remediationOutcomeDoc {
+	servers := outcome.VirtualFunctionServerIDs
+	if servers == nil {
+		servers = []string{}
+	}
+	return remediationOutcomeDoc{Active: outcome.Active, VirtualFunctionServerIDs: servers, ReportedAt: outcome.ReportedAt}
+}
+
+func toRemediationOutcome(doc *remediationOutcomeDoc) *platformdomain.AutoNodeRemediationOutcome {
+	if doc == nil {
+		return nil
+	}
+	return &platformdomain.AutoNodeRemediationOutcome{
+		Active: doc.Active, VirtualFunctionServerIDs: doc.VirtualFunctionServerIDs, ReportedAt: doc.ReportedAt,
 	}
 }
 
@@ -604,7 +659,8 @@ func toGPUOperator(doc *gpuOperatorDoc) *platformdomain.GPUOperator {
 			NodeLabeller:     doc.NodeLabeller, MetricsExporter: doc.MetricsExporter,
 		},
 		State: platformdomain.GPUOperatorState(doc.State), LastWorkflowID: doc.LastWorkflowID,
-		UpdatedAt: doc.UpdatedAt,
+		UpdatedAt:          doc.UpdatedAt,
+		RemediationOutcome: toRemediationOutcome(doc.RemediationOutcome),
 	}
 }
 

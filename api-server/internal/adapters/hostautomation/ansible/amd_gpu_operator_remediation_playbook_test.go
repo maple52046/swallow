@@ -515,6 +515,94 @@ func TestAutoNodeRemediationStaysOffOnATargetWithAVirtualFunction(t *testing.T) 
 	}
 }
 
+// A successful run hands Swallow whether the operator now remediates the managed nodes and the
+// targets, by serverId, on which a virtual function left remediation off; a run without a result
+// path writes nothing. The configure playbook reports it after the detector's play, on the controller.
+func TestGPUOperatorRunReportsItsAutoNodeRemediationOutcome(t *testing.T) {
+	var plays []struct {
+		Name  string `yaml:"name"`
+		Hosts string `yaml:"hosts"`
+	}
+	readYAML(t, shippedFile(t, "configure-amd-gpu-operator.yml"), &plays)
+	names := make([]string, len(plays))
+	for i, play := range plays {
+		names[i] = play.Name
+	}
+	report := slices.Index(names, "Report the run's outcome to Swallow")
+	detector := slices.Index(names, "Run the Node Problem Detector's AMD GPU checks on the managed nodes")
+	if report < 0 || detector < 0 || report < detector || plays[report].Hosts != "amd_gpu_operator_controller" {
+		t.Fatalf("plays = %v, want the report on the controller after the detector's play", names)
+	}
+
+	cases := []struct {
+		name    string
+		wanted  bool
+		devices map[string][]string
+		noPath  bool
+		want    map[string]any
+	}{
+		{
+			name: "remediating", wanted: true, devices: map[string][]string{"localhost": {}, "srv-b": {}},
+			want: map[string]any{"active": true, "virtualFunctionServerIds": []any{}},
+		},
+		{
+			name: "left off for a virtual function", devices: map[string][]string{"localhost": {}, "srv-b": {"0x74b6"}},
+			want: map[string]any{"active": false, "virtualFunctionServerIds": []any{"srv-b"}},
+		},
+		{
+			name: "not wanted", devices: map[string][]string{},
+			want: map[string]any{"active": false, "virtualFunctionServerIds": []any{}},
+		},
+		{name: "without a result path", wanted: true, devices: map[string][]string{}, noPath: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			run := newPlayRun(t, "amd_gpu_operator", fmt.Sprintf(`- hosts: all
+  gather_facts: false
+  tasks:
+    - ansible.builtin.set_fact:
+        amd_gpu_operator_vf_devices: "{{ devices[inventory_hostname] }}"
+      when: inventory_hostname in devices
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - ansible.builtin.set_fact:
+        amd_gpu_operator_remediation_wanted: %t
+    - ansible.builtin.include_role:
+        name: amd_gpu_operator
+        tasks_from: report
+`, tc.wanted))
+			run.inventory = "localhost,srv-b,"
+			result := filepath.Join(run.dir, "result.json")
+			vars := map[string]any{"devices": tc.devices, "ansible_python_interpreter": "/usr/bin/python3"}
+			if !tc.noPath {
+				vars["swallow_result_path"] = result
+			}
+			output, _, failed := run.run(vars)
+			if failed != 0 {
+				t.Fatalf("the play failed:\n%s", output)
+			}
+			raw, err := os.ReadFile(result)
+			if tc.noPath {
+				if !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("a run without a result path wrote %s (err %v)", raw, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got map[string]map[string]any
+			if err := json.Unmarshal(raw, &got); err != nil {
+				t.Fatalf("result %s: %v", raw, err)
+			}
+			if !reflect.DeepEqual(got, map[string]map[string]any{"autoNodeRemediation": tc.want}) {
+				t.Errorf("result = %s, want autoNodeRemediation %v", raw, tc.want)
+			}
+		})
+	}
+}
+
 // Removing remediation deletes swallow's mappings, the operator's record while the operator runs,
 // and only the Argo CRDs swallow labelled.
 func TestAutoNodeRemediationRemovesOnlyWhatSwallowCreated(t *testing.T) {

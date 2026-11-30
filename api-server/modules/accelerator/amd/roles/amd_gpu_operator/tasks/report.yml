@@ -1,0 +1,24 @@
+---
+# Runs on the helm controller once the run has succeeded. It hands Swallow the run's Auto Node
+# Remediation outcome (platform-deployment.md §2.3.5): whether the operator now remediates the
+# managed nodes, and the targets, by serverId, on which remediation stayed off because they reach
+# their AMD GPUs through an SR-IOV virtual function. The cluster play's amd_gpu_operator_remediation_wanted
+# is already false when the operator is removed or a virtual function left remediation off, and only
+# a run that wanted remediation reads the targets' PCI devices, so the list is empty otherwise. The
+# result goes to this run's private directory on the executor, never to a host.
+
+- name: Report Auto Node Remediation to Swallow
+  ansible.builtin.copy:
+    dest: "{{ swallow_result_path }}"
+    content: >-
+      {{ {'autoNodeRemediation': {
+            'active': amd_gpu_operator_remediation_wanted | bool,
+            'virtualFunctionServerIds': groups['all'] | map('extract', hostvars)
+              | selectattr('amd_gpu_operator_vf_devices', 'defined')
+              | rejectattr('amd_gpu_operator_vf_devices', 'equalto', [])
+              | map(attribute='inventory_hostname') | sort | list}} | to_json }}
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  when: swallow_result_path | default('') | length > 0

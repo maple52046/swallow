@@ -577,6 +577,63 @@ func TestApprovedInstallDeploysOntoTheStoredPlatform(t *testing.T) {
 	}
 }
 
+// observingTestModule is testPlatformModule that also reads what swallow observed of the Platform:
+// it plans a destructive enable-auto-node-remediation for an "anr" setting turned on while the GPU
+// Operator record's last run left remediation off for SR-IOV virtual functions, which Changes alone
+// cannot see.
+type observingTestModule struct{ testPlatformModule }
+
+func (m observingTestModule) ChangesObserved(
+	applied *platformdomain.PlatformSpec, desired platformdomain.PlatformSpec, observed platformdomain.PlatformObservation,
+) (platformdomain.PlatformChanges, error) {
+	changes, err := m.Changes(applied, desired)
+	if err != nil || applied == nil || desired.Desired == platformdomain.PlatformAbsent || observed.GPUOperator == nil ||
+		!observed.GPUOperator.RemediationOutcome.LeftOffForVirtualFunctions() || applied.Settings["anr"] == true || desired.Settings["anr"] != true {
+		return changes, err
+	}
+	changes.Actions = append(changes.Actions, convergence.PlannedAction{
+		Target: convergence.ResourceRef{Kind: "platform"}, Action: "enable-auto-node-remediation", Destructive: true,
+	})
+	changes.Realization = platformdomain.RealizeGPUOperator
+	return changes, nil
+}
+
+// The spec write and the controller classify with what swallow observed of the Platform: a write the
+// applied spec alone would apply without a Workflow waits for its Change Plan when the GPU Operator's
+// last run says otherwise, and the controller neither applies it nor reports it realized meanwhile;
+// without that observation the same write is applied at once.
+func TestSpecWritesClassifyWithWhatSwallowObserved(t *testing.T) {
+	for _, leftOff := range []bool{false, true} {
+		h := newSpecHarness(nil)
+		platform := h.installed(t)
+		h.specs.modules[platformdomain.PlatformTypeKubernetes] = observingTestModule{}
+		if leftOff {
+			platform.GPUOperator = &platformdomain.GPUOperator{RemediationOutcome: &platformdomain.AutoNodeRemediationOutcome{VirtualFunctionServerIDs: []string{"w1"}}}
+		}
+		spec := platform.Spec.Clone()
+		spec.Settings["anr"] = true
+		result, err := h.specs.UpdateSpec(context.Background(), platform.ID, 1, spec, "")
+		if err != nil {
+			t.Fatalf("left off %v: UpdateSpec() error = %v", leftOff, err)
+		}
+		h.reconcile(t, platform.ID)
+		applied := h.platforms.platforms[platform.ID].Status.Applied.Settings["anr"] == true
+		if !leftOff {
+			if result.Plan != nil || !applied {
+				t.Errorf("without the observation: plan %+v, applied %v; want the spec applied without a plan", result.Plan, applied)
+			}
+			continue
+		}
+		if result.Plan == nil || len(result.Plan.Actions) != 1 || result.Plan.Actions[0].Action != "enable-auto-node-remediation" {
+			t.Fatalf("with remediation left off: plan %+v, want enable-auto-node-remediation", result.Plan)
+		}
+		realized, _ := convergence.FindCondition(h.platforms.platforms[platform.ID].Status.Conditions, convergence.ConditionRealized)
+		if applied || realized.Status == convergence.ConditionTrue {
+			t.Errorf("with remediation left off: applied %v, realized %+v; want unapplied and not realized", applied, realized)
+		}
+	}
+}
+
 // Adding a member is non-destructive: the spec is written without a plan and the controller runs a
 // convergent deploy over every member onto the same Platform.
 func TestAddingAMemberConvergesWithoutAPlan(t *testing.T) {

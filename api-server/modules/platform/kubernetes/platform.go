@@ -104,6 +104,26 @@ func (Platform) SpecFromDeployRequest(body map[string]any) (platformdomain.Platf
 // nodeProblemDetector, gpuOperator.autoNodeRemediation, or gpuOperator.remediationMappings setting
 // is ErrInvalidSpec.
 func (Platform) Changes(applied *platformdomain.PlatformSpec, desired platformdomain.PlatformSpec) (platformdomain.PlatformChanges, error) {
+	return classify(applied, desired, false)
+}
+
+// ChangesObserved implements platformdomain.ObservingPlatformModule: Changes, except that Auto Node
+// Remediation the last GPU Operator run left off, because targets reach their GPUs through an SR-IOV
+// virtual function, counts as off when the desired spec requires it (true over an omitted setting).
+// That write then plans enable-auto-node-remediation, whose run refuses with
+// auto_node_remediation_unsupported, instead of being applied without a run.
+func (Platform) ChangesObserved(
+	applied *platformdomain.PlatformSpec,
+	desired platformdomain.PlatformSpec,
+	observed platformdomain.PlatformObservation,
+) (platformdomain.PlatformChanges, error) {
+	leftOff := observed.GPUOperator != nil && observed.GPUOperator.RemediationOutcome.LeftOffForVirtualFunctions()
+	return classify(applied, desired, leftOff)
+}
+
+// classify is Changes; remediationLeftOff reports that the last GPU Operator run left Auto Node
+// Remediation off for SR-IOV virtual functions.
+func classify(applied *platformdomain.PlatformSpec, desired platformdomain.PlatformSpec, remediationLeftOff bool) (platformdomain.PlatformChanges, error) {
 	platform := convergence.ResourceRef{Kind: "platform"}
 	if desired.Desired == platformdomain.PlatformAbsent {
 		return platformdomain.PlatformChanges{Actions: []convergence.PlannedAction{{
@@ -171,6 +191,9 @@ func (Platform) Changes(applied *platformdomain.PlatformSpec, desired platformdo
 	remediationHad, err := AutoNodeRemediationOf(*applied)
 	if err != nil {
 		return platformdomain.PlatformChanges{}, err
+	}
+	if remediationLeftOff && !remediationHad.Required && remediationWanted.Required {
+		remediationHad.Enabled = false
 	}
 	// Remediation drains and may reboot nodes outside swallow's Workflows, so turning it on is as
 	// destructive as turning it off; it follows from the detector and the exporter when omitted.

@@ -132,6 +132,11 @@ api-server/modules/
     標為破壞性或非破壞性；core 依此決定直接收斂，或產生 Change Plan 等核准。`Realization` 指出由哪一種 Workflow 實現
     （部署、卸載、GPU Operator、只重設收集 hardware counters 的監控功能）。`Unsupported` 列出 swallow 還不能執行的動作：破壞性的會擋住 Change Plan，非破壞性的
     讓這次寫入被拒。改不可變欄位是 `ErrImmutableSpecField`。
+  - 分類需要只有 run 看得到的事實時，模組另外實作選用的 `ObservingPlatformModule`：`ChangesObserved(applied, desired,
+    observed)` 是多了 `observed`（`PlatformObservation`，swallow 從套用功能的 run 記下的紀錄，目前是 GPU Operator 的紀錄）
+    的 `Changes`。core 的 spec 寫入與 controller 都經 `ClassifyChanges` 分類，模組實作了它就改呼叫它。Kubernetes 以它讓
+    上次 run 因 SR-IOV VF 而沒開的 Auto Node Remediation，在 spec 改成要求 `true` 時算作關閉
+    （[platform-deployment.md](platform-deployment.md) §2.3.5）。
   - `ReportsMembership` 說明平台是否會回報某個成員；會回報卻沒有回報的成員算 drift。
 - Platform 模組以 `platform-reader` 為名實作 platform domain 的 `ReaderBuilder`：core 的 `ReaderFactory` 把 Platform 的
   Integration 解析成 `Connection`（endpoint、token、timeout、CA、設定），再交給 Platform type 對應的 builder。

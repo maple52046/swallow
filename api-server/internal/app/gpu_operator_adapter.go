@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"maps"
 
 	platformdomain "github.com/maple52046/swallow/internal/core/platform/domain"
@@ -49,7 +50,8 @@ const (
 // completion carries the mode, the trusted swallow_amd_gpu_operator_state ("present" or "absent"),
 // which selects the states the Task's outcome maps to, and the record the state is fenced on: a
 // parameter rather than the running Workflow's id, because a rerun (decision 061) copies the Task
-// under a new Workflow id and must still report the outcome of that intent.
+// under a new Workflow id and must still report the outcome of that intent. Its gpu-operator-result
+// completion records the run's Auto Node Remediation outcome under the same fence.
 func gpuOperatorTask(
 	prepared *workflowapp.PreparedAnsibleStep,
 	platformID, recordID string,
@@ -63,10 +65,52 @@ func gpuOperatorTask(
 		Executor: workflowdomain.RunnerKindHostAutomation, DependsOn: dependsOn,
 		Targets:    prepared.Targets,
 		Parameters: map[string]any{"playbook": prepared.Playbook, "extraVars": prepared.ExtraVars},
-		Completion: []workflowdomain.Completion{{Type: completionGPUOperatorState, Params: map[string]any{
-			completionParamPlatform: platformID, completionParamRecord: recordID, completionParamMode: mode,
-		}}},
+		Completion: []workflowdomain.Completion{
+			{Type: completionGPUOperatorState, Params: map[string]any{
+				completionParamPlatform: platformID, completionParamRecord: recordID, completionParamMode: mode,
+			}},
+			featureState(completionGPUOperatorResult, platformID, recordID),
+		},
 	}
+}
+
+// recordRemediationOutcome records the autoNodeRemediation a succeeded GPU Operator run returned
+// ({"active": bool, "virtualFunctionServerIds": [...]}). A result without it, or in a shape swallow
+// does not know, is logged rather than failing the Task: the operator is already applied, and the
+// record keeps its previous outcome.
+func (o platformDeploymentObserver) recordRemediationOutcome(ctx context.Context, platformID, workflowID, recordID string, data map[string]any) error {
+	if platformID == "" {
+		return nil
+	}
+	if recordID == "" {
+		recordID = workflowID
+	}
+	outcome, ok := remediationOutcomeOf(data)
+	if !ok {
+		slog.Warn("GPU Operator run returned no Auto Node Remediation outcome it could record",
+			"operationId", workflowID, "platformId", platformID)
+		return nil
+	}
+	return o.platforms.RecordRemediationOutcome(ctx, platformID, recordID, outcome)
+}
+
+// remediationOutcomeOf reads autoNodeRemediation of a configure-amd-gpu-operator result.
+func remediationOutcomeOf(data map[string]any) (platformdomain.AutoNodeRemediationOutcome, bool) {
+	raw, _ := data["autoNodeRemediation"].(map[string]any)
+	active, ok := raw["active"].(bool)
+	servers, listed := raw["virtualFunctionServerIds"].([]any)
+	if !ok || !listed {
+		return platformdomain.AutoNodeRemediationOutcome{}, false
+	}
+	outcome := platformdomain.AutoNodeRemediationOutcome{Active: active, VirtualFunctionServerIDs: make([]string, 0, len(servers))}
+	for _, server := range servers {
+		id, _ := server.(string)
+		if id == "" {
+			return platformdomain.AutoNodeRemediationOutcome{}, false
+		}
+		outcome.VirtualFunctionServerIDs = append(outcome.VirtualFunctionServerIDs, id)
+	}
+	return outcome, true
 }
 
 // prepareGPUOperatorStep resolves the playbook, targets, and extra vars of the GPU Operator Task

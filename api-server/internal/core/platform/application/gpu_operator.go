@@ -251,6 +251,9 @@ func (s *GPUOperatorService) Configure(ctx context.Context, input ConfigureGPUOp
 	record := &platformdomain.GPUOperator{
 		Settings: settings, State: state, LastWorkflowID: workflowID, UpdatedAt: time.Now().UTC(),
 	}
+	if previous != nil {
+		record.RemediationOutcome = previous.RemediationOutcome
+	}
 	prepared, err := s.launcher.PrepareGPUOperator(ctx, platformdomain.GPUOperatorLaunch{
 		WorkflowID: workflowID, Platform: platform,
 		TargetServerIDs: append([]string(nil), snapshot.Deployment.TargetServerIDs...),

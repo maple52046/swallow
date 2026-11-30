@@ -113,3 +113,47 @@ func TestChangesClassifyAutoNodeRemediation(t *testing.T) {
 		t.Errorf("a new Platform with true without the detector: err = %v, want ErrInvalidSpec", err)
 	}
 }
+
+// When the last GPU Operator run left remediation off for SR-IOV virtual functions, true over the
+// omitted setting plans enable-auto-node-remediation, so a run happens and refuses, instead of a
+// spec applied without one. An outcome that remediates, or left it off for another reason, plans
+// nothing for that write, and the observation changes no other classification.
+func TestChangesObservedPlansARequiredRemediationTheRunLeftOff(t *testing.T) {
+	eligible := map[string]any{"enabled": true, "metricsExporter": true}
+	required := map[string]any{"enabled": true, "metricsExporter": true, "autoNodeRemediation": true}
+	turnedOff := map[string]any{"enabled": true, "metricsExporter": true, "autoNodeRemediation": false}
+	on, explicit, off := remediationSpec(eligible, true), remediationSpec(required, true), remediationSpec(turnedOff, true)
+	observed := func(outcome *platformdomain.AutoNodeRemediationOutcome) platformdomain.PlatformObservation {
+		return platformdomain.PlatformObservation{GPUOperator: &platformdomain.GPUOperator{RemediationOutcome: outcome}}
+	}
+	leftOff := observed(&platformdomain.AutoNodeRemediationOutcome{VirtualFunctionServerIDs: []string{"w1"}})
+
+	changes, err := Platform{}.ChangesObserved(&on, explicit, leftOff)
+	if err != nil || len(changes.Actions) != 1 || changes.Actions[0].Action != "enable-auto-node-remediation" ||
+		!changes.Destructive() || changes.Realization != platformdomain.RealizeGPUOperator {
+		t.Errorf("true over the default the run left off = %+v, %v; want a destructive enable realized by the GPU Operator change", changes, err)
+	}
+
+	for name, observation := range map[string]platformdomain.PlatformObservation{
+		"no GPU Operator record":         {},
+		"no outcome yet":                 observed(nil),
+		"remediating":                    observed(&platformdomain.AutoNodeRemediationOutcome{Active: true}),
+		"off without a virtual function": observed(&platformdomain.AutoNodeRemediationOutcome{VirtualFunctionServerIDs: []string{}}),
+	} {
+		if changes, err := (Platform{}).ChangesObserved(&on, explicit, observation); err != nil || len(changes.Actions) != 0 {
+			t.Errorf("%s: true over the default = %+v, %v; want no action", name, changes, err)
+		}
+	}
+
+	for name, specs := range map[string][2]platformdomain.PlatformSpec{
+		"the spec unchanged":     {on, on},
+		"false over the default": {on, off},
+		"true already applied":   {explicit, explicit},
+	} {
+		want, _ := Platform{}.Changes(&specs[0], specs[1])
+		got, err := Platform{}.ChangesObserved(&specs[0], specs[1], leftOff)
+		if err != nil || !slices.Equal(got.Actions, want.Actions) || got.Realization != want.Realization {
+			t.Errorf("%s with the run's outcome = %+v, %v; want Changes' %+v", name, got, err, want)
+		}
+	}
+}

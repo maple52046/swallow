@@ -388,4 +388,7 @@ type GPUOperatorRecorder interface {
 	// or a different latest Workflow is not an error: an observer of a superseded or deleted
 	// Platform's Task has nothing to do.
 	UpdateGPUOperatorState(ctx context.Context, platformID, workflowID string, state GPUOperatorState, at time.Time) (bool, error)
+	// RecordRemediationOutcome replaces the record's Auto Node Remediation outcome under the same
+	// fence as UpdateGPUOperatorState, and reports whether it did.
+	RecordRemediationOutcome(ctx context.Context, platformID, workflowID string, outcome AutoNodeRemediationOutcome) (bool, error)
 }

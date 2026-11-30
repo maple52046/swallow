@@ -360,6 +360,47 @@ func TestGetPlatform_ReportsTheOmnistatHardwareCounters(t *testing.T) {
 	}
 }
 
+// A Kubernetes Platform's GPU Operator reports the last run's Auto Node Remediation outcome, or null
+// before a run reported one. The contract's validator checks both shapes.
+func TestGetPlatform_ReportsTheAutoNodeRemediationOutcome(t *testing.T) {
+	f := setupPlatform(t)
+	seedPlatform(t, f, "platform-1", "lab-k0s", "gpu-operator")
+	seedPlatform(t, f, "platform-2", "older-k0s", "gpu-operator")
+	reported := time.Date(2026, 11, 30, 8, 0, 0, 0, time.UTC)
+	record := func(outcome *platformdomain.AutoNodeRemediationOutcome) *platformdomain.GPUOperator {
+		return &platformdomain.GPUOperator{
+			Settings: platformdomain.GPUOperatorSettings{
+				Enabled: true, Version: "v1.5.1", AllocationMode: platformdomain.GPUAllocationDevicePlugin,
+				ResourceNaming: platformdomain.GPUResourceNamingSingle, NodeLabeller: true, MetricsExporter: true,
+			},
+			State: platformdomain.GPUOperatorReady, LastWorkflowID: "workflow-1", UpdatedAt: reported, RemediationOutcome: outcome,
+		}
+	}
+	f.platformRepo.platforms["platform-1"].GPUOperator = record(&platformdomain.AutoNodeRemediationOutcome{
+		VirtualFunctionServerIDs: []string{"server-b"}, ReportedAt: reported,
+	})
+	f.platformRepo.platforms["platform-2"].GPUOperator = record(nil)
+
+	resp := doRequest(t, f.app, "GET", "/api/v1/platforms/platform-1", nil, f.adminAuth(t))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET platform-1 = %d, want 200", resp.StatusCode)
+	}
+	outcome := parseBody(t, resp)["gpuOperator"].(map[string]any)["autoNodeRemediationOutcome"]
+	want := map[string]any{"active": false, "virtualFunctionServerIds": []any{"server-b"}, "reportedAt": "2026-11-30T08:00:00Z"}
+	if !reflect.DeepEqual(outcome, want) {
+		t.Errorf("autoNodeRemediationOutcome = %v, want %v", outcome, want)
+	}
+
+	resp = doRequest(t, f.app, "GET", "/api/v1/platforms/platform-2", nil, f.adminAuth(t))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET platform-2 = %d, want 200", resp.StatusCode)
+	}
+	operator := parseBody(t, resp)["gpuOperator"].(map[string]any)
+	if outcome, ok := operator["autoNodeRemediationOutcome"]; !ok || outcome != nil {
+		t.Errorf("an unreported autoNodeRemediationOutcome = %v (present %v), want null", outcome, ok)
+	}
+}
+
 // Omitting monitoringLinks leaves them alone, so a rename does not wipe the shortcuts.
 func TestUpdatePlatform_OmittedMonitoringLinksAreUnchanged(t *testing.T) {
 	f := setupPlatform(t)

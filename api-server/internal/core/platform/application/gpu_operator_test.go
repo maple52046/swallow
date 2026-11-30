@@ -43,6 +43,18 @@ func (r *fakeGPUOperatorRecorder) UpdateGPUOperatorState(
 	return false, nil
 }
 
+// RecordRemediationOutcome applies the write under the record's fence, as the store does.
+func (r *fakeGPUOperatorRecorder) RecordRemediationOutcome(
+	_ context.Context, id, workflowID string, outcome platformdomain.AutoNodeRemediationOutcome,
+) (bool, error) {
+	platform, ok := r.platforms.platforms[id]
+	if !ok || platform.GPUOperator == nil || platform.GPUOperator.LastWorkflowID != workflowID {
+		return false, nil
+	}
+	platform.GPUOperator.RemediationOutcome = &outcome
+	return true, nil
+}
+
 // withAMDGPU gives a Server one AMD compute GPU group, which lets a workload node enable the GPU
 // Operator.
 func withAMDGPU(server *serverdomain.Server) *serverdomain.Server {
@@ -334,6 +346,57 @@ func TestConfigureGPUOperatorUninstallKeepsTheSettings(t *testing.T) {
 	}
 	if launcher.launched.TrustedVars[varGPUOperatorState] != "absent" || !launcher.launched.Uninstall {
 		t.Errorf("launch = %+v, want an uninstall", launcher.launched)
+	}
+}
+
+// A new request keeps the last run's Auto Node Remediation outcome: it describes the cluster until
+// the request's own run reports.
+func TestConfigureGPUOperatorKeepsTheRemediationOutcome(t *testing.T) {
+	service, _, platforms := gpuOperatorHarness(t, platformdomain.PlatformLifecycleActive)
+	outcome := &platformdomain.AutoNodeRemediationOutcome{VirtualFunctionServerIDs: []string{"w1"}, ReportedAt: time.Now().UTC()}
+	platforms.platforms["p1"].GPUOperator = &platformdomain.GPUOperator{
+		Settings: platformdomain.GPUOperatorSettings{Enabled: true}, State: platformdomain.GPUOperatorReady, RemediationOutcome: outcome,
+	}
+	platforms.platforms["p1"].GPUStackOwner = platformdomain.GPUStackOwnerGPUOperator
+
+	if _, err := service.Configure(context.Background(), ConfigureGPUOperatorInput{
+		PlatformID: "p1", Settings: platformdomain.GPUOperatorSettings{Enabled: true, MetricsExporter: true},
+	}); err != nil {
+		t.Fatalf("Configure: %v", err)
+	}
+	if record := platforms.platforms["p1"].GPUOperator; record.RemediationOutcome != outcome {
+		t.Errorf("outcome = %+v, want the previous run's %+v", record.RemediationOutcome, outcome)
+	}
+}
+
+// The outcome a run reports is recorded, its Servers sorted, under the record's fence, so a
+// superseded Workflow's late result changes nothing.
+func TestRecordRemediationOutcomeIsFencedOnTheRecord(t *testing.T) {
+	service, launcher, platforms, servers := newClaimingDeployHarness(gpuServers()...)
+	input := validDeployInput()
+	input.GPUStackOwner = ""
+	input.GPUOperator = &platformdomain.GPUOperatorSettings{Enabled: true}
+	result, err := service.Deploy(context.Background(), input)
+	if err != nil {
+		t.Fatalf("Deploy: %v", err)
+	}
+	platformService := mustPlatformService(testPlatformServiceDeps(platforms, servers))
+	reported := platformdomain.AutoNodeRemediationOutcome{VirtualFunctionServerIDs: []string{"w1", "c1"}}
+	if err := platformService.RecordRemediationOutcome(context.Background(), result.PlatformID, "superseded", reported); err != nil {
+		t.Fatalf("RecordRemediationOutcome(superseded): %v", err)
+	}
+	if outcome := platforms.platforms[result.PlatformID].GPUOperator.RemediationOutcome; outcome != nil {
+		t.Errorf("a superseded Workflow recorded %+v, want nothing", outcome)
+	}
+	if err := platformService.RecordRemediationOutcome(context.Background(), result.PlatformID, launcher.launched.OperationID, reported); err != nil {
+		t.Fatalf("RecordRemediationOutcome: %v", err)
+	}
+	outcome := platforms.platforms[result.PlatformID].GPUOperator.RemediationOutcome
+	if outcome == nil || outcome.Active || !reflect.DeepEqual(outcome.VirtualFunctionServerIDs, []string{"c1", "w1"}) || outcome.ReportedAt.IsZero() {
+		t.Fatalf("recorded %+v, want remediation off for c1 and w1 with the report time", outcome)
+	}
+	if reported.VirtualFunctionServerIDs[0] != "w1" {
+		t.Errorf("recording sorted the caller's slice: %v", reported.VirtualFunctionServerIDs)
 	}
 }
 

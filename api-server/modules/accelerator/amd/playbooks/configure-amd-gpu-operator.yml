@@ -13,9 +13,10 @@
 # exporter changes. With those checks on, swallow_amd_gpu_operator_auto_node_remediation lets the
 # operator remediate the nodes they report. Remediation stays off when a target reaches its GPUs
 # through an SR-IOV virtual function, or the run refuses before anything changes when the spec
-# requires remediation. helm and every operator image come from where the
-# run's artifacts come from (swallow_artifacts): helm by its file URL, the images by their own
-# names, which with the Local Repository k0s's containerd resolves through its registry mirrors.
+# requires remediation; a successful run reports the outcome to Swallow. helm and every operator image
+# come from where the run's artifacts come from (swallow_artifacts): helm by its file URL, the
+# images by their own names, which with the Local Repository k0s's containerd resolves through its
+# registry mirrors.
 
 - name: Hold the OS's automatic package maintenance
   hosts: all
@@ -134,6 +135,15 @@
         name: amd_gpu_operator
         tasks_from: npd_install
       when: amd_gpu_operator_npd_wanted | bool
+
+- name: Report the run's outcome to Swallow
+  hosts: amd_gpu_operator_controller
+  gather_facts: false
+  tasks:
+    - name: Report whether the operator remediates the managed nodes
+      ansible.builtin.include_role:
+        name: amd_gpu_operator
+        tasks_from: report
 
 - name: Release the OS's automatic package maintenance
   hosts: all

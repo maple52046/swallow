@@ -114,7 +114,12 @@ behavior.
     "metricsExporter": false,
     "state": "ready",
     "lastWorkflowId": "workflow-id",
-    "updatedAt": "2026-10-20T00:00:00Z"
+    "updatedAt": "2026-10-20T00:00:00Z",
+    "autoNodeRemediationOutcome": {
+      "active": false,
+      "virtualFunctionServerIds": [],
+      "reportedAt": "2026-10-20T00:20:00Z"
+    }
   },
   "monitoringLinks": [
     { "name": "Runbook", "url": "https://wiki.example.internal/lab-k0s" }
@@ -149,6 +154,19 @@ and the GPU exporter follows the Platform's features (the GPU Operator's `metric
 one on the Platform. `enabled` is the latest requested intent; `state` is exactly
 `installing | ready | failed | uninstalling | absent`; `lastWorkflowId` is the Workflow applying
 or last applying it. `draDriverVersion` is `null` unless `allocationMode` is `dra`.
+`autoNodeRemediationOutcome` is what the last run that reported it found about
+[Auto Node Remediation](#auto-node-remediation), or `null` before any run did and after the
+Platform's uninstall removed the cluster.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `active` | boolean | whether the operator remediates the managed nodes after the run |
+| `virtualFunctionServerIds` | array of strings | the deployment targets, sorted, on which the run found an AMD GPU SR-IOV virtual function, so it left remediation off; empty when it found none, or did not look because remediation was not wanted |
+| `reportedAt` | timestamp | when swallow recorded the run's report |
+
+A successful run of the GPU Operator's Task (the deploy's, or a `configure-gpu-operator`
+Workflow's) replaces it, but only while `lastWorkflowId` still names that run's Workflow; a new
+request keeps the previous outcome until its own run reports.
 
 `monitoringLinks` lists the Platform's **Monitoring Links**: links to a monitoring UI that
 belongs to the Platform — for example the Platform's own Grafana swallow installs on every Platform
@@ -1538,7 +1556,11 @@ the deploy, or a `configure-gpu-operator` Workflow) carries it out.
   virtual function. When the Task finds one among the targets (by the PCI device ids the chart's
   Node Feature Discovery marks `amd-vgpu`), remediation stays off and the Task output says so; only
   when the spec sets `autoNodeRemediation` to `true` does the Task fail with
-  `auto_node_remediation_unsupported` instead.
+  `auto_node_remediation_unsupported` instead. The run records which it was as
+  `gpuOperator.autoNodeRemediationOutcome` (`active: false` with the Servers in
+  `virtualFunctionServerIds`). While that outcome stands, setting an omitted `autoNodeRemediation`
+  to `true` is `enable-auto-node-remediation`, a Change Plan whose Task then fails with
+  `auto_node_remediation_unsupported`; the spec would otherwise read as already on.
 - Turning it on applies the chart's Argo Workflows CRDs, labelled `app.kubernetes.io/managed-by:
   swallow`, and the ConfigMap `swallow-remediation-mappings` in `kube-amd-gpu`, which sends each AMD
   condition type, and each condition type of the [Remediation Mappings](#remediation-mappings), to the
@@ -1976,6 +1998,12 @@ transport/auth failures return `provider_unavailable`; provider rejection return
 
 ## Compatibility Notes
 
+- Since 2026-11-30 `gpuOperator` carries `autoNodeRemediationOutcome` (additive): the last GPU
+  Operator run's report on [Auto Node Remediation](#auto-node-remediation), `null` for a record no run
+  has reported on since. While a run's outcome says remediation stayed off for SR-IOV virtual
+  functions, a spec write that sets an omitted `autoNodeRemediation` to `true` is now a destructive
+  `enable-auto-node-remediation` whose Task fails with `auto_node_remediation_unsupported`; before, it
+  was applied without a Workflow and remediation stayed off silently.
 - Since 2026-11-30 a Kubernetes Platform reads `nodeProblemDetector.customMonitors` and
   `gpuOperator.remediationMappings` (additive, default none): [Custom Monitors](#custom-monitors) and
   [Remediation Mappings](#remediation-mappings). A create or spec write with an invalid one is
