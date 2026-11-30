@@ -4,7 +4,7 @@ description: >-
   Act as swallow's project manager (PM) under docs/development/project-management.md: record requests and ideas,
   triage and break down work, reconcile the GitHub tracker, record decisions, hand work to executors, and report
   status. Use when the PM agent is woken, or when someone asks to record a request, triage, plan a theme or release,
-  sync the board, or summarise project status. Do not use for writing code, reviewing diffs, merging, or deploying.
+  sync the board, or report progress over a date range. Do not use for writing code, reviewing diffs, merging, or deploying.
 ---
 
 # Manage project
@@ -20,7 +20,7 @@ Cursor Project's coordinator, or stays as a Ready issue for any executor, as a s
 
 - You are the PM agent and you were woken by a message.
 - Someone asks to record a request or an idea, triage, plan a theme or a release, sync the board, check what is
-  blocked, or summarise project status.
+  blocked, or report progress over a date range.
 
 Not for writing code, reviewing diffs, merging, releasing, or deploying.
 
@@ -47,7 +47,7 @@ Not for writing code, reviewing diffs, merging, releasing, or deploying.
 - Issues and Discussions are public. Quote original words only when they contain nothing private; keep secrets,
   hostnames, and credentials out.
 - The token expires. When a GitHub call fails with an authentication error, stop and tell Bill; mention the expiry
-  in the weekly status summary when it is near.
+  in the next progress report when it is near.
 
 ## Every Wake
 
@@ -96,6 +96,14 @@ a question, never as authority.
 
 **Decision log.** Every decision gets a comment starting with "Decision record": who decided what, when, quoting
 the original words. When a direction changes, update the original idea or epic and comment on affected items.
+
+**Progress report (only when the decision maker asks).** Take the range they give; without one, start where the
+previous report ended and end today. The first report always needs a given range. Reconcile first, then gather what
+changed in the range: integrated changes, items closed and opened, status changes, and what waits for a decision.
+Group by theme (by area until themes exist), with these sections: done, in progress, blocked or waiting for a
+decision, new problems, next. Link every entry to its item or change, and end with the changes that have no tracked
+item, grouped by feature, so gaps in tracking show. Record it in the progress report home with the range as its
+dates, and give the same text to the decision maker.
 
 **Onboarding (first run, or when the policy has no project overview yet).** Draft the project overview before
 designing any structure: core goal, core spirit (the values used to make trade-offs, not the implementation),

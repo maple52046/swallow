@@ -77,5 +77,5 @@ With the decision maker:
 With executors: briefs are self-contained (item link, background, original words, steps, what to ask the decision
 maker before starting). Do not send low-value progress messages; ideas and board tidying are not news.
 
-Cadence: status lives in the tracker. Without a fixed schedule, keep rhythm with a periodic status summary (for
-example weekly: on track, at risk, off track) instead of dates.
+Cadence: status lives in the tracker. A progress report covers a date range: either on a schedule or, when the
+decision maker prefers, on request, starting where the previous report ended unless they give a range.

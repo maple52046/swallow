@@ -55,7 +55,12 @@ GH_CONFIG_DIR=~/.config/swallow-pm-gh gh api graphql -f query='{node(id:"<PROJEC
   for meeting notes). Categories cannot be created through the API; use the built-in ones.
 - Decision record: `GH_CONFIG_DIR=~/.config/swallow-pm-gh gh issue comment <N> -R <OWNER>/<REPO> --body-file <FILE>`, or GraphQL
   `addDiscussionComment` on a discussion.
-- Periodic status summary: GraphQL `createProjectV2StatusUpdate` (status ON_TRACK, AT_RISK, OFF_TRACK, and a body).
+- Progress report: GraphQL `createProjectV2StatusUpdate` with `projectId`, `startDate` and `targetDate` (the range,
+  `YYYY-MM-DD`), `status` (`ON_TRACK`, `AT_RISK`, `OFF_TRACK`), and `body`. The previous report's range:
+  `GH_CONFIG_DIR=~/.config/swallow-pm-gh gh api graphql -f query='{node(id:"<PROJECT_ID>"){... on ProjectV2{statusUpdates(last:1){nodes{startDate targetDate createdAt}}}}}'`.
+- Report inputs for a range: issues closed and opened (`gh issue list --search "closed:<FROM>..<TO>"`, `created:`),
+  pull requests merged into `dev` (`gh pr list --state merged --search "merged:<FROM>..<TO>"`), and the commits on
+  `dev` in the range (`git log --since --until` on a fresh fetch).
 
 ## Delivery and checks
 
