@@ -129,7 +129,7 @@ Authority history:
 | Project overview | A discussion as the draft; the agreed summary in the Project README |
 | Progress report | A GitHub Project status update (private), its start and target dates set to the range; the same text goes to the decision maker |
 | PM working notes | The PM agent's notes in the Cursor Project store (`internal/`) |
-| PM identity | Bill's classic personal access token (`repo`, `project`, `read:org`), stored on the PM's host. Everything the PM writes ends with the line `— PM bot (manage-project)` |
+| PM identity | Bill's classic personal access token (`repo`, `project`, `read:org`) in a `gh` config directory of its own on the PM's host (the path is in the PM's notes), never a developer's own login. Everything the PM writes ends with the line `— PM bot (manage-project)`. The token expires about 2027-02-27: on an authentication error, stop and tell Bill; mention the expiry in a report when it is near |
 | Agent signatures | Every agent that writes to GitHub under Bill's account ends what it writes with a line naming itself, so readers can tell it from Bill |
 | Language | Titles and bodies in English; original words are quoted as given |
 | PM agent platform | A long-lived agent in the Cursor Project "swallow", running on a self-hosted worker |
