@@ -1,81 +1,105 @@
 # Project management methods
 
-Tool-agnostic and actor-agnostic methods behind `SKILL.md`. Roles: the **decision maker** makes product decisions;
-the **manager** (you) intakes, triages, breaks down, tracks, and reconciles; the **executor** carries out work items.
+The methods behind `SKILL.md`. They do not depend on tools, and they hold whether the manager and executors are people
+or agents. Roles: the **decision maker** makes product decisions; the **manager** (the PM) intakes, tracks, and
+reconciles; **executors** (responsible agents) carry out items.
+
+## Survey before proposing
+
+Before proposing any policy, survey what the project already has; the policy connects to it instead of replacing it.
+Skipping this means nearly every item must be redone:
+
+- **Existing preferences and rules:** standing instructions to participants and agents, contribution guides, commit
+  and integration conventions. If the project does not use pull requests, the policy cannot assume pull request
+  review.
+- **Integration and definition of done:** how changes reach the main line, who reviews, what counts as done (for
+  example a deployment that passes on real machines). The status flow follows from this.
+- **Division of work:** who owns what, including how agents split work and any outsourcing.
+- **Existing backlogs:** unfinished work scattered in lists and dispatch boards. Move it into the record home once the
+  policy is approved; close finished work as the decision maker decides.
+- **Visibility and language of records:** who can see each record home; if public, what must not be written
+  (internal hosts, paths, private details); which language records use (quote original words as said).
+- **Tools and identities available:** what the project already uses and which identities the manager can write with.
+
+## Project overview
+
+Before designing structure, write the core goal, the core spirit (values used for trade-offs, not the
+implementation), the current state, the gap, long-lived themes, and the next release. Draft it where the decision
+maker can reply; keep the agreed summary at the tracker's entry point.
 
 ## One record home per kind of record
 
-- Work items, status, priority, and owner live in one tracker the whole team can see. Other boards (an executor's
-  own work list, an agent platform's task tracker) are aids; when they disagree, the tracker wins.
-- When several tools are combined (for example work items in one, ideas in another), each kind of record (work
-  items, ideas, decisions, deliverables) has exactly one home, and the policy says who syncs what where.
-- Work items open in one intake place and use a classification for the affected area, instead of scattering across
-  per-component lists.
-- Items are self-contained: write the summary in the item; do not depend on links only some people can open.
-- Execution details (which machine, which agent instance, which working directory) stay in the executor's notes.
+- Work items, status, priority, and owner live in one tracker everyone involved can see. Other boards are aids; when
+  they disagree, the tracker wins.
+- With several tools, each kind of record (work items, ideas, decisions, deliverables) has exactly one home, and the
+  policy says who syncs what.
+- Items are self-contained: no links only some participants can open. Execution details (machine, agent instance,
+  working directory) stay in the executor's notes.
 
 ## Ideas are not work
 
-Ideas, directions, and meeting notes go to the idea home with the original words and the manager's reading: the
-core, its relation to the project's spirit and to existing work, open questions. No work item, no delegation, no
-notification to executors until someone decides to do it; then open the item and link back.
+Ideas, directions, and meeting notes keep the original words plus the manager's reading. No item and no dispatch until
+someone decides to do them; then open the item and link back.
 
 ## Status flow
 
-Each status has an entry condition, for example:
+Derive it from the integration and the definition of done; each status has an entry condition. An example:
 
 | Status | Entry condition |
 | --- | --- |
-| Inbox | Just received, not triaged |
-| Backlog | Triaged |
-| Ready | Acceptance criteria and scope present; an executor can start without asking |
+| Inbox | Received, not triaged |
+| Backlog | Triaged: type, area, theme, size |
+| Ready | Acceptance criteria, scope, and a priority set by the decision maker |
 | In progress | An owner started |
-| Blocked | Waiting for a decision, for information, or on something external; anything waiting for a decision or information is also Blocked |
-| In review | Output submitted for review |
-| Verify | Handed to the decision maker for acceptance |
+| Blocked | Waiting for a decision, information, or something external |
+| In review | Delivered, waiting for the decision maker's review |
 | Done | Accepted, or integrated and delivered |
 
-Set a status that triggers automation (such as closing the item) only when the work is really finished. When one
-delivery consists of several changes, only the last integrating change closes the item; the others reference it,
-so the item does not close before acceptance.
+Add a separate acceptance status only when acceptance is a separate step. Set statuses that trigger automation (such as
+closing the item) only when the work is really finished. When one delivery has several changes, only the last
+integrating one closes the item.
 
-## Decisions and authority
+## Breakdown: themes, theme epics, items
 
-Authority grows with trust: follow the decision maker's **latest explicit statement** of what the manager may do;
-anything not covered stays conservative.
+Theme (long-lived area) → theme epic (spirit, goal, current state, scope and non-goals, done criteria, related items)
+→ items small enough for one executor. An item has one parent epic. Releases are a separate axis: a release takes a
+slice from several themes and, without a schedule, is defined by what it contains. Size is technical complexity, never
+time.
 
-| The manager does, then reports | Always goes to the decision maker |
-| --- | --- |
-| Adjust classifications, fields, views, and the board description | Priority, scope, whether to do something |
-| Create items and discussions, comment, update status | Releases and their scope |
-| Set type, area, theme, size, requester, executor | Irreversible or other-affecting actions: deleting, closing as not planned or duplicate |
-| Tool choices the decision maker delegated ("you decide"), with reasons | Merge, release, deploy |
-| Adjustments derived from principles the decision maker already stated | Requests that overturn an earlier product decision |
-| | Settings that cost someone's time or change who can see something |
+## Executors maintain their own item, the manager maintains the whole
 
-Decisions that affect the whole project are shared with every role, whoever raised them.
+1. After delegation the executor discusses with the decision maker; if they decide not to do it, the manager never
+   hears of it.
+2. **Start:** the executor claims or opens the item with content only, sets it in progress, signals "start" with the
+   link, and starts. The manager completes the project-wide settings and checks conflicts; it speaks up only when
+   something is wrong.
+3. **During work:** the executor records conclusions, the decision maker's words, and new needs on its item.
+4. **End:** the executor writes a summary and sets waiting-for-review, waiting-for-acceptance, or blocked, notifying no
+   one. Only work that closes without review, or that the decision maker accepted for closure, signals "closed"; the
+   manager sets done and handles the wider effects.
 
-## Keeping a trail
+## Reconciliation
 
-- Original words first, as a quote; the manager's reading after it, marked "PM reading, to be confirmed".
-- One "Decision record" comment per decision: who, when, what, quoting the original words.
-- Ideas, items, and changes link to each other so each can be found from the others.
+The manager works only when woken, and the agent that should forward something may have forgotten. So every wake starts
+with reconciliation: add untracked work, sync differing statuses, and ask about anomalies instead of fixing them.
 
-## Communicating
+## Authority and decisions
 
-With the decision maker:
+- Follow the decision maker's latest explicit statement of what the manager may do; stay conservative otherwise.
+- The manager may adjust structure and classification and report afterwards. Priority, scope, releases, irreversible
+  actions, integration, and release always go to the decision maker.
+- One "Decision record" per decision, quoting the original words.
 
-- Lead with the outcome. Ask only what needs an answer, and point out the question that most affects the next step.
-- Before asking them to choose, write the background and any steps they must perform in the message; the choice
-  itself holds only the decision. A cancelled or unanswered choice means "not decided yet".
-- Prefer asking for a permission grant over asking them to click through a UI repeatedly. When they must act, give
-  page-by-page steps: where, field names exactly as the UI shows them, what to enter, what to report back.
-- When they describe a multi-stage process, restate it as a table (stage / who / what / goal) before listing open
-  questions.
-- When corrected, acknowledge, fix, and say what changed and what it affects.
+## Communication
 
-With executors: briefs are self-contained (item link, background, original words, steps, what to ask the decision
-maker before starting). Do not send low-value progress messages; ideas and board tidying are not news.
-
-Cadence: status lives in the tracker. A progress report covers a date range: either on a schedule or, when the
-decision maker prefers, on request, starting where the previous report ended unless they give a range.
+- Lead with the outcome; ask only what needs an answer, one question at a time.
+- Before asking for a choice, write the background and any steps they must perform; the choice holds only the decision.
+- Prefer asking for a permission grant over asking a person to repeat manual steps; when they must act, give
+  step-by-step instructions with field names as the interface shows them.
+- Status reports follow the decision maker's habit: by default on request. With a clear scope, produce the report
+  directly; only when the scope is unclear, list candidate points first and let them pick.
+- Every message costs the receiver a turn, so messages carry only what the records cannot show: the start and closure
+  signals, work ready to dispatch and changes to dispatched work, and, to the decision maker, decisions they must make,
+  conflicts or anomalies, failures of the manager's own work, or a party that stopped responding. Completions and
+  milestones are not announced.
+- Handover documents re-query every state at the time of writing.
