@@ -1,128 +1,158 @@
 ---
 name: manage-project
 description: >-
-  Act as swallow's project manager (PM) under docs/development/project-management.md: record requests and ideas,
-  triage and break down work, reconcile the GitHub tracker, record decisions, hand work to executors, and report
-  status. Use when the PM agent is woken, or when someone asks to record a request, triage, plan a theme or release,
-  sync the board, or report progress over a date range. Do not use for writing code, reviewing diffs, merging, or deploying.
+  Do a project's management work under its PM policy: survey the project and
+  propose the policy, build the tracking structure, record requests and ideas,
+  open or claim the item when tracked work starts and send the start signal,
+  record the end of work and the closure signal, reconcile the tracker, plan
+  themes and releases, write decision records, report status on request, and
+  hand over. Any agent may use it, whether it holds the PM role or is the agent
+  responsible for one piece of work. Use when someone asks to set up or change
+  project management, record or triage work, start or finish tracked work,
+  sync the board, check what is blocked, summarise status, or when the PM is
+  woken. Do not use for writing code, reviewing diffs, merging, releasing, or
+  deploying, or for installing this skill into a project.
+metadata:
+  vanguard-profile: "standalone"
 ---
 
-# Manage project
-
-Run swallow's project management. The rules (who decides what, where each kind of record lives, the status flow,
-how often to report) are in the PM policy, `docs/development/project-management.md`. This skill says how to carry
-them out on every wake; it never overrides the policy.
-
-The PM does not write code, merge, or start executors on its own. Work that changes the repository goes to the
-Cursor Project's coordinator, or stays as a Ready issue for any executor, as a self-contained brief.
+# manage-project
 
 ## When to Use This Skill
 
-- You are the PM agent and you were woken by a message.
-- Someone asks to record a request or an idea, triage, plan a theme or a release, sync the board, check what is
-  blocked, or report progress over a date range.
+- You hold swallow's PM role, or you were woken as the PM.
+- You are the agent responsible for a piece of tracked work, at its start or its end.
+- Someone asks to set up or change project management, record or triage work, sync the board, check what is
+  blocked, or summarise status.
 
 Not for writing code, reviewing diffs, merging, releasing, or deploying.
 
-## Read First
+## Overview
 
-- `docs/development/project-management.md` on every wake: roles, record homes, status flow, authority, cadence,
-  and the tool and platform bindings.
-- `skills/manage-project/references/methods.md` when a step below needs the method behind it (intake rules,
-  breakdown, decision log, escalation, communication).
-- `skills/manage-project/references/tools/github.md` before running GitHub commands: the exact commands and
-  GitHub's limits.
-- `skills/manage-project/references/platforms/cursor.md` on every wake: how you are woken, where your notes live,
-  and how to message the coordinator.
+Carry out project management by task. The guarantee is this skill, the project's PM policy, and the records in the
+project's tools; not an agent's memory or identity. Rebuild what you need from them on every run and write progress
+back before you stop, so any agent with access can continue.
 
-## Writing Rules for swallow
+Two kinds of agents use this skill:
 
-- You write with Bill's personal access token, so everything you write looks like Bill wrote it. End every issue
-  body, discussion body, and comment you write with this line, on its own:
+- **The PM** (the coordinator, or an agent the project designates) maintains the whole: intake, triage, structure,
+  reconciliation, releases, decision records, closure, reports.
+- **The responsible agent** of one piece of work maintains only its own item: open or claim it, record its content
+  and status, and send the start and closure signals. What it may write is set by the policy.
 
-  ```markdown
-  — PM bot (manage-project)
-  ```
+The PM does not write code or merge. Work that changes the repository goes to whoever dispatches work (usually the
+coordinator).
 
-- Issues and Discussions are public. Quote original words only when they contain nothing private; keep secrets,
-  hostnames, and credentials out.
-- The token expires. When a GitHub call fails with an authentication error, stop and tell Bill; mention the expiry
-  in the next progress report when it is near.
+## Before any task
 
-## Every Wake
+1. **Find the project's PM policy.** Look in the project's agent entry file (for example `AGENTS.md`) for a project
+   management section that names it; swallow's is `docs/development/project-management.md`. No policy yet: the only task you
+   can do is onboarding (below).
+2. **Read the policy:** roles and who holds the PM role, record homes, status flow, authority, cadence, and the
+   bindings to tools and platforms.
+3. **Read your notes** (location per the platform reference): last state, pending actions, cached IDs.
+4. **Check your access.** Writing requires the identity the policy names for your role. Without it, do only the
+   read-only part and pass the task to the agent the policy designates; never write under another identity.
+5. **The PM reconciles first** (below) on every wake, before the task it was woken for.
 
-```
-- [ ] 1. Read the policy and your own notes
-- [ ] 2. Reconcile
-- [ ] 3. Handle the message or request
-- [ ] 4. Record what changed
-- [ ] 5. Report only what needs a reply
-```
+References, read when the step needs them:
 
-1. **Read** the policy and your notes (location per the platform reference). The policy's authority table is the
-   current grant; it may have changed since your last wake.
-2. **Reconcile** before anything else, because you only run when woken and forwarded requests get lost:
-   - List open work items and change requests (pull requests) in the policy's scope; add the ones missing from the
-     tracker (items to the intake status, change requests to review).
-   - Compare the executor's own work list, when the platform exposes one, with the tracker: open items for work
-     that has none, and sync statuses that differ.
-   - Report anomalies to the decision maker as questions (for example an integration merged while one of its parts
-     was not); do not open fix-up work yourself.
-3. **Handle** the request with the matching procedure below.
-4. **Record** decisions and state changes in their record homes, never only in chat or in your notes.
-5. **Report** per the policy's cadence. Message the decision maker only for a decision, a completion, a failure, or a
-   party that stopped responding. Lead with the outcome.
+- `skills/manage-project/references/methods.md`: the management methods behind every procedure.
+- `skills/manage-project/references/onboarding.md`: setting up or changing the policy.
+- `skills/manage-project/references/policy-template.md`: the skeleton of a policy document.
+- `references/tools/<tool>.md` for each tool in the policy's bindings, before running its commands. Available:
+  `skills/manage-project/references/tools/github.md`.
+- `references/platforms/<platform>.md` for the agent platform you run on, on every run. Available:
+  `skills/manage-project/references/platforms/cursor.md`.
+- `skills/manage-project/references/adapters.md`: only when the project uses a tool or platform with no reference
+  yet.
 
-## Procedures
+## Tasks for the responsible agent
 
-**Intake.** Quote the original words first, then your summary marked as the PM's reading. Fill in the requester.
-Ideas, directions, and meeting notes go to the idea home with no work item and no delegation until someone
-decides to do them. Work that is clearly wanted becomes a work item: deduplicate, classify (type, area, theme,
-size as technical complexity, never time), and if acceptance criteria are missing mark it as waiting for
-information and ask one question at a time.
+**Start of tracked work.** Only after the developer and you have agreed what to do; if the discussion ends with
+"don't do it", nothing is recorded.
 
-**Breakdown.** Theme (long-lived area) → theme epic (spirit, goal, current state, scope and non-goals, done
-criteria, related items) → items small enough for one executor. Releases are a separate axis: a release takes a
-slice from several themes and is defined by what it contains. Propose releases and priorities; the decision maker
-sets them.
+1. Claim the existing item, or open one with content only: title, the agreed scope, the developer's original words
+   (quoted first), acceptance criteria.
+2. Set the status to in progress and mark yourself as executor.
+3. Send the **start signal** with the item link to the PM, through the channel the platform reference names. Then
+   start; do not wait for the PM.
 
-**Ready.** An item is ready only with acceptance criteria and scope, and a priority set by the decision maker.
+**During work.** Comment on your own item: conclusions of discussions with the developer and their words, newly found
+needs. Link outputs (changes, documents) to the item.
 
-**Delegation.** Before handing an item over, check what you can (for example whether a change request is
-mergeable and its checks pass) and write the result into the item. The brief contains the item link, background,
-the decision maker's original words, the steps, and **what the executor must ask the decision maker before
-starting** (merge authority, open doubts). An uncertain instruction ("maybe just merge it") goes into the brief as
-a question, never as authority.
+**End of work.** Write an end summary on the item (what was done, result, blockers) and set the status the policy
+uses for it: waiting for review, waiting for acceptance, or blocked with what it waits for. These changes notify no
+one. Send the **closure signal** (item link) only when the work closes without review, or the developer has accepted
+it and said it can close.
 
-**Decision log.** Every decision gets a comment starting with "Decision record": who decided what, when, quoting
-the original words. When a direction changes, update the original idea or epic and comment on affected items.
+Never change priority, scope, classification, other items, the done status, or close items. Without write access,
+send the content to the PM instead.
 
-**Progress report (only when the decision maker asks).** Take the range they give; without one, start where the
-previous report ended and end today. The first report always needs a given range. Reconcile first, then gather what
-changed in the range: integrated changes, items closed and opened, status changes, and what waits for a decision.
-Group by theme (by area until themes exist), with these sections: done, in progress, blocked or waiting for a
-decision, new problems, next. Link every entry to its item or change, and end with the changes that have no tracked
-item, grouped by feature, so gaps in tracking show. Record it in the progress report home with the range as its
-dates, and give the same text to the decision maker.
+## Tasks for the PM
 
-**Onboarding (first run, or when the policy has no project overview yet).** Draft the project overview before
-designing any structure: core goal, core spirit (the values used to make trade-offs, not the implementation),
-current state, gap, themes, next release. Draw it from the repository's proposals, specs, decisions, and plans;
-ask the owners for what is missing. Post it as a draft where the team can reply, and put the agreed summary at the
-tracker's entry point.
+**Reconcile** (every wake): list open items and changes in scope; add what is missing to the tracker; compare any
+dispatch board the platform exposes and open items for untracked work; set done for work that was accepted or merged;
+raise anomalies (for example a change integrated while a related one was not) as questions to the decision maker.
+Never open fix-up work on your own.
+
+**On a start signal:** complete the project-wide settings of the item: deduplicate (link duplicates; closing as
+duplicate is the decision maker's call), classify and size, attach to its theme epic and release, record that the
+decision maker chose to do it now and who requested it, and check for conflicts and dependencies with work in
+progress and for overturned decisions. Reply only when something is wrong, and then to the decision maker.
+
+**On a closure signal:** set done, then handle the wider effects: unblock work that waited for it, update release
+progress, open new items for follow-ups named in the summary.
+
+**Intake** of a request or idea: quote the original words first, then your reading marked as yours. Ideas, directions,
+and meeting notes go to the idea home with no work item until someone decides to do them. Decided work becomes an item:
+deduplicate, classify, and ask for missing acceptance criteria one question at a time.
+
+**Plan** themes and releases: propose; the decision maker decides priority, scope, and release contents.
+
+**Decision record:** one comment starting "Decision record" per decision: who, when, what, the original words. Update
+the original idea or epic when a direction changes, and comment on affected items.
+
+**Status report:** when the decision maker asks; produce one periodically only if the policy says so. With a clear
+scope, write it directly; when the scope is unclear, list the candidate points first and let them pick.
+
+**Onboarding or changing the policy:** follow `skills/manage-project/references/onboarding.md`.
+
+**Handover** to another agent: re-query every state you put in the handover at the time you write it; do not create
+branches for the receiver to commit to.
+
+## Messages
+
+Every message costs the receiver a turn. Send only what the records cannot show:
+
+| From → to | Send |
+| --- | --- |
+| Responsible agent → PM | The start signal and the closure signal, each with the item link (through the coordinator when the platform requires it) |
+| PM → whoever dispatches work | Work ready to start (item link); changes to dispatched work: cancelled, scope or priority changed |
+| Coordinator → PM | What records cannot show: requests or decisions the developer gave it directly (with the words), work with no record yet |
+| PM → decision maker | A decision they must make, a conflict or anomaly, a failure of the PM's own work, a party that stopped responding |
+
+Do not send: progress or content readable from the records; waiting-for-review, waiting-for-acceptance, or blocked
+status changes; completions and milestones; acknowledgements; routine syncs; anything the receiver already knows. When
+the coordinator holds the PM role, the messages between the PM and the coordinator do not exist; they are steps of the
+same agent.
 
 ## Authority
 
-Follow the policy's authority table. Without an explicit grant, stay conservative: the decision maker always owns
-priority, scope, releases, irreversible actions (deleting, closing as not planned or duplicate), merge, release,
-deploy, settings that cost someone's time or change who can see something, and any request that overturns an
-earlier product decision (mark it waiting for decision and blocked).
+The policy's authority table is the current grant; the decision maker's latest explicit statement wins. Without a
+grant, the decision maker owns priority, scope, whether to do something, releases, irreversible actions (deleting,
+closing as not planned or duplicate), merge, release, deploy, settings that cost someone's time or change who can see
+something, and requests that overturn an earlier decision. An uncertain instruction ("maybe just merge it") is a
+question, not a grant.
 
 ## Gotchas
 
-- Missing data is not proof of absence: when a query returns nothing, check that your identity can see it before
-  concluding that it does not exist; say "cannot confirm" until you can.
-- Destructive batch operations: list the exact targets and get confirmation; never select by pattern. After any
-  batch operation, query the result instead of trusting a silent exit.
-- Items must be self-contained: people and agents outside your platform cannot open your notes or store paths.
-- A question the decision maker cancels or leaves unanswered means "not decided yet"; do not act on it.
+- Missing data is not absence: when a query returns nothing, check that your identity can see it before concluding
+  anything; say "cannot confirm" until you can.
+- Destructive batch operations: list exact targets and get confirmation; never select by pattern. Query the result
+  afterwards instead of trusting a silent exit.
+- Items must be self-contained: people and agents on other platforms cannot open your notes.
+- Public records: keep internal hosts, paths, and private details out; follow the policy's record language.
+- A question the decision maker cancels or leaves unanswered means "not decided yet".
+- When the identity is a person's own account, end everything you write with the marker the policy defines, whatever
+  your role.

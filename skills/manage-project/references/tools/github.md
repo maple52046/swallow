@@ -1,83 +1,120 @@
-# GitHub as a record home
+# Tool reference: GitHub
 
-How to carry out `SKILL.md` on GitHub: Projects for the tracker, Issues for work items, Discussions for ideas.
-The project's own values (owner, project number, repositories, field names) are in the PM policy.
+How to carry out the methods on github.com: a Project as the tracker, Issues for work items, Discussions for ideas.
+Facts checked in November 2026; re-check anything that fails.
 
-Run every command through `GH_CONFIG_DIR=~/.config/swallow-pm-gh gh` so it uses the PM's own identity, never a developer's login.
+## Mapping methods to features
 
-## Lookups (cache the IDs in your notes)
+| Method | Feature | Notes |
+| --- | --- | --- |
+| Tracker | A GitHub Project (owned by the organization or the user) | One Project across the project's repositories |
+| Work items | Issues in the main repository | Areas as labels; do not transfer issues to component repositories |
+| Ideas | Discussions (built-in Ideas; General for meeting notes) | The repository must have Discussions enabled; categories cannot be created through the API |
+| Decisions | Issue or discussion comments starting "Decision record" | |
+| Status | The Project's Status single-select field | Options follow the policy's status flow |
+| Type | Organization issue types, or labels on user-owned repositories | |
+| Priority | Organization Issue Field if it exists; otherwise a Project single-select field | |
+| Theme, size, requester, executor | Project fields | A GitHub App cannot be an assignee |
+| Epic → item | Sub-issues | One parent per issue |
+| Releases | Milestones | Defined by contents when there is no date |
+| Status reports | Project status updates (`createProjectV2StatusUpdate`) | Private when the Project is private |
+| Project overview | A discussion draft; the agreed summary in the Project README | |
+| Closing on delivery | Closing keywords (`Closes #<n>`) in the integrating pull request, or in the commit message when changes land without pull requests | Keywords act when the change reaches the default branch; other changes write `Refs <OWNER>/<REPO>#<n>` |
+
+## Identities
+
+Identity combines a credential type with an account. Offer the feasible combinations with a recommendation; the owner
+of the account creates the credential.
+
+| | GitHub App | Fine-grained PAT | Classic PAT |
+| --- | --- | --- | --- |
+| Shown as | `<app-slug>[bot]` | The token's account | The token's account |
+| Organization Projects | Yes | Yes | Yes (`project` scope) |
+| User-owned Projects | **No** (Projects permission exists only at organization level) | **No** (documented limitation) | Yes |
+| Checks API | Yes | **No** (documented limitation) | Yes |
+| Granularity | Per permission, per repository | Per permission, per repository | Per scope |
+
+Suggestions: an organization with collaborators, a GitHub App; a user-owned repository and Project, a classic PAT
+(`repo` covers issues, pull requests, and Discussions; `project` covers Projects; `read:org` lets `gh` log in), from the
+owner's account with a marker on every write, or from a dedicated account when others must tell the writers apart.
+
+Running commands as the identity, never as a developer's own login:
+
+- **PAT:** log in once into a separate config directory, file storage so it cannot overwrite the developer's keyring
+  entry for the same account:
+  `GH_CONFIG_DIR=<DIR> gh auth login --hostname github.com --insecure-storage --with-token < <TOKEN_FILE>`; then delete
+  the token file. Run commands as `GH_CONFIG_DIR=<DIR> gh ...` or `export GH_CONFIG_DIR=<DIR>` first.
+- **GitHub App:** `skills/manage-project/scripts/gh-app.sh` signs the app's JWT, exchanges it for an
+  installation token, and runs `gh` with it; secrets never go to argv. Configuration: `app.pem` (mode 600) and
+  `app.env` (`GH_APP_ID`, `GH_APP_INSTALLATION_ID`) in `$PM_GH_APP_DIR` (default `~/.config/pm-gh-app`).
+  `skills/manage-project/scripts/gh-app.sh installations` finds the installation ID; `skills/manage-project/scripts/gh-app.sh identity` prints the permissions.
+
+Check the identity (`gh api user --jq .login`, `gh auth status` for scopes) before concluding that something does not
+exist: a token without `project` scope sees no Projects.
+
+## Building the structure
+
+Plan, check what exists, create, then query to verify. Reuse existing objects.
 
 ```sh
-GH_CONFIG_DIR=~/.config/swallow-pm-gh gh project view <NUMBER> --owner <OWNER> --format json --jq .id                  # project node ID
-GH_CONFIG_DIR=~/.config/swallow-pm-gh gh project field-list <NUMBER> --owner <OWNER> --format json                     # field and option IDs
-GH_CONFIG_DIR=~/.config/swallow-pm-gh gh api graphql -f query='query($o:String!,$r:String!){repository(owner:$o,name:$r){id discussionCategories(first:20){nodes{id name}}}}' -f o=<OWNER> -f r=<REPO>
+gh project list --owner <OWNER> --format json                   # existing Projects (needs project scope)
+gh project create --owner <OWNER> --title "<TITLE>"
+gh project link <NUMBER> --owner <OWNER> --repo <OWNER>/<REPO>
+gh project field-list <NUMBER> --owner <OWNER> --format json    # field and option IDs
+gh project field-create <NUMBER> --owner <OWNER> --name Size --data-type SINGLE_SELECT --single-select-options "S,M,L"
+gh api -X PATCH repos/<OWNER>/<REPO> -F has_discussions=true    # enable Discussions (repository admin)
 ```
 
-## Reconcile
+**Status options:** `updateProjectV2Field` with `singleSelectOptions` replaces the whole option set. Send the `id` of
+every existing option you keep; an option without `id` is recreated, which clears the values on items and breaks
+built-in workflows that pointed to it.
+
+```graphql
+mutation($f:ID!){updateProjectV2Field(input:{fieldId:$f,singleSelectOptions:[
+  {id:"<EXISTING_OPTION_ID>",name:"Inbox",color:GRAY,description:"Received, not triaged"},
+  {name:"Blocked",color:RED,description:"Waiting for a decision, information, or something external"}]}){projectV2Field{... on ProjectV2SingleSelectField{options{id name}}}}}
+```
+
+**Labels:** create from an exact list with an array, then list them to check the names. Never delete by pattern;
+default labels (`bug`, `documentation`, `good first issue`, ...) can serve as types.
+
+**Views:** `createProjectV2View` (name, layout), then `updateProjectV2View` sets `filter`, for example `status:Inbox`,
+`status:"In review"`, `-status:Done`, `label:epic`.
+
+**Built-in workflows** (auto-add, item added, item closed, auto-close issue, ...): the API can read `enabled` and delete
+them, nothing else:
 
 ```sh
-GH_CONFIG_DIR=~/.config/swallow-pm-gh gh issue list -R <OWNER>/<REPO> --state open --limit 500 --json number,title,url,labels
-GH_CONFIG_DIR=~/.config/swallow-pm-gh gh pr list -R <OWNER>/<REPO> --state open --limit 200 --json number,title,url,body
-GH_CONFIG_DIR=~/.config/swallow-pm-gh gh project item-list <NUMBER> --owner <OWNER> --format json --limit 1000
+gh api graphql -f query='{user(login:"<OWNER>"){projectV2(number:<N>){workflows(first:20){nodes{name enabled}}}}}'
 ```
 
-Add what is missing, then set its status:
+Changing a workflow's target needs a person in the web interface; open that as a work item with options (leave as is
+and let reconciliation cover it; the person retargets it; delete with approval). With auto-close on, setting Done
+closes the issue.
+
+## Daily commands
 
 ```sh
-GH_CONFIG_DIR=~/.config/swallow-pm-gh gh project item-add <NUMBER> --owner <OWNER> --url <ISSUE_OR_PR_URL> --format json --jq .id
-GH_CONFIG_DIR=~/.config/swallow-pm-gh gh project item-edit --id <ITEM_ID> --project-id <PROJECT_ID> --field-id <FIELD_ID> --single-select-option-id <OPTION_ID>
+gh issue list -R <OWNER>/<REPO> --state open --limit 500 --json number,title,url,labels
+gh pr list -R <OWNER>/<REPO> --state open --limit 200 --json number,title,url,body
+gh project item-list <NUMBER> --owner <OWNER> --format json --limit 1000
+gh project item-add <NUMBER> --owner <OWNER> --url <ISSUE_URL> --format json --jq .id
+gh project item-edit --id <ITEM_ID> --project-id <PROJECT_ID> --field-id <FIELD_ID> --single-select-option-id <OPTION_ID>
+gh issue create -R <OWNER>/<REPO> --title "<TITLE>" --body-file <FILE>
+gh issue comment <N> -R <OWNER>/<REPO> --body-file <FILE>
+gh api -X POST repos/<OWNER>/<REPO>/issues/<EPIC>/sub_issues -F sub_issue_id=<CHILD_ISSUE_ID>   # numeric id, not number
+gh api repos/<OWNER>/<REPO>/commits/<SHA>/check-runs --jq '.check_runs[] | {name, status, conclusion}'
 ```
 
-An open pull request that says `Closes #<n>` moves that item to In review. Add the pull request itself to the
-project too, so the board shows what waits for review. Also read the commits that reached `dev` since your last
-wake (`git log` on a fresh fetch): a `Closes: #<n>` or `Refs: #<n>` footer there means the item was integrated
-without a pull request.
+New ideas and comments on discussions use GraphQL `createDiscussion` (repository ID and category ID) and
+`addDiscussionComment`. Before telling a person the API cannot do something, list the mutations:
+`gh api graphql -f query='{__schema{mutationType{fields{name}}}}' --jq '.data.__schema.mutationType.fields[].name'`.
 
-Check the built-in workflows on every wake; report any change in which ones are enabled:
+## Gotchas
 
-```sh
-GH_CONFIG_DIR=~/.config/swallow-pm-gh gh api graphql -f query='{node(id:"<PROJECT_ID>"){... on ProjectV2{workflows(first:20){nodes{name enabled}}}}}'
-```
-
-## Work items
-
-- Create: `GH_CONFIG_DIR=~/.config/swallow-pm-gh gh issue create -R <OWNER>/<REPO> --title ... --body-file <FILE> --label <LABEL>`; then add it to
-  the project and set its fields.
-- Sub-issues (epic → item): GraphQL `addSubIssue`, or REST
-  `GH_CONFIG_DIR=~/.config/swallow-pm-gh gh api -X POST repos/<OWNER>/<REPO>/issues/<EPIC_NUMBER>/sub_issues -F sub_issue_id=<ISSUE_ID>` where
-  `<ISSUE_ID>` is the numeric `id` of the child, not its number. An issue has at most one parent; an item that
-  already belongs to another epic gets only the theme field and is listed under "Related" in the theme epic.
-- Labels for "waiting for decision" and "waiting for information" always go with the Blocked status.
-
-## Ideas and decisions
-
-- New idea: GraphQL `createDiscussion` with the repository ID and the category ID (Ideas for directions, General
-  for meeting notes). Categories cannot be created through the API; use the built-in ones.
-- Decision record: `GH_CONFIG_DIR=~/.config/swallow-pm-gh gh issue comment <N> -R <OWNER>/<REPO> --body-file <FILE>`, or GraphQL
-  `addDiscussionComment` on a discussion.
-- Progress report: GraphQL `createProjectV2StatusUpdate` with `projectId`, `startDate` and `targetDate` (the range,
-  `YYYY-MM-DD`), `status` (`ON_TRACK`, `AT_RISK`, `OFF_TRACK`), and `body`. The previous report's range:
-  `GH_CONFIG_DIR=~/.config/swallow-pm-gh gh api graphql -f query='{node(id:"<PROJECT_ID>"){... on ProjectV2{statusUpdates(last:1){nodes{startDate targetDate createdAt}}}}}'`.
-- Report inputs for a range: issues closed and opened (`gh issue list --search "closed:<FROM>..<TO>"`, `created:`),
-  pull requests merged into `dev` (`gh pr list --state merged --search "merged:<FROM>..<TO>"`), and the commits on
-  `dev` in the range (`git log --since --until` on a fresh fetch).
-
-## Delivery and checks
-
-- Only the last integrating pull request carries `Closes #<n>`; others write `Refs: #<n>`. Closing keywords take
-  effect when the pull request merges into the default branch (`dev`), including a rebase merge.
-- Releases: `GH_CONFIG_DIR=~/.config/swallow-pm-gh gh api -X POST repos/<OWNER>/<REPO>/milestones -f title=<TAG> -f description=...`;
-  set an issue's milestone with `gh issue edit <N> -R <OWNER>/<REPO> --milestone <TAG>`.
-- Read CI with REST: `GH_CONFIG_DIR=~/.config/swallow-pm-gh gh api repos/<OWNER>/<REPO>/commits/<SHA>/check-runs --jq '.check_runs[] | {name, status, conclusion}'`.
-  `gh pr checks` uses a GraphQL field that GitHub App tokens cannot read.
-
-## Limits
-
-- A GitHub App cannot be an assignee; record the executor in a project field.
-- Built-in project workflows (auto-add, auto-close) cannot be configured through the API, only read or deleted;
-  reconciliation covers what they would do. With auto-close on, moving an item to Done closes the issue, so set Done
-  only when the work is finished.
-- Views can be changed through GraphQL (`createProjectV2View`, `updateProjectV2View`); check the mutation list
-  before telling a human that the API cannot do something:
-  `GH_CONFIG_DIR=~/.config/swallow-pm-gh gh api graphql -f query='{__schema{mutationType{fields{name}}}}' --jq '.data.__schema.mutationType.fields[].name'`.
-- Issue types and organization Issue Fields (such as Priority) exist only for organizations.
+- `gh pr checks` reads a GraphQL field that GitHub App tokens cannot access; use the REST check-runs call above.
+- zsh does not split an unquoted variable: `G="env GH_CONFIG_DIR=... gh"; $G ...` fails. Use `export`, or arrays for
+  batches. `status` is read-only in zsh; do not use it as a variable name.
+- When `git push` over ssh hangs, push over HTTPS with `gh` as the credential helper:
+  `git -c credential.helper= -c credential.helper='!gh auth git-credential' push https://github.com/<OWNER>/<REPO>.git HEAD:<BRANCH>`.
+- Introspection queries may use `__Type.inputFields` at most twice per request.

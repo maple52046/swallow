@@ -1,10 +1,11 @@
 ---
 name: manage-project
 description: >-
-  Act as swallow's project manager (PM) under docs/development/project-management.md: record requests and ideas,
-  triage and break down work, reconcile the GitHub tracker, record decisions, hand work to executors, and report
-  status. Use when the PM agent is woken, or when someone asks to record a request, triage, plan a theme or release,
-  sync the board, or report progress over a date range. Do not use for writing code, reviewing diffs, merging, or deploying.
+  Do swallow's project management work under docs/development/project-management.md: propose or change the policy,
+  build the tracking structure, record requests and ideas, open or claim the item when tracked work starts and send
+  the start signal, record the end of work and the closure signal, reconcile the tracker, plan themes and releases,
+  write decision records, report status on request, and hand over. Used by the PM and by the agent responsible for
+  one piece of tracked work. Do not use for writing code, reviewing diffs, merging, releasing, or deploying.
 ---
 
 # manage-project
