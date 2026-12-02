@@ -76,6 +76,11 @@ Machine；之後的 Server 一律來自 reconcile。
   回報再送一次就會建）。因此 CLI 在 `report-results` 之後，以 bundle 的 API key 讀回 Machine，確認主機連往 MAAS 時用的
   來源位址（routing table 選出的那個；loopback 不檢查）在 `ip_addresses` 中；沒有就再送一次，仍沒有就印出警告與要
   檢查的 Machine，不讓 enrollment 失敗。MAAS 在回報的請求內同步處理資料，所以不需要等待。
+- **網卡的位址排在前面**：automation 連線用 Server 的第一個位址（primary address）。跑 Docker 或 libvirt 的主機上，
+  MAAS 可能把 `docker0`、libvirt network 這類主機內部的 bridge 排在第一個，甚至標成 boot interface（實測於一台以
+  existing-OS 加入的主機）。所以 MAAS adapter 投影位址時，把有硬體身分的介面（MAAS 知道 vendor 的網卡，或建在這種網卡上的
+  bond、VLAN、bridge，與 Subnet DNS 判斷所連 subnet 的規則相同）上的位址排在前面，各組內維持 MAAS 的順序；沒有任何介面
+  有 vendor 資料時順序不變（issue #25）。
 - **已加入的主機**以 `--system-id <id>`（Server 的 Provider machine ID）跳過註冊：先確認該 Machine 是這台主機（同一個
   MAC，或 MAAS 沒記錄網卡時同一個 hostname），以 `maas-run-scripts get-machine-token` 取得它的 credentials 重新回報，
   並做同樣的位址檢查，用來補上當初沒記到的位址；加上 `--configure-bmc` 時接著設定 BMC。

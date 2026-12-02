@@ -303,7 +303,7 @@ func toDomainMachine(m *machineJSON) *provisioningdomain.Machine {
 		Locked:              m.Locked,
 		CommissioningStatus: m.CommissioningStatusName,
 		TestingStatus:       m.TestingStatusName,
-		IPAddresses:         m.IPAddresses,
+		IPAddresses:         nicAddressesFirst(m),
 		Tags:                m.TagNames,
 	}
 
@@ -354,6 +354,46 @@ func toDomainMachine(m *machineJSON) *provisioningdomain.Machine {
 	}
 
 	return machine
+}
+
+// nicAddressesFirst returns the machine's addresses with the ones on an interface that has a
+// hardware identity (hasHardwareIdentity: a NIC MAAS knows the vendor of, or a bond, VLAN, or bridge
+// built on one) before the rest, keeping MAAS's order within each group. The first address is the
+// one automation connects to (serverdomain.Server.PrimaryAddress), and on a host enrolled with its
+// existing OS MAAS lists host-internal bridges (docker0, a libvirt network) in any position, first
+// included, and may even make one the boot interface. Without vendor data for any interface the
+// order stays MAAS's.
+func nicAddressesFirst(m *machineJSON) []string {
+	byName := make(map[string]interfaceJSON, len(m.InterfaceSet))
+	for _, iface := range m.InterfaceSet {
+		byName[iface.Name] = iface
+	}
+	onNIC := map[string]bool{}
+	for _, iface := range m.InterfaceSet {
+		if !hasHardwareIdentity(iface, byName, map[string]bool{}) {
+			continue
+		}
+		for _, link := range iface.Links {
+			if link.IPAddress != "" {
+				onNIC[link.IPAddress] = true
+			}
+		}
+	}
+	if len(onNIC) == 0 {
+		return m.IPAddresses
+	}
+	ordered := make([]string, 0, len(m.IPAddresses))
+	for _, address := range m.IPAddresses {
+		if onNIC[address] {
+			ordered = append(ordered, address)
+		}
+	}
+	for _, address := range m.IPAddresses {
+		if !onNIC[address] {
+			ordered = append(ordered, address)
+		}
+	}
+	return ordered
 }
 
 // uefiLayoutWithoutESPReason explains InspectionRequired for a UEFI machine whose layout lacks

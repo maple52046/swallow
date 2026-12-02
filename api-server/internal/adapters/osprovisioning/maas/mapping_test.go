@@ -124,3 +124,59 @@ func TestToDomainMachine_CarriesTheProviderKernelLabel(t *testing.T) {
 		t.Errorf("got %q, want ga-24.04", got)
 	}
 }
+
+// A machine's addresses list the ones on a NIC first (MAAS knows its vendor, or the interface is built
+// on such a NIC), so a host enrolled with its existing OS whose Docker bridge MAAS lists first is
+// reached at its NIC; without vendor data the order stays MAAS's.
+func TestToDomainMachineListsNICAddressesFirst(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		want []string
+	}{
+		{
+			name: "a bridge MAAS lists first and marks as boot",
+			body: `{"system_id":"abc","ip_addresses":["172.17.0.1","10.95.37.165","192.168.122.1"],
+				"boot_interface":{"id":1,"name":"docker0"},
+				"interface_set":[
+					{"id":1,"name":"docker0","links":[{"ip_address":"172.17.0.1"}]},
+					{"id":2,"name":"eno1","vendor":"Intel Corporation","links":[{"ip_address":"10.95.37.165"}]},
+					{"id":3,"name":"virbr0","links":[{"ip_address":"192.168.122.1"}]}]}`,
+			want: []string{"10.95.37.165", "172.17.0.1", "192.168.122.1"},
+		},
+		{
+			name: "a bridge built on a NIC counts as the NIC",
+			body: `{"system_id":"abc","ip_addresses":["172.17.0.1","10.0.0.5"],
+				"interface_set":[
+					{"id":1,"name":"docker0","links":[{"ip_address":"172.17.0.1"}]},
+					{"id":2,"name":"eth0","vendor":"Red Hat, Inc.","links":[]},
+					{"id":3,"name":"br0","parents":["eth0"],"links":[{"ip_address":"10.0.0.5"}]}]}`,
+			want: []string{"10.0.0.5", "172.17.0.1"},
+		},
+		{
+			name: "no vendor data",
+			body: `{"system_id":"abc","ip_addresses":["172.17.0.1","10.0.0.5"],
+				"interface_set":[
+					{"id":1,"name":"docker0","links":[{"ip_address":"172.17.0.1"}]},
+					{"id":2,"name":"eth0","links":[{"ip_address":"10.0.0.5"}]}]}`,
+			want: []string{"172.17.0.1", "10.0.0.5"},
+		},
+	}
+	for _, tc := range cases {
+		var parsed machineJSON
+		if err := json.Unmarshal([]byte(tc.body), &parsed); err != nil {
+			t.Fatalf("%s: unmarshal: %v", tc.name, err)
+		}
+		got := toDomainMachine(&parsed).IPAddresses
+		if len(got) != len(tc.want) {
+			t.Errorf("%s: IPAddresses = %v, want %v", tc.name, got, tc.want)
+			continue
+		}
+		for i := range got {
+			if got[i] != tc.want[i] {
+				t.Errorf("%s: IPAddresses = %v, want %v", tc.name, got, tc.want)
+				break
+			}
+		}
+	}
+}
