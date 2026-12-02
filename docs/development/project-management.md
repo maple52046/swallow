@@ -44,8 +44,8 @@ Each kind of record has exactly one home (see Tools and Platforms).
 | Record | Rule |
 | --- | --- |
 | Work items | Work that is decided. Status, priority, and owner live only here |
-| Ideas | Directions, proposals, and meeting notes. Original words first, then the PM's reading; no work item until decided |
-| Decisions | One "Decision record" per decision: who, when, what, quoting the original words |
+| Ideas | Directions, proposals, and meeting notes: the core sentences that state the idea, then the PM's reading; no work item until decided |
+| Decisions | One "Decision record" per decision: who, when, what; quote one sentence only when its wording carries authority (granting authority, setting scope, deciding whether to do something) |
 | Project overview | Core goal, core spirit, current state, themes, next release. Drafted for the decision maker to revise; the agreed summary is kept at the tracker's entry point |
 | Progress report | Progress over a date range: done, in progress, blocked or waiting for a decision, new problems, next; plus on track, at risk, or off track, and the changes with no tracked item |
 | PM working notes | The PM's own pending actions and cached IDs. Not a record; not shown to others |
@@ -94,7 +94,7 @@ responsible agent agree what to do; work dropped in that discussion leaves no re
 
 | When | Responsible agent | PM |
 | --- | --- | --- |
-| Start | Claims the item, or opens one with content only: title, agreed scope, Bill's original words (quoted first), acceptance criteria. Sets In progress, names itself as executor, sends the start signal with the item link, and starts without waiting | Completes the project-wide settings: deduplicate, type, area, theme, size, release, requester; checks conflicts and dependencies with work in progress and overturned decisions. Says something only when something is wrong, and then to Bill |
+| Start | Claims the item, or opens one with content only: title, agreed scope, and acceptance criteria, written as conclusions. Sets In progress, names itself as executor, sends the start signal with the item link, and starts without waiting | Completes the project-wide settings: deduplicate, type, area, theme, size, release, requester; checks conflicts and dependencies with work in progress and overturned decisions. Says something only when something is wrong, and then to Bill |
 | During | Comments on its own item: conclusions of discussions and Bill's words, newly found needs or problems. Links its outputs (branches, pull requests, documents) | Does not take part |
 | End | Writes an end summary on the item (done, result, blockers) and sets In review (waiting for Bill's review and acceptance) or Blocked (with what it waits for); neither sends a message. Sends the closure signal only when Bill has accepted the work and it is integrated, or Bill says it can close | On the closure signal or when reconciliation finds the work integrated: sets Done and handles the wider effects (unblocks waiting work, updates the release, opens items for the needs and problems named on the item) |
 
@@ -155,12 +155,13 @@ Authority history:
 | PM working notes | The PM agent's notes in the Cursor Project store (`internal/`) |
 | PM identity | Bill's classic personal access token (`repo`, `project`, `read:org`) in a `gh` config directory of its own on the PM's host (the path is in the PM's notes), never a developer's own login. Everything the PM writes ends with the line `— PM bot (manage-project)`. The token expires about 2027-02-27: on an authentication error, stop and tell Bill; mention the expiry in a report when it is near |
 | Agent signatures | Every agent that writes to GitHub under Bill's account ends what it writes with a line naming itself, so readers can tell it from Bill |
-| Language | Titles and bodies in English; original words are quoted as given |
+| Language | Titles and bodies in English. Bill's words are written as conclusions, not pasted from the conversation; the one sentence a decision record quotes stays as said. Messages between agents may carry his full words |
 | PM agent platform | A long-lived agent in the Cursor Project "swallow", running on a self-hosted worker |
 | Responsible agents' identity | Bill's own `gh` login on the machine where the agent works, with the signature line above. Where that machine has no login, the agent sends the content to the PM, which writes it and asks Bill to set up the login |
 | Responsible agent platforms | Cursor workers the coordinator delegates to, the contractors they run (Claude Code, Codex), and Claude Code or Codex used directly |
 | Signals | Within Cursor: the responsible agent sends its start or closure signal (item link) to the coordinator, which forwards it to the PM unchanged |
 | Handoff | Within Cursor: the PM sends the coordinator an issue link for work ready to start. Across platforms: the Ready issue is the brief |
 
-Records in Issues and Discussions are public, including quoted original words. Keep secrets and private details out
-of them.
+Records in Issues and Discussions are public. Keep secrets and private details out
+of them. Records written before 2026-12-02 that paste conversation fragments are rewritten as conclusions when their
+item or pull request is next worked on.

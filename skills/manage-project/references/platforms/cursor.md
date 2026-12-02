@@ -20,7 +20,6 @@ the credentials and run this skill, it can hold the role itself; the start and c
 
 - A worker's `SendToAgent` reaches only its parent coordinator. A responsible agent's start and closure signals reach a
   dedicated PM through the coordinator; the coordinator forwards them as they are.
-- Every message starts a turn for the receiver; send only signals, decisions, and changes to dispatched work.
 - When a turn began with the coordinator's message and the worker sends nothing, its final output goes back to the
   coordinator automatically; other turns notify no one when they end.
 - The coordinator cannot see a worker's context: messages carry background, original words, links, the request, and
@@ -41,7 +40,7 @@ the credentials and run this skill, it can hold the role itself; the start and c
 - <The coordinator | PM agent NAME> holds the PM role and follows the manage-project skill.
 - Responsible agents open or claim their item, keep it updated, and send a start signal when work starts and a closure
   signal when it closes; the coordinator forwards both to the PM unchanged.
-- The coordinator tells the PM what records cannot show: requests or decisions the developer gave it directly (with the
+- The coordinator tells the PM what records cannot show: requests or decisions a person gave it directly (with the
   words), and work that has no record yet.
 ```
 
@@ -54,13 +53,18 @@ read known keys; to migrate existing work, ask the coordinator for the task list
 
 - `ManagePullRequest` depends on the user's pull request settings and may answer that the user must create the pull
   request; ask the user to change the setting.
-- A worker can push only branches it created, named by the run's prefix and suffix rule. Do not prepare branches for
-  another agent to commit to.
+- A worker can push only branches it created, named by the run's prefix and suffix rule, so a branch prepared for
+  another agent to commit to cannot be used; hand over a description or a merged change instead.
 
 ## Asking the user
 
 Write background and steps before `AskQuestion`; the user may close it unanswered (treat as "not decided yet"). Write
 non-ASCII text directly: questions written with `\u` escape sequences may be rejected as placeholders.
+
+## Visibility of agents
+
+`run-info` may show `visibility: team`, yet other people (even the owner) may be unable to open an agent's link. Do not
+promise that collaborators can reach an agent directly; they reach the PM through the records or the coordinator.
 
 ## Reading other agents
 
