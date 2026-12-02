@@ -2,7 +2,6 @@
 
 The skeleton of a project's PM policy. Fill every part from the survey in `skills/manage-project/references/onboarding.md`; the
 example values are illustrations, not defaults. Write the policy in the language of the project's agent documents.
-Everything before the last section is free of tool names.
 
 ---
 
@@ -30,13 +29,15 @@ decision maker's approval; the PM proposes them.>
 | Record | Rule | Visibility |
 | --- | --- | --- |
 | Work items | Decided work; status, priority, owner live only here | <who can see> |
-| Ideas | Original words first, then the PM's reading; no work item until decided | |
-| Decisions | One "Decision record" per decision, quoting the original words | |
+| Ideas | The decision maker's core sentences, then the PM's reading; no work item until decided | |
+| Decisions | One "Decision record" per decision; quote one sentence when its wording carries authority | |
 | Project overview | Drafted for the decision maker to revise; agreed summary at the tracker's entry point | |
 | Status reports | <when: on request at the given scope, or a period the decision maker asked for> | |
 | PM notes | Pending actions and cached IDs; not a record | |
 
-Record language: <language>; original words are quoted as said. Never write: <internal hosts, paths, private details>.
+Record language: <language>. Quoting scope: <default: only wording that carries authority, one sentence, in decision
+records; everything else as conclusions>. Never write: <machine IPs and hostnames, accounts, file paths, internal
+identities>.
 
 Relation to the project's existing documents: <for example, architecture decisions stay in their own records; plans
 are read, not edited>.
@@ -60,7 +61,8 @@ Classifications: types <...>; areas <...>; themes <agreed later>; size <...> as 
 | --- | --- |
 | <...> | <...> |
 
-Responsible agents may write: <comments on their own item, its status except done, links to outputs>.
+Responsible agents may write: <comments on their own item, its status except done, links to outputs; or "proxy mode:
+they send content and signals to the PM, who writes them">.
 
 Authority history: <date>: initial grant.
 

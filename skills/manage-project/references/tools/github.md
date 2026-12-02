@@ -3,6 +3,10 @@
 How to carry out the methods on github.com: a Project as the tracker, Issues for work items, Discussions for ideas.
 Facts checked in November 2026; re-check anything that fails.
 
+Read by task: maintaining your own item needs "Running commands as the identity" (under Identities), Daily commands,
+and Gotchas; drafting the policy's bindings adds the mapping and the identity table; "Building the structure" is for
+onboarding and for reconciling statuses that automation changed.
+
 ## Mapping methods to features
 
 | Method | Feature | Notes |
@@ -19,7 +23,7 @@ Facts checked in November 2026; re-check anything that fails.
 | Releases | Milestones | Defined by contents when there is no date |
 | Status reports | Project status updates (`createProjectV2StatusUpdate`) | Private when the Project is private |
 | Project overview | A discussion draft; the agreed summary in the Project README | |
-| Closing on delivery | Closing keywords (`Closes #<n>`) in the integrating pull request, or in the commit message when changes land without pull requests | Keywords act when the change reaches the default branch; other changes write `Refs <OWNER>/<REPO>#<n>` |
+| Closing on delivery | Closing keywords (`Closes #<n>`) in the integrating pull request, or in the commit message when changes land without pull requests | Keywords act only in the repository where the change merges, when it reaches the default branch. With several repositories (for example component changes merged before a root change), only the last integrating change writes `Closes`; earlier ones write `Refs <OWNER>/<REPO>#<n>`. A link added in a comment never closes anything |
 
 ## Identities
 
@@ -38,9 +42,11 @@ Suggestions: an organization with collaborators, a GitHub App; a user-owned repo
 (`repo` covers issues, pull requests, and Discussions; `project` covers Projects; `read:org` lets `gh` log in), from the
 owner's account with a marker on every write, or from a dedicated account when others must tell the writers apart.
 
-Running commands as the identity, never as a developer's own login:
+### Running commands as the identity
 
-- **PAT:** log in once into a separate config directory, file storage so it cannot overwrite the developer's keyring
+Run every command as the policy's identity, never as a person's own login:
+
+- **PAT:** log in once into a separate config directory, file storage so it cannot overwrite the person's keyring
   entry for the same account:
   `GH_CONFIG_DIR=<DIR> gh auth login --hostname github.com --insecure-storage --with-token < <TOKEN_FILE>`; then delete
   the token file. Run commands as `GH_CONFIG_DIR=<DIR> gh ...` or `export GH_CONFIG_DIR=<DIR>` first.
@@ -53,8 +59,6 @@ Check the identity (`gh api user --jq .login`, `gh auth status` for scopes) befo
 exist: a token without `project` scope sees no Projects.
 
 ## Building the structure
-
-Plan, check what exists, create, then query to verify. Reuse existing objects.
 
 ```sh
 gh project list --owner <OWNER> --format json                   # existing Projects (needs project scope)
@@ -89,8 +93,10 @@ gh api graphql -f query='{user(login:"<OWNER>"){projectV2(number:<N>){workflows(
 ```
 
 Changing a workflow's target needs a person in the web interface; open that as a work item with options (leave as is
-and let reconciliation cover it; the person retargets it; delete with approval). With auto-close on, setting Done
-closes the issue.
+and let reconciliation cover it; the person retargets it; delete with approval). Enabled workflows can overwrite
+statuses (for example "pull request linked" sets an item back to in progress while the pull request is open);
+reconciliation corrects them. With auto-close on, setting Done closes the issue, so set Done on a backfilled item only
+after its change has merged.
 
 ## Daily commands
 

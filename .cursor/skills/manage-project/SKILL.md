@@ -1,11 +1,12 @@
 ---
 name: manage-project
 description: >-
-  Do swallow's project management work under docs/development/project-management.md: propose or change the policy,
-  build the tracking structure, record requests and ideas, open or claim the item when tracked work starts and send
-  the start signal, record the end of work and the closure signal, reconcile the tracker, plan themes and releases,
-  write decision records, report status on request, and hand over. Used by the PM and by the agent responsible for
-  one piece of tracked work. Do not use for writing code, reviewing diffs, merging, releasing, or deploying.
+  Do swallow's project management work under docs/development/project-management.md: set up or change the policy,
+  take in requests and ideas, keep a tracked item current from the start of work to its closure, reconcile the
+  tracker, plan themes and releases, record decisions, report status, and hand over. Use when you are about to start,
+  or have just finished, a piece of tracked work in swallow; when the PM is woken or receives a start or closure
+  signal; or when someone asks to record or triage work, sync the board, check what is blocked, or summarise status.
+  Do not use for the work itself (writing code, reviewing diffs, merging, releasing, deploying).
 ---
 
 # manage-project
