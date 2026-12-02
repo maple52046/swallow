@@ -214,12 +214,15 @@ authority) is `docs/development/project-management.md`.
 
 - The agent acting as swallow's PM follows `skills/manage-project/SKILL.md`. It
   may read `docs/plans/` to draft the project overview and themes.
-- Other agents: when you start, finish, or block on tracked work, update its
-  issue. Deliver a change for review as a pull request to `dev` that says
-  `Closes #<n>` for the item it completes. When you receive a request that is
-  not tracked yet, pass it to the PM (through the Cursor Project's coordinator,
-  or as a new issue) with the requester and the original words, instead of
-  tracking it elsewhere.
+- The agent responsible for a piece of work also follows
+  `skills/manage-project/SKILL.md` (its tasks for the responsible agent): when
+  the work starts, open or claim its issue and send the start signal; during
+  the work, comment on that issue; at the end, write a summary and set its
+  status; when it closes, send the closure signal. Deliver a change for review
+  as a pull request to `dev` that says `Closes #<n>` for the item it completes.
+  When you receive a request that is not tracked yet, pass it to the PM
+  (through the Cursor Project's coordinator) with the requester and the
+  original words, instead of tracking it elsewhere.
 - Anything an agent writes to GitHub under Bill's account ends with a line
   naming the agent, so readers can tell it from Bill.
 
