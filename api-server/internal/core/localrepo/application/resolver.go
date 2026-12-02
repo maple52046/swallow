@@ -27,6 +27,11 @@ const (
 	artifactsFromCache           = "cache"
 )
 
+// aptFromHost is the "apt" of the value a host that keeps its own package sources uses: its own apt
+// sources stay as they are, and only the deb sources the run's module declares are added, from
+// their upstreams.
+const aptFromHost = "host"
+
 // Resolver resolves, at automation acceptance, where a Site's hosts fetch their artifacts. It reads
 // only the store (the spec and the status the controller recorded) and never calls the provider, so
 // accepting a deployment does not depend on the provider answering.
@@ -43,7 +48,9 @@ func NewResolver(integrations sitedomain.IntegrationRepository, records localrep
 }
 
 // ArtifactVars returns the trusted extra vars a playbook that fetches artifacts needs,
-// {ArtifactsVarName: value}, where value is:
+// {ArtifactsVarName: value}. hostManaged has an entry for every target of the run, keyed by Server
+// ID, true for a host that keeps its own package sources; moduleID is the module that owns the
+// playbook ("" for a shared playbook). value is:
 //
 //	source:           "local_repository", "upstream", or "cache"
 //	apt:              where apt fetches from, "local_repository" or "upstream"
@@ -57,23 +64,52 @@ func NewResolver(integrations sitedomain.IntegrationRepository, records localrep
 //	                  from it, "" otherwise
 //	files:            {declared path: the URL to fetch it from}
 //	images:           {declared reference: the reference to pull}
+//	host_managed_servers: the IDs of the targets that keep their own package sources, sorted
+//	host_managed:     the value those targets use instead (see hostManagedValue)
 //
-// The spec's mode decides. In offline mode the Site gets "local_repository": every effective deb
+// The top-level keys are for the targets whose sources follow the Site, and the spec's mode decides
+// them. In offline mode the Site gets "local_repository": every effective deb
 // source at the provider's address and every file and image through the provider. In cache mode it
 // gets "cache": what the recorded status says the provider serves goes through it, the rest comes
 // from the modules' declarations (see cacheValue). A Site in either mode whose Local Repository is
 // not ready (View.Ready) is ErrLocalRepositoryUnavailable, wrapped with what to enable, fix, or wait
 // for; neither mode falls back to the upstreams for what the Site chose to fetch from the Local
 // Repository. A Site in upstream mode, one without a repository Integration included, gets
-// "upstream": the modules' own declarations, so the user's sources play no part. Every key is
-// present and a kind nothing serves is empty. Store failures pass through.
-func (r *Resolver) ArtifactVars(ctx context.Context, siteID string) (map[string]any, error) {
+// "upstream": the modules' own declarations, so the user's sources play no part. When every target
+// keeps its own package sources, nothing follows the Site: the top level is the upstream value and
+// the Site's Local Repository is neither read nor in the way. Every key is present and a kind
+// nothing serves is empty. Store failures pass through.
+func (r *Resolver) ArtifactVars(ctx context.Context, siteID, moduleID string, hostManaged map[string]bool) (map[string]any, error) {
+	servers := []string{}
+	followsSite := false
+	for serverID, keepsOwn := range hostManaged {
+		if keepsOwn {
+			servers = append(servers, serverID)
+		} else {
+			followsSite = true
+		}
+	}
+	slices.Sort(servers)
+	value := upstreamValue(Effective(r.modules, nil))
+	if followsSite {
+		var err error
+		if value, err = r.siteValue(ctx, siteID); err != nil {
+			return nil, err
+		}
+	}
+	value["host_managed_servers"] = servers
+	value["host_managed"] = r.hostManagedValue(moduleID)
+	return map[string]any{ArtifactsVarName: value}, nil
+}
+
+// siteValue is the value of the hosts whose package sources follow the Site, decided by its mode.
+func (r *Resolver) siteValue(ctx context.Context, siteID string) (map[string]any, error) {
 	integration, err := repositoryIntegration(ctx, r.integrations, siteID)
 	if err != nil {
 		return nil, err
 	}
 	if integration == nil {
-		return map[string]any{ArtifactsVarName: upstreamValue(Effective(r.modules, nil))}, nil
+		return upstreamValue(Effective(r.modules, nil)), nil
 	}
 	record, err := r.records.Get(ctx, siteID)
 	if errors.Is(err, localrepodomain.ErrLocalRepositoryNotFound) {
@@ -83,16 +119,36 @@ func (r *Resolver) ArtifactVars(ctx context.Context, siteID string) (map[string]
 		return nil, err
 	}
 	if record == nil || !record.Spec.Mode.Converges() {
-		return map[string]any{ArtifactsVarName: upstreamValue(Effective(r.modules, nil))}, nil
+		return upstreamValue(Effective(r.modules, nil)), nil
 	}
 	view := buildView(siteID, integration, record, Effective(r.modules, record.Spec.Sources))
 	if !view.Ready {
 		return nil, fmt.Errorf("%w: %s", localrepodomain.ErrLocalRepositoryUnavailable, view.NotReadyMessage())
 	}
 	if view.Spec.Mode == localrepodomain.ModeCache {
-		return map[string]any{ArtifactsVarName: cacheValue(view, Effective(r.modules, nil))}, nil
+		return cacheValue(view, Effective(r.modules, nil)), nil
 	}
-	return map[string]any{ArtifactsVarName: localRepositoryValue(view)}, nil
+	return localRepositoryValue(view), nil
+}
+
+// hostManagedValue is the value of a host that keeps its own package sources, whatever the Site's
+// mode: every file and image from its upstream, no Python index, no registry, and apt "host". deb
+// lists only the deb sources moduleID declares, at their upstreams with their signing keys, so a
+// run adds the third-party repositories it installs from and nothing else (none for a shared
+// playbook); deb_declared lists every module's declared deb source, which lets the host keep one an
+// earlier run added for software it installed.
+func (r *Resolver) hostManagedValue(moduleID string) map[string]any {
+	value := upstreamValue(Effective(r.modules, nil))
+	value["apt"] = aptFromHost
+	value["deb_declared"] = value["deb"]
+	var own []localrepodomain.ModuleDeclaration
+	for _, module := range r.modules {
+		if moduleID != "" && module.ModuleID == moduleID {
+			own = append(own, module)
+		}
+	}
+	value["deb"] = upstreamValue(Effective(own, nil))["deb"]
+	return value
 }
 
 // localRepositoryValue shapes a ready offline view's endpoints: every artifact through the Local

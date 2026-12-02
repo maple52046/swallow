@@ -322,6 +322,7 @@ type slurmTestCatalog struct{}
 
 func (slurmTestCatalog) Resolve(name string) (string, error) { return name + ".yml", nil }
 func (slurmTestCatalog) FetchesArtifacts(string) bool        { return false }
+func (slurmTestCatalog) Module(string) string                { return "" }
 
 // slurmCompositionLauncher is a launcher over deployed test Servers (GPUs on gpus) that knows the
 // installation's monitoring addresses.

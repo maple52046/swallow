@@ -62,3 +62,19 @@ func TestManifestCatalogRefusesUnknownKeys(t *testing.T) {
 		})
 	}
 }
+
+// Module names the module a shipped playbook belongs to, which decides the deb sources a host that
+// keeps its own package sources is given; a shared playbook and an unlisted name belong to none.
+func TestManifestCatalogNamesThePlaybooksModule(t *testing.T) {
+	catalog, err := LoadManifestCatalog(filepath.Join(modulesRoot, "manifest.json"), modulesRoot)
+	if err != nil {
+		t.Fatalf("LoadManifestCatalog: %v", err)
+	}
+	for name, want := range map[string]string{
+		"deploy-docker-ce": "docker-ce", "deploy-kubernetes": "kubernetes", "configure-ntp": "", "unlisted": "",
+	} {
+		if got := catalog.Module(name); got != want {
+			t.Errorf("Module(%q) = %q, want %q", name, got, want)
+		}
+	}
+}

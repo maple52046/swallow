@@ -134,8 +134,11 @@ with one Site opens it directly.
   accepted once it serves everything). Until someone changes it, deployments use
   the upstream sources. Choosing another option asks you to confirm first;
   deployments already accepted keep the source they were accepted with, and you
-  can switch back at any time. If someone else changed the repository after the
-  page read it, nothing is saved and the page shows the current choice. A source
+  can switch back at any time. A Server added with its own OS keeps its own
+  package sources and fetches from the upstream sources whichever option you
+  choose, until swallow deploys an OS on it. If someone else changed the
+  repository after the page read it, nothing is saved and the page shows the
+  current choice. A source
   whose resync runs reads **Still serving its last sync**, because Servers keep
   getting its previous synchronization meanwhile.
 - While deployments use this repository, the status block says whether

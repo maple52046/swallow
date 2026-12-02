@@ -368,8 +368,8 @@ func TestArtifactPlaybooksConfigureTheirContainerRuntime(t *testing.T) {
 	}
 
 	defaults := readRoleDefaults(t, "grafana")
-	if got := fmt.Sprint(defaults["grafana_image"]); !strings.HasPrefix(got, "{{ swallow_artifacts.images[grafana_image_reference]") {
-		t.Errorf("grafana_image = %s, want the reference to pull from swallow_artifacts.images[grafana_image_reference]", got)
+	if got := fmt.Sprint(defaults["grafana_image"]); !strings.HasPrefix(got, "{{ host_artifacts.images[grafana_image_reference]") {
+		t.Errorf("grafana_image = %s, want the reference to pull from host_artifacts.images[grafana_image_reference]", got)
 	}
 	version := grafanaDefaultVersion.FindStringSubmatch(fmt.Sprint(defaults["grafana_version"]))
 	if version == nil {
@@ -438,9 +438,10 @@ var internetURLAllowlist = map[string]map[string]string{
 // downloadNotYet are the roles whose get_url tasks may still download from elsewhere, with the reason.
 var downloadNotYet = map[string]string{"prometheus": fetchesArtifactsNotYet["deploy-prometheus"]}
 
-// declaredFileURL is how a role downloads a declared file: by its declared path in
-// swallow_artifacts.files, which maps it to the Local Repository or the file's upstream URL.
-const declaredFileURL = "{{ swallow_artifacts.files["
+// declaredFileURL is how a role downloads a declared file: by its declared path in this host's
+// artifact sources (host_artifacts.files, which the host_artifacts role chooses from
+// swallow_artifacts), which map it to the Local Repository or the file's upstream URL.
+const declaredFileURL = "{{ host_artifacts.files["
 
 // signingKeyURL is the one download artifact_sources makes: the signing key a module declares for
 // its upstream deb source, verified against the declared fingerprint before apt trusts it.
@@ -469,7 +470,8 @@ func bundlePath(module, path string) string {
 
 // A host fetches only what swallow declares, from where its run's artifact sources say: no shipped
 // role or playbook writes a literal internet URL outside a comment, and every download takes its
-// URL from swallow_artifacts.files (artifact_sources downloads only the declared signing keys). The
+// URL from this host's host_artifacts.files (artifact_sources downloads only the
+// declared signing keys). The
 // allowlist names what remains and why; an entry that no longer matches fails too, so it is
 // removed when its URL goes.
 func TestShippedContentFetchesOnlyDeclaredArtifacts(t *testing.T) {
@@ -666,6 +668,27 @@ func TestPinnedFilesAreDeclaredModuleArtifacts(t *testing.T) {
 	for _, role := range []string{"k0s_binary", "helm", "device_metrics_exporter", "omnistat", "victoriametrics", "python_toolchain", "amd_gpu_stress"} {
 		if !found[role] {
 			t.Errorf("role %s pins no file (path and sha256 in its defaults); the declaration check would miss it", role)
+		}
+	}
+}
+
+// runArtifactsKey matches content that reads the run's swallow_artifacts by key.
+var runArtifactsKey = regexp.MustCompile(`swallow_artifacts\s*(\.|\[)`)
+
+// hostArtifactsRole is the shared role that chooses each host's artifact sources from the run's.
+const hostArtifactsRole = "host_artifacts"
+
+// swallow_artifacts is the same for every host of a run, while a host that keeps its own package
+// sources fetches from elsewhere than the rest; only host_artifacts reads it, choosing each host's
+// value, and every other role and playbook, artifact_sources included, reads that choice.
+func TestOnlyHostArtifactsReadsTheRunsArtifacts(t *testing.T) {
+	for _, line := range shippedContentLines(t) {
+		if line.role == hostArtifactsRole {
+			continue
+		}
+		if runArtifactsKey.MatchString(line.text) {
+			t.Errorf("%s:%d reads swallow_artifacts; read this host's host_artifacts, which the %s role chooses",
+				line.file, line.number, hostArtifactsRole)
 		}
 	}
 }

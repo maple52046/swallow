@@ -13,16 +13,28 @@ import (
 	workflowdomain "github.com/maple52046/swallow/internal/core/workflow/domain"
 )
 
-// artifactTestServers finds every id as a deployed Server of site-1.
+// artifactTestServers finds every id as a deployed Server of site-1. An id starting with "imported"
+// was imported with its OS; "imported-redeployed" has since had an OS deployed by swallow, and
+// "imported-ready" has no OS now.
 type artifactTestServers struct {
 	serverdomain.ServerRepository
 }
 
 func (artifactTestServers) FindByID(_ context.Context, id string) (*serverdomain.Server, error) {
-	return &serverdomain.Server{
+	server := &serverdomain.Server{
 		ID: id, Source: serverdomain.Source{SiteID: "site-1", IntegrationID: "maas-1"},
 		Observed: serverdomain.Observed{Hostname: id}, Provisioning: &serverdomain.ProvisioningStatus{State: "deployed"},
-	}, nil
+	}
+	if strings.HasPrefix(id, "imported") {
+		server.Origin = serverdomain.OriginImported
+	}
+	switch id {
+	case "imported-redeployed":
+		server.Deployment = &serverdomain.DeploymentStatus{State: serverdomain.DeploymentSucceeded}
+	case "imported-ready":
+		server.Provisioning.State = "ready"
+	}
+	return server, nil
 }
 
 // artifactTestAutomation answers every Site with a runnable configuration.
@@ -46,19 +58,32 @@ func (c artifactTestCatalog) FetchesArtifacts(name string) bool {
 	return c.fetches[name]
 }
 
+// Module names the kubernetes module as the owner of deploy-kubernetes; the rest are shared.
+func (artifactTestCatalog) Module(name string) string {
+	if name == "deploy-kubernetes" {
+		return "kubernetes"
+	}
+	return ""
+}
+
 type artifactTestUnlocked struct{}
 
 func (artifactTestUnlocked) RequireUnlocked(context.Context, []string) error { return nil }
 
-// fakeArtifactVars answers with vars, or err, and records the Sites it was asked for.
+// fakeArtifactVars answers with vars, or err, and records the Sites, modules, and targets it was
+// asked for.
 type fakeArtifactVars struct {
-	vars  map[string]any
-	err   error
-	sites []string
+	vars        map[string]any
+	err         error
+	sites       []string
+	modules     []string
+	hostManaged map[string]bool
 }
 
-func (f *fakeArtifactVars) ArtifactVars(_ context.Context, siteID string) (map[string]any, error) {
+func (f *fakeArtifactVars) ArtifactVars(_ context.Context, siteID, moduleID string, hostManaged map[string]bool) (map[string]any, error) {
 	f.sites = append(f.sites, siteID)
+	f.modules = append(f.modules, moduleID)
+	f.hostManaged = hostManaged
 	return f.vars, f.err
 }
 
@@ -107,6 +132,29 @@ func TestPrepareAnsibleStepInjectsTheArtifactVars(t *testing.T) {
 				t.Errorf("unmarked playbook: vars %v, resolver asked for %v; want neither", prepared.ExtraVars, resolver.sites)
 			}
 		})
+	}
+}
+
+// The resolver learns the playbook's module and, for every target, whether it keeps its own package
+// sources: a deployed Server that still runs the OS it was imported with does; one swallow has
+// deployed an OS on, one this Workflow deploys first, and one swallow installed do not.
+func TestAnsibleAcceptanceTellsTheResolverWhichTargetsKeepTheirPackageSources(t *testing.T) {
+	resolver := &fakeArtifactVars{vars: map[string]any{"swallow_artifacts": map[string]any{"source": "cache"}}}
+	service := newArtifactTestExecutionService(resolver)
+	input := CreateExecutionInput{
+		Kind:            string(workflowdomain.WorkflowKindCustom),
+		TargetServerIDs: []string{"imported-1", "imported-redeployed", "imported-ready", "server-1"},
+		PlaybookName:    "deploy-kubernetes",
+	}
+	if _, err := service.PrepareAnsibleStep(context.Background(), input, "op-1", true); err != nil {
+		t.Fatalf("PrepareAnsibleStep: %v", err)
+	}
+	want := map[string]bool{"imported-1": true, "imported-redeployed": false, "imported-ready": false, "server-1": false}
+	if !reflect.DeepEqual(resolver.hostManaged, want) {
+		t.Errorf("resolver told hostManaged = %v, want %v", resolver.hostManaged, want)
+	}
+	if !reflect.DeepEqual(resolver.modules, []string{"kubernetes"}) {
+		t.Errorf("resolver told modules %v, want the playbook's module [kubernetes]", resolver.modules)
 	}
 }
 

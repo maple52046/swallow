@@ -1,25 +1,18 @@
 ---
-# Point this host at where its run's artifacts come from (defaults/main.yml). Idempotent whichever
-# way each channel points: a converged host reruns with no changes, although the package index is
-# refreshed on every run.
+# Point this host at where its artifacts come from (defaults/main.yml), or, on a host that keeps its
+# own package sources, undo what earlier runs pointed elsewhere. Idempotent whichever way each
+# channel points: a converged host reruns with no changes, although the package index is refreshed
+# on every run.
 
-- name: Refuse a run without its artifact sources
-  ansible.builtin.fail:
-    msg: >-
-      [artifact_sources_missing] This playbook installs and downloads only what swallow declares,
-      from the sources the run carries, but the run has no swallow_artifacts with a source of
-      local_repository, upstream, or cache and an apt source of local_repository or upstream. Start
-      the Workflow again so swallow hands the run its Site's artifact sources.
-  when: >-
-    swallow_artifacts is not defined or swallow_artifacts is not mapping or
-    (swallow_artifacts.source | default('')) not in ['local_repository', 'upstream', 'cache'] or
-    (swallow_artifacts.apt | default(swallow_artifacts.source | default(''))) not in ['local_repository', 'upstream']
+- name: Choose this host's artifact sources
+  ansible.builtin.include_role:
+    name: host_artifacts
 
-- name: Read where each channel of the run fetches from
+- name: Read where each channel of this host fetches from
   ansible.builtin.set_fact:
-    artifact_sources_apt_from: "{{ swallow_artifacts.apt | default(swallow_artifacts.source) }}"
-    artifact_sources_python_index: "{{ swallow_artifacts.python_index | default('') }}"
-    artifact_sources_registry: "{{ swallow_artifacts.registry | default('') }}"
+    artifact_sources_apt_from: "{{ host_artifacts.apt | default(host_artifacts.source) }}"
+    artifact_sources_python_index: "{{ host_artifacts.python_index | default('') }}"
+    artifact_sources_registry: "{{ host_artifacts.registry | default('') }}"
 
 - name: Read the host's operating system
   ansible.builtin.setup:

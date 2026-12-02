@@ -24,7 +24,7 @@ python_toolchain_uv_home: /opt/swallow/uv
 python_toolchain_uv_link: /opt/swallow/bin/uv
 
 # The uv release swallow supplies when a host has none, by architecture: its declared path (its key
-# in swallow_artifacts.files), its SHA-256, and the directory its archive unpacks to. The slurm module
+# in host_artifacts.files), its SHA-256, and the directory its archive unpacks to. The slurm module
 # declares the same file artifact, which a content test keeps in step. The pin only decides what
 # swallow supplies; any uv a host already has satisfies a role.
 python_toolchain_uv_releases:

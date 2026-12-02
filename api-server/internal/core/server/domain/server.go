@@ -504,6 +504,16 @@ func (s *Server) DisplayName() string {
 	return s.ID
 }
 
+// RunsImportedOS reports whether the Server still runs the OS it was imported with: it arrived with
+// an OS already installed (OriginImported) and swallow has never started an OS deployment on it,
+// which would have recorded a Deployment. Such a host belongs to whoever installed it, so swallow
+// leaves its package sources alone (local-repository.md §8.1) and installs nothing on it by itself
+// that changes how people log in (identity-and-access.md §9). Once swallow deploys an OS on it, the
+// OS is swallow's and this is false for good.
+func (s *Server) RunsImportedOS() bool {
+	return s.Origin == OriginImported && s.Deployment == nil
+}
+
 // PrimaryAddress returns the first known address, or "" when the provisioner has not
 // assigned one yet.
 func (s *Server) PrimaryAddress() string {

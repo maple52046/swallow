@@ -59,7 +59,7 @@ For glossary authoring or modification, read [`spec.md`](spec.md) before editing
 - [Server](terms/server.md): swallow's primary managed compute unit, projected from a provisioner's inventory, identified by a swallow-issued `serverId` (not by hostname or IP, which are observed and non-unique).
 - [Server Status](terms/server-status.md): Not a single value but three independent status axes — `provisioning`, `membership`, and `health` — each reported by a different system; `provisioning` and `membership` are absent until observed, while `health` (`up | down | unknown | not_applicable`) is always classified by swallow's monitoring policy.
 - [Server Lock](terms/server-lock.md): A provider-side protection that blocks Server, provisioner, and host mutations without hiding the Server or stopping monitoring.
-- [Server Origin](terms/server-origin.md): How a Server arrived — `discovered`, `enrolled`, or `imported`; display only.
+- [Server Origin](terms/server-origin.md): How a Server arrived — `discovered`, `enrolled`, or `imported`; while an `imported` Server still runs that OS, swallow leaves its package sources to the host and does not install the directory client on it by itself.
 - [Server Default User](terms/server-default-user.md): The OS account automation logs in as with the Deployment Key — set on the Server (verified, optionally installing the key with a one-time password) or else the deployed OS Image's default user; Docker CE adds it to `docker`.
 - [Server Type](terms/server-type.md): A derived classification by GPU capability — `cpu`, `amd-gpu`, or (reserved) `nvidia-gpu` — that decides which scrape jobs target a host; AMD is identified by the MAAS tag `amd-gpu`.
 - [GPU Inventory](terms/gpu-inventory.md): Provider-observed GPU groups classified as workload `compute` accelerators or non-capacity `display` controllers.
@@ -173,6 +173,7 @@ For glossary authoring or modification, read [`spec.md`](spec.md) before editing
 - [Local Repository](terms/local-repository.md): A Site's own source of every artifact a deployment installs — `deb`, `rpm` (designed in), `oci`, `python`, `file` — kept by a provider (Pulp) next to the control plane; how deployments use it is the Site's Local Repository Mode; never a silent fallback.
 - [Local Repository Mode](terms/local-repository-mode.md): How a Site's deployments use its Local Repository — `upstream | cache | offline`.
 - [Repository Source](terms/repository-source.md): One upstream a Local Repository mirrors (a declared package source) or caches (a pull-through registry host or PyPI) — `pending | syncing | ready | failed`, and served or not.
+- [Package Source Management](terms/package-source-management.md): Who decides where a Server's package manager, Python index, and registries fetch from — `swallow` (it follows the Site's mode) or `host` (a Server still running the OS it was imported with keeps its own).
 
 ### Validation
 

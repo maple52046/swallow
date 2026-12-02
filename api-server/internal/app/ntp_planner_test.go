@@ -57,6 +57,8 @@ func (ntpTestCatalog) Resolve(name string) (string, error) {
 
 func (ntpTestCatalog) FetchesArtifacts(string) bool { return false }
 
+func (ntpTestCatalog) Module(string) string { return "" }
+
 func newNTPTestPlanner(server string, deployed map[string]bool, automationDisabled bool) ntpStepPlanner {
 	operations := newTestExecutionService(
 		ntpTestServers{deployed: deployed}, ntpTestAutomation{disabled: automationDisabled}, ntpTestCatalog{}, workflowdomain.WorkflowKinds{},

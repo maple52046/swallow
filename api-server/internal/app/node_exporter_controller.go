@@ -49,8 +49,10 @@ func newNodeExporterController(deps nodeExporterControllerDeps) (*softwareapp.En
 }
 
 // newDirectoryClientController composes the directory client's EnsureController (decision 082): the
-// same policy and install path as the Node Exporter's, for the kind the Directory is read through.
-// The kind runs no exporter, so the controller acts on its Software Assignments alone.
+// same policy and install path as the Node Exporter's, for the kind the Directory is read through,
+// except that it leaves alone every Server still running the OS it was imported with, since the
+// directory client changes how people log in to the host (identity-and-access.md §9). The kind runs
+// no exporter, so the controller acts on its Software Assignments alone.
 func newDirectoryClientController(deps nodeExporterControllerDeps, statuses accessdomain.DirectoryStatusRepository) (*softwareapp.EnsureController, error) {
 	software, ok := deps.catalog.Lookup(sssd.Kind)
 	if !ok {
@@ -60,6 +62,7 @@ func newDirectoryClientController(deps nodeExporterControllerDeps, statuses acce
 		Entry: software.Entry(), Installer: deps.software, Servers: deps.servers, Assignments: deps.assignments,
 		Automation: deps.automation, Workflows: deps.workflows, Canceler: deps.canceler,
 		Scrapes: exporterScrapes{factory: deps.metrics}, Readiness: directoryReadiness{statuses: statuses},
+		SkipsImportedOS: true,
 	})
 }
 

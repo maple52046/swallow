@@ -110,7 +110,7 @@
       # download never reaches the host's uv.
       become: true
       ansible.builtin.get_url:
-        url: "{{ swallow_artifacts.files[python_toolchain_uv_release.path] }}"
+        url: "{{ host_artifacts.files[python_toolchain_uv_release.path] }}"
         checksum: "sha256:{{ python_toolchain_uv_release.sha256 }}"
         dest: "{{ python_toolchain_uv_home }}/{{ python_toolchain_uv_release.path | basename }}"
         mode: "0644"

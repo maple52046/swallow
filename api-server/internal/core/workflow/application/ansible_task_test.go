@@ -75,6 +75,7 @@ type stubCatalog struct{}
 
 func (stubCatalog) Resolve(name string) (string, error) { return "/playbooks/" + name, nil }
 func (stubCatalog) FetchesArtifacts(string) bool        { return false }
+func (stubCatalog) Module(string) string                { return "" }
 
 type stubInventory struct{}
 

@@ -323,7 +323,7 @@ func TestAMDGPUStressJudgesEachCheck(t *testing.T) {
 		resultPath := filepath.Join(dir, "result.json")
 		output, _, failed := run.run(map[string]any{
 			"swallow_result_path": resultPath, "swallow_validation_parameters": parameters,
-			"swallow_artifacts":   map[string]any{"files": artifactFiles},
+			"swallow_artifacts":   map[string]any{"source": "upstream", "apt": "upstream", "files": artifactFiles},
 			"amd_gpu_census_root": root, "amd_gpu_stress_root": root, "amd_gpu_stress_rocm": rocm,
 			"amd_gpu_stress_amd_smi": filepath.Join(run.dir, "amd-smi"), "amd_gpu_stress_dmesg": filepath.Join(run.dir, "dmesg"),
 			"amd_gpu_stress_ldd": filepath.Join(run.dir, "ldd"), "amd_gpu_stress_workdir": work,

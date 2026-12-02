@@ -123,9 +123,14 @@ type AutomationConfigurationRepository interface {
 // the artifacts its modules declare, so accepting it resolves where the Site's artifacts come from
 // and injects the trusted var that says so (refused while the Site's Local Repository serves
 // deployments and is not ready); it is false for a name the manifest does not list.
+//
+// Module returns the id of the module that owns the playbook, whose declared deb sources a host
+// that keeps its own package sources is given for the run; it is "" for a shared playbook, which
+// belongs to no module, and for a name the manifest does not list.
 type PlaybookCatalog interface {
 	Resolve(name string) (string, error)
 	FetchesArtifacts(name string) bool
+	Module(name string) string
 }
 
 // RunnerInput contains all ephemeral material required for one local run.

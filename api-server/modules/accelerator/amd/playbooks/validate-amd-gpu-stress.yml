@@ -11,13 +11,18 @@
 #
 # The run downloads the declared RVS release and rccl-tests source (swallow_artifacts.files) into a
 # private directory the helper removes; it installs nothing and changes no host setting, so it does
-# not point the host's package sources anywhere (artifact_sources). A Server without an AMD GPU skips
-# every check. Every verdict reaches the run through the shared validation_report role.
+# not point the host's package sources anywhere (artifact_sources): it only takes this host's
+# download addresses from host_artifacts. A Server without an AMD GPU skips every check. Every
+# verdict reaches the run through the shared validation_report role.
 
 - name: Stress the AMD GPUs
   hosts: all
   gather_facts: false
   tasks:
+    - name: Choose where this host's downloads come from
+      ansible.builtin.include_role:
+        name: host_artifacts
+
     - name: Count the AMD GPUs
       ansible.builtin.include_role:
         name: amd_gpu_census

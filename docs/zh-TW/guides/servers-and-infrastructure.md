@@ -45,6 +45,13 @@ Exporter，不需要額外步驟就有用量圖表（[Monitoring](monitoring.md#
 provisioner 的 API key，這是 MAAS 所需；只在可信任的主機執行，
 否則請在 MAAS 更換該 key。
 
+在 swallow 替它部署 OS 之前，這台主機仍屬於安裝它的人。swallow 在上面部署的東西不會動它自己的 package
+來源、Python index 與 container registry 設定，即使 Site 使用 [Local repository](dashboard.md#local-repository)
+也一樣：每個 artifact 都從其模組宣告的上游來源取得，swallow 只會加入你安裝的軟體所需的第三方 package 來源（例如
+安裝 Docker CE 時加入 Docker CE 的 repository）。先前的 deployment 曾把來源指向 Local repository 的主機，下一次有東西
+部署在它上面時會拿回自己的來源。swallow 也不會自行在它上面安裝 directory client（SSSD）；你仍可以從 **Software**
+安裝。
+
 swallow 中 Server 的位址，是 MAAS 記在主機網卡上的位址，而 MAAS 可能接受了第一次硬體回報卻
 沒有記下它。因此指令會確認 MAAS 記下了主機連往 MAAS 時用的位址，沒有就再回報一次；仍然沒有
 時會印出警告，並指出要檢查的 MAAS machine。已經加入卻沒有位址的主機，以同一個指令加上

@@ -229,6 +229,7 @@ type contractCatalog struct{}
 
 func (contractCatalog) Resolve(name string) (string, error) { return "playbooks/" + name, nil }
 func (contractCatalog) FetchesArtifacts(string) bool        { return false }
+func (contractCatalog) Module(string) string                { return "" }
 
 // contractRunner serves fixed retained output and per-host results for any run.
 type contractRunner struct {

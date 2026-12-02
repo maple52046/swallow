@@ -59,6 +59,12 @@ back, and decided that the choice is one of three modes.
      cannot be used (its Integration disabled, the controller's last pass stopped by the
      Integration or its provider, or its addresses not read yet).
 
+   A Server still running the OS it was imported with (enrolled with its existing OS, and no OS
+   deployment by swallow since) does not follow the mode: it belongs to whoever installed it, and the
+   Site's Local Repository may serve another OS release, so it keeps its own package sources and
+   fetches every artifact from its upstream in every mode, adding only the deb sources the run's
+   module declares.
+
    No mode is a silent fallback: swallow never sends an `offline` Site to the upstreams because the
    Local Repository is not ready, a `cache` Site reaches the upstreams because the user chose that
    mode and each run records where each of its artifacts comes from, and disabling the Integration
@@ -178,3 +184,4 @@ back, and decided that the choice is one of three modes.
 
 - 2026-11-06: each Site chooses with `serveDeployments` (off by default; the installation registers the Integration with it off) whether its deployments fetch from the Local Repository or from the upstreams their modules declare, with module-declared deb sources verified by their declared signing keys; the manifest flag, trusted variable, and shared role became `fetchesArtifacts`, `swallow_artifacts`, and `artifact_sources`.
 - 2026-11-11: the Site's choice became a mode, `upstream`, `cache`, or `offline` (the former `false` and `true`), so a Site can use its Local Repository as a cache that never holds deployments back; a source counts as served while a resync of it runs, and `artifact_sources` configures apt, pip, and the container runtimes each on its own.
+- 2026-12-02: a Server still running the OS it was imported with keeps its own package sources and fetches from the upstreams whatever the Site's mode (issue #23).

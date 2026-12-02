@@ -61,7 +61,7 @@ func shippedContentLines(t *testing.T) []shippedContentLine {
 // pythonIndexSetting matches content that chooses a Python package index: the run's index itself, an
 // index environment variable of pip or uv, or an index option.
 var pythonIndexSetting = regexp.MustCompile(
-	`swallow_artifacts\.python_index|\b(?:PIP|UV)_\w*INDEX\w*|\bPIP_TRUSTED_HOST\b|--(?:extra-|default-)?index(?:-url)?\b`)
+	`(?:swallow_artifacts|host_artifacts)\.python_index|\b(?:PIP|UV)_\w*INDEX\w*|\bPIP_TRUSTED_HOST\b|--(?:extra-|default-)?index(?:-url)?\b`)
 
 // Hosts reach the Site's Python index through the configuration artifact_sources writes (pip.conf,
 // uv.toml), so a role that installs Python packages follows the Site's choice without knowing about

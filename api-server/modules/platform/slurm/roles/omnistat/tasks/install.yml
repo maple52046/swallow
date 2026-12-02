@@ -12,7 +12,7 @@
 
 - name: Download the pinned Omnistat source
   ansible.builtin.get_url:
-    url: "{{ swallow_artifacts.files[omnistat_sources[omnistat_version].path] }}"
+    url: "{{ host_artifacts.files[omnistat_sources[omnistat_version].path] }}"
     checksum: "sha256:{{ omnistat_sources[omnistat_version].sha256 }}"
     dest: "{{ omnistat_prefix }}/omnistat-{{ omnistat_version }}.tar.gz"
     mode: "0644"

@@ -16,14 +16,14 @@
         path: "{{ artifact_sources_root }}{{ artifact_sources_containerd_hosts }}/{{ item }}"
         state: directory
         mode: "0755"
-      loop: "{{ swallow_artifacts.registry_mirrors | default({}) | list }}"
+      loop: "{{ host_artifacts.registry_mirrors | default({}) | list }}"
 
     - name: Resolve each mirrored registry through its Local Repository mirror
       ansible.builtin.template:
         src: hosts.toml.j2
         dest: "{{ artifact_sources_root }}{{ artifact_sources_containerd_hosts }}/{{ item.key }}/hosts.toml"
         mode: "0644"
-      loop: "{{ swallow_artifacts.registry_mirrors | default({}) | dict2items }}"
+      loop: "{{ host_artifacts.registry_mirrors | default({}) | dict2items }}"
       loop_control:
         label: "{{ item.key }}"
 
@@ -40,7 +40,7 @@
       loop: "{{ artifact_sources_hosts_dirs.files }}"
       loop_control:
         label: "{{ item.path | basename }}"
-      when: (item.path | basename) not in (swallow_artifacts.registry_mirrors | default({}))
+      when: (item.path | basename) not in (host_artifacts.registry_mirrors | default({}))
 
     - name: Make k0s's containerd read the registry hosts
       ansible.builtin.copy:

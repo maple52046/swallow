@@ -82,6 +82,18 @@ func withMode(record localrepodomain.LocalRepository, mode localrepodomain.Mode)
 	return record
 }
 
+// siteArtifactVars resolves the vars of a run whose one target follows the Site, without the keys
+// for the targets that keep their own package sources, which
+// TestResolverArtifactVarsOfHostsThatKeepTheirPackageSources covers.
+func siteArtifactVars(resolver *Resolver, siteID string) (map[string]any, error) {
+	vars, err := resolver.ArtifactVars(context.Background(), siteID, "", map[string]bool{"server-1": false})
+	if value, ok := vars[ArtifactsVarName].(map[string]any); ok {
+		delete(value, "host_managed_servers")
+		delete(value, "host_managed")
+	}
+	return vars, err
+}
+
 func newTestResolver(record *localrepodomain.LocalRepository, integrations ...*sitedomain.Integration) *Resolver {
 	records := localrepotest.NewStore()
 	if record != nil {
@@ -113,7 +125,7 @@ var (
 // declared file, image, registry mirror, and Python package through the provider.
 func TestResolverArtifactVarsOfAReadyOfflineRepository(t *testing.T) {
 	record := readyRecord()
-	vars, err := newTestResolver(&record, repositoryIntegrationOf("site-1")).ArtifactVars(context.Background(), "site-1")
+	vars, err := siteArtifactVars(newTestResolver(&record, repositoryIntegrationOf("site-1")), "site-1")
 	if err != nil {
 		t.Fatalf("ArtifactVars: %v", err)
 	}
@@ -141,7 +153,7 @@ func TestResolverAcceptsAnOfflineSourceThatServesWhileItResyncs(t *testing.T) {
 	for _, state := range []localrepodomain.SyncState{localrepodomain.SyncSyncing, localrepodomain.SyncFailed} {
 		record := readyRecord()
 		record.Status.Sources[ubuntuSourceIndex].Status.State = state
-		vars, err := newTestResolver(&record, repositoryIntegrationOf("site-1")).ArtifactVars(context.Background(), "site-1")
+		vars, err := siteArtifactVars(newTestResolver(&record, repositoryIntegrationOf("site-1")), "site-1")
 		if err != nil {
 			t.Fatalf("ArtifactVars with ubuntu %s but serving: %v", state, err)
 		}
@@ -190,7 +202,7 @@ func TestResolverArtifactVarsFromTheUpstreams(t *testing.T) {
 			if tc.integration != nil {
 				integrations = append(integrations, tc.integration)
 			}
-			vars, err := newTestResolver(tc.record, integrations...).ArtifactVars(context.Background(), "site-1")
+			vars, err := siteArtifactVars(newTestResolver(tc.record, integrations...), "site-1")
 			if err != nil {
 				t.Fatalf("ArtifactVars: %v", err)
 			}
@@ -258,7 +270,7 @@ func TestResolverArtifactVarsInCacheMode(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			vars, err := newTestResolver(&tc.record, repositoryIntegrationOf("site-1")).ArtifactVars(context.Background(), "site-1")
+			vars, err := siteArtifactVars(newTestResolver(&tc.record, repositoryIntegrationOf("site-1")), "site-1")
 			if err != nil {
 				t.Fatalf("ArtifactVars: %v", err)
 			}
@@ -326,7 +338,7 @@ func TestResolverRefusesARepositoryThatIsNotReady(t *testing.T) {
 		{"last pass stopped by the Integration", rejected, repositoryIntegrationOf("site-1"), "refused the credential", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := newTestResolver(&tc.record, tc.integration).ArtifactVars(context.Background(), "site-1")
+			_, err := siteArtifactVars(newTestResolver(&tc.record, tc.integration), "site-1")
 			if !errors.Is(err, localrepodomain.ErrLocalRepositoryUnavailable) {
 				t.Fatalf("offline ArtifactVars error = %v, want ErrLocalRepositoryUnavailable", err)
 			}
@@ -335,7 +347,7 @@ func TestResolverRefusesARepositoryThatIsNotReady(t *testing.T) {
 			}
 
 			cache := withMode(tc.record, localrepodomain.ModeCache)
-			_, err = newTestResolver(&cache, tc.integration).ArtifactVars(context.Background(), "site-1")
+			_, err = siteArtifactVars(newTestResolver(&cache, tc.integration), "site-1")
 			switch {
 			case tc.cacheAccepts && err != nil:
 				t.Errorf("cache ArtifactVars error = %v, want the deployment accepted", err)
@@ -346,4 +358,66 @@ func TestResolverRefusesARepositoryThatIsNotReady(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A target that keeps its own package sources fetches every artifact from its upstream whatever the
+// Site's mode, adds only the deb sources the run's module declares, and is listed by ID. When every
+// target keeps its own sources, the Site's Local Repository is not in the way even when it is not
+// ready; a target that follows such a Site still refuses the run.
+func TestResolverArtifactVarsOfHostsThatKeepTheirPackageSources(t *testing.T) {
+	hostManaged := func(deb []any) map[string]any {
+		return map[string]any{
+			"source": "upstream", "apt": "host", "deb": deb, "deb_declared": upstreamDeb, "deb_signing_key": "",
+			"registry": "", "registry_mirrors": map[string]any{}, "python_index": "",
+			"files": upstreamFiles, "images": upstreamImages,
+		}
+	}
+	notReady := withMode(readyRecord(), localrepodomain.ModeOffline)
+	notReady.Status.Sources[ubuntuSourceIndex].Status.Serving = false
+	notReady.Status.Sources[ubuntuSourceIndex].Status.State = localrepodomain.SyncSyncing
+
+	t.Run("module playbook, every target keeps its sources", func(t *testing.T) {
+		vars, err := newTestResolver(&notReady, repositoryIntegrationOf("site-1")).
+			ArtifactVars(context.Background(), "site-1", "docker-ce", map[string]bool{"imported-2": true, "imported-1": true})
+		if err != nil {
+			t.Fatalf("ArtifactVars: %v", err)
+		}
+		value := vars[ArtifactsVarName].(map[string]any)
+		if got := value["host_managed_servers"]; !reflect.DeepEqual(got, []string{"imported-1", "imported-2"}) {
+			t.Errorf("host_managed_servers = %v, want both targets in ID order", got)
+		}
+		if got, want := value["host_managed"], hostManaged(upstreamDeb); !reflect.DeepEqual(got, want) {
+			t.Errorf("host_managed = %#v\nwant %#v", got, want)
+		}
+		if value["source"] != "upstream" || value["apt"] != "upstream" {
+			t.Errorf("top level source %v, apt %v; want the upstream value, since no target follows the Site", value["source"], value["apt"])
+		}
+	})
+
+	t.Run("shared playbook adds no deb source", func(t *testing.T) {
+		record := readyRecord()
+		vars, err := newTestResolver(&record, repositoryIntegrationOf("site-1")).
+			ArtifactVars(context.Background(), "site-1", "", map[string]bool{"imported-1": true, "server-1": false})
+		if err != nil {
+			t.Fatalf("ArtifactVars: %v", err)
+		}
+		value := vars[ArtifactsVarName].(map[string]any)
+		if got, want := value["host_managed"], hostManaged([]any{}); !reflect.DeepEqual(got, want) {
+			t.Errorf("host_managed = %#v\nwant %#v", got, want)
+		}
+		if got := value["host_managed_servers"]; !reflect.DeepEqual(got, []string{"imported-1"}) {
+			t.Errorf("host_managed_servers = %v, want [imported-1]", got)
+		}
+		if value["source"] != "local_repository" {
+			t.Errorf("top level source = %v, want local_repository for server-1, which follows the offline Site", value["source"])
+		}
+	})
+
+	t.Run("a target that follows a Site that is not ready refuses the run", func(t *testing.T) {
+		_, err := newTestResolver(&notReady, repositoryIntegrationOf("site-1")).
+			ArtifactVars(context.Background(), "site-1", "docker-ce", map[string]bool{"imported-1": true, "server-1": false})
+		if !errors.Is(err, localrepodomain.ErrLocalRepositoryUnavailable) {
+			t.Errorf("ArtifactVars error = %v, want ErrLocalRepositoryUnavailable", err)
+		}
+	})
 }

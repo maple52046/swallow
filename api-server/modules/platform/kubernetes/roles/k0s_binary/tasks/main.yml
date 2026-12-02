@@ -30,7 +30,7 @@
   # get_url checks the SHA-256 of the download before it moves the file into place, so an
   # interrupted or corrupted download never replaces the binary.
   ansible.builtin.get_url:
-    url: "{{ swallow_artifacts.files[k0s_binary_release.path] }}"
+    url: "{{ host_artifacts.files[k0s_binary_release.path] }}"
     checksum: "sha256:{{ k0s_binary_release.sha256 }}"
     dest: "{{ k0s_binary_path }}"
     mode: "0755"

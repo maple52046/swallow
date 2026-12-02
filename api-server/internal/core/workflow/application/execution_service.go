@@ -37,12 +37,17 @@ type ExecutionService struct {
 // ArtifactVars resolves, at acceptance, the trusted extra vars that tell a Site's hosts where to
 // fetch the artifacts their modules declare: from the Site's Local Repository when it serves
 // deployments, from the upstreams otherwise (the Local Repository resolver implements it).
-// ArtifactVars returns the vars to add, or an error wrapping
-// localrepodomain.ErrLocalRepositoryUnavailable, which names what the user must enable, fix, or wait
-// for, while the Site's Local Repository serves deployments and is not ready. It reads swallow's
-// store only, never the provider; the vars it returns are stored with the accepted Task.
+//
+// hostManaged has an entry for every target of the run, keyed by Server ID: true for a host that
+// keeps its own package sources (it runs the OS it was imported with), which fetches from the
+// upstreams whatever the Site's mode, with only the deb sources moduleID declares ("" for a shared
+// playbook); false for a host whose sources follow the Site. ArtifactVars returns the vars to add,
+// or an error wrapping localrepodomain.ErrLocalRepositoryUnavailable, which names what the user
+// must enable, fix, or wait for, while a target follows a Site whose Local Repository serves
+// deployments and is not ready. It reads swallow's store only, never the provider; the vars it
+// returns are stored with the accepted Task.
 type ArtifactVars interface {
-	ArtifactVars(ctx context.Context, siteID string) (map[string]any, error)
+	ArtifactVars(ctx context.Context, siteID, moduleID string, hostManaged map[string]bool) (map[string]any, error)
 }
 
 // NewExecutionService constructs the Ansible automation use case. kinds are the Workflow kinds the
@@ -71,15 +76,28 @@ func NewExecutionService(
 }
 
 // artifactVars returns the trusted vars that say where playbook's hosts fetch their artifacts: none
-// for a playbook the catalog does not mark, the resolver's otherwise.
-func (s *ExecutionService) artifactVars(ctx context.Context, siteID, playbook string) (map[string]any, error) {
+// for a playbook the catalog does not mark, the resolver's otherwise, told which targets keep their
+// own package sources.
+func (s *ExecutionService) artifactVars(ctx context.Context, siteID, playbook string, targets []*serverdomain.Server) (map[string]any, error) {
 	if !s.catalog.FetchesArtifacts(playbook) {
 		return nil, nil
 	}
 	if s.artifacts == nil {
 		return nil, fmt.Errorf("%w: this process cannot resolve where the site's artifacts come from", localrepodomain.ErrLocalRepositoryUnavailable)
 	}
-	return s.artifacts.ArtifactVars(ctx, siteID)
+	hostManaged := make(map[string]bool, len(targets))
+	for _, target := range targets {
+		hostManaged[target.ID] = keepsOwnPackageSources(target)
+	}
+	return s.artifacts.ArtifactVars(ctx, siteID, s.catalog.Module(playbook), hostManaged)
+}
+
+// keepsOwnPackageSources reports whether target's package sources stay the host's for a run: it
+// runs the OS it was imported with and is deployed now. A target that is not deployed yet is one
+// the Workflow deploys first (PrepareAnsibleStep's provisionFirst), so its OS comes from swallow and
+// the Site's sources apply to it.
+func keepsOwnPackageSources(target *serverdomain.Server) bool {
+	return target.RunsImportedOS() && target.Provisioning != nil && target.Provisioning.State == "deployed"
 }
 
 // ExecutionItem is the `execution` summary every Workflow response still carries (WorkflowItem).
@@ -159,7 +177,7 @@ func (s *ExecutionService) Create(ctx context.Context, input CreateExecutionInpu
 	if _, err := s.catalog.Resolve(playbook); err != nil {
 		return nil, err
 	}
-	artifactVars, err := s.artifactVars(ctx, siteID, playbook)
+	artifactVars, err := s.artifactVars(ctx, siteID, playbook, targets)
 	if err != nil {
 		return nil, err
 	}
@@ -496,7 +514,7 @@ func (s *ExecutionService) PrepareAnsibleStep(ctx context.Context, input CreateE
 	if _, err := s.catalog.Resolve(playbook); err != nil {
 		return nil, err
 	}
-	artifactVars, err := s.artifactVars(ctx, siteID, playbook)
+	artifactVars, err := s.artifactVars(ctx, siteID, playbook, targets)
 	if err != nil {
 		return nil, err
 	}

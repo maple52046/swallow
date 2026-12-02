@@ -290,7 +290,7 @@ func convergeVars(t *testing.T, root, python, uv, sum, files string) map[string]
 		}},
 		"python_toolchain_python_candidates": []string{python},
 		"python_toolchain_uv_candidates":     []string{uv},
-		"swallow_artifacts":                  map[string]any{"files": map[string]any{convergeSourcePath: files + "/files/" + convergeSourcePath}},
+		"host_artifacts":                     map[string]any{"files": map[string]any{convergeSourcePath: files + "/files/" + convergeSourcePath}},
 	}
 }
 

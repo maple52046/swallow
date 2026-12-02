@@ -53,9 +53,9 @@ grafana_environment:
 # its name, or from the upstream). A version the module does not declare follows the same rule.
 grafana_image_reference: "docker.io/grafana/grafana:{{ grafana_version }}"
 grafana_image: >-
-  {{ swallow_artifacts.images[grafana_image_reference]
-     | default(swallow_artifacts.registry ~ '/' ~ grafana_image_reference
-               if swallow_artifacts.registry | default('') | length > 0 else grafana_image_reference) }}
+  {{ host_artifacts.images[grafana_image_reference]
+     | default(host_artifacts.registry ~ '/' ~ grafana_image_reference
+               if host_artifacts.registry | default('') | length > 0 else grafana_image_reference) }}
 grafana_container_name: swallow-grafana
 grafana_project: swallow-grafana
 # The Quadlet unit gets its own name so it can never shadow the package's unit.

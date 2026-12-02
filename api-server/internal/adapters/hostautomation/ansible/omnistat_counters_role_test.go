@@ -152,7 +152,7 @@ func countersVars(node countersNode, source *countersSource, asset []byte, build
 		"omnistat_rocprof_download_retries": 0,
 		"omnistat_counter_probe":            []string{filepath.Join(node.root, "probe")},
 		"omnistat_counter_probe_runner":     []string{},
-		"swallow_artifacts":                 map[string]any{"files": map[string]any{countersAssetPath: source.url + "/files/" + countersAssetPath}},
+		"host_artifacts":                    map[string]any{"files": map[string]any{countersAssetPath: source.url + "/files/" + countersAssetPath}},
 	}
 }
 
