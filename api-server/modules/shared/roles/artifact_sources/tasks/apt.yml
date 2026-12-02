@@ -1,14 +1,18 @@
 ---
 # Debian family: one deb822 file holds every apt source the role adds, each stanza with the key that
 # signs it. With the Local Repository its sources replace every other apt source of the host; from
-# the upstreams the declared sources join the host's own.
+# the upstreams the declared sources join the host's own; on a host that keeps its own sources
+# (host) only the sources the run's module declares join them, besides the ones earlier runs added.
 
 - name: Ensure the apt keyring directory exists
+  # A host that keeps its own sources gets it only when the run adds a source; the sources earlier
+  # runs added keep their keys in it already.
   become: true
   ansible.builtin.file:
     path: "{{ artifact_sources_root }}{{ artifact_sources_keyring | dirname }}"
     state: directory
     mode: "0755"
+  when: artifact_sources_apt_from != 'host' or host_artifacts.deb | length > 0
 
 - name: Point apt at the Local Repository
   ansible.builtin.include_tasks: apt_local_repository.yml
@@ -16,7 +20,7 @@
 
 - name: Point apt at the declared upstreams
   ansible.builtin.include_tasks: apt_upstream.yml
-  when: artifact_sources_apt_from == 'upstream'
+  when: artifact_sources_apt_from in ['upstream', 'host']
 
 - name: Converge the role's apt sources
   become: true
@@ -26,6 +30,13 @@
         src: apt.sources.j2
         dest: "{{ artifact_sources_root }}{{ artifact_sources_apt_sources }}"
         mode: "0644"
+      when: artifact_sources_apt_from != 'host' or artifact_sources_deb | length > 0
+
+    - name: Leave no file of the role on a host that keeps its own sources and gets none of the role's
+      ansible.builtin.file:
+        path: "{{ artifact_sources_root }}{{ artifact_sources_apt_sources }}"
+        state: absent
+      when: artifact_sources_apt_from == 'host' and artifact_sources_deb | length == 0
 
     - name: Stop trusting and reaching the Local Repository directly
       ansible.builtin.file:
@@ -34,7 +45,7 @@
       loop:
         - "{{ artifact_sources_keyring }}"
         - "{{ artifact_sources_apt_conf }}"
-      when: artifact_sources_apt_from == 'upstream'
+      when: artifact_sources_apt_from in ['upstream', 'host']
 
     - name: Find the upstream signing keys the role installed
       ansible.builtin.find:

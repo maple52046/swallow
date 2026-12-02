@@ -8,7 +8,7 @@
     - name: Install the Local Repository's signing key
       ansible.builtin.copy:
         dest: "{{ artifact_sources_root }}{{ artifact_sources_keyring }}"
-        content: "{{ swallow_artifacts.deb_signing_key | trim }}\n"
+        content: "{{ host_artifacts.deb_signing_key | trim }}\n"
         mode: "0644"
 
     - name: Reach the Local Repository without the host's apt proxy
@@ -50,4 +50,4 @@
 
     - name: Add every deb source the Local Repository serves
       ansible.builtin.set_fact:
-        artifact_sources_deb: "{{ swallow_artifacts.deb }}"
+        artifact_sources_deb: "{{ host_artifacts.deb }}"

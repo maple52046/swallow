@@ -45,7 +45,7 @@
       # get_url checks the SHA-256 before it moves the archive into place, so a corrupted download is
       # never unpacked.
       ansible.builtin.get_url:
-        url: "{{ swallow_artifacts.files[victoriametrics_release.path] }}"
+        url: "{{ host_artifacts.files[victoriametrics_release.path] }}"
         dest: "{{ victoriametrics_archive }}"
         checksum: "sha256:{{ victoriametrics_release.sha256 }}"
         mode: "0644"

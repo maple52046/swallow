@@ -21,7 +21,7 @@
           [artifact_source_missing] The run's artifact sources have no {{ grafana_apt_source }} deb
           source, which the grafana module declares, so apt cannot install Grafana. Start the
           Workflow again so swallow hands the run its Site's current sources.
-      when: grafana_apt_source not in (swallow_artifacts.deb | map(attribute='name'))
+      when: grafana_apt_source not in (host_artifacts.deb | map(attribute='name'))
 
     - name: Install the pinned Grafana package (apt)
       ansible.builtin.apt:

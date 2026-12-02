@@ -88,6 +88,21 @@ func (c *ManifestCatalog) FetchesArtifacts(name string) bool {
 	return c.fetchesArtifacts[name]
 }
 
+// Module implements workflowdomain.PlaybookCatalog from the entry's path: the <id> of
+// <kind>/<id>/playbooks/<file>.yml, which is the id the module's manifest declares (module ids are
+// their directory names), and "" for a shared playbook or an unlisted name.
+func (c *ManifestCatalog) Module(name string) string {
+	path, ok := c.paths[name]
+	if !ok {
+		return ""
+	}
+	module, err := playbookModule(path)
+	if err != nil || module == sharedModule {
+		return ""
+	}
+	return module[strings.LastIndex(module, "/")+1:]
+}
+
 // Resolve returns a manifest-owned relative path, never a user path.
 func (c *ManifestCatalog) Resolve(name string) (string, error) {
 	path, ok := c.paths[name]

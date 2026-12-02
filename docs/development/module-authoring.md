@@ -99,12 +99,12 @@ api-server/modules/
     從上游取得時，主機下載這把金鑰、確認 fingerprint 之後才以它驗證來源；宣告前先下載金鑰，以 gpg 讀出 fingerprint。
   - `files`：單一檔案。`path` 是相對路徑（不以 `/` 開頭、不含 `.` 或 `..`、只用不需要 URL 跳脫的字元），慣例是
     `<名稱>/<版本>/<檔名>`；`url` 是上游位址；`sha256` 是 64 個小寫十六進位字元。role 以
-    `swallow_artifacts.files['<path>']` 取得檔案（Local Repository 或 `url`），並以宣告的 sha256 驗證。
+    `host_artifacts.files['<path>']` 取得檔案（Local Repository 或 `url`），並以宣告的 sha256 驗證。
   - `images`：完整的 image reference，必須寫出 registry host，並有 tag、`@sha256:` digest 或兩者，例如
     `docker.io/library/busybox:1.36`，不能寫 `busybox:1.36`。
   - `python`：固定版本的 requirement，`name==version`；同一個 project（名稱依 index 的規則正規化後）只出現一次。
   - `url` 都必須是絕對的 http 或 https URL，不得帶 user info、query 或 fragment。
-  - role 只取宣告過的 artifact，而且只從 `swallow_artifacts` 指出的位址取得：它下載的檔案、引用的 image 與設定的套件
+  - role 只取宣告過的 artifact，而且只從 `host_artifacts`（每台主機自己的 `swallow_artifacts`）指出的位址取得：它下載的檔案、引用的 image 與設定的套件
     來源都必須出現在 `artifacts`，新增或升級時同時改宣告。image 與 Python 套件在 Local Repository 是 pull-through：
     宣告的 image 會預先抓取，Python 套件則在第一次被要求時才取得（[local-repository.md](local-repository.md) §5.3）；
     container runtime 或 pip 自己解析出的間接依賴不必逐一宣告。
@@ -227,33 +227,37 @@ SELinux、哪些 role 依 OS 分支）見 platform-deployment §2.3。
 6. **不逃出內容根目錄**：不得引用 `modules/` 以外的路徑，也不得使用其他模組的 role（§3）。
 7. **結果與 secret 走契約**：需要回傳結果時只寫 `swallow_result_path` 的 `result.json`；secret 只經 sealed secret
    ref 傳入，不得寫入 log 或 history（處理 secret 的 task 加 `no_log: true`）。
-8. **只取宣告的 artifact，從 `swallow_artifacts` 取得**：主機要的套件、檔案、image 與 Python 套件都是模組宣告的固定
+8. **只取宣告的 artifact，從 `host_artifacts` 取得**：主機要的套件、檔案、image 與 Python 套件都是模組宣告的固定
    版本，從 trusted var `swallow_artifacts` 指出的位址取得：依 Site 的 Local Repository 模式，是 Local Repository、宣告的
-   上游，或（`cache` 模式）逐項是其中之一。role 不寫網際網路的 URL，各種來源用同一份 role。trusted var 的形狀與受理時的
+   上游，或（`cache` 模式）逐項是其中之一；仍在執行加入時 OS 的主機保留自己的套件來源、一律從上游取得。extra var 每台主機
+   都一樣，所以共用 role `host_artifacts` 為每台主機選出它的值，成為 per-host fact `host_artifacts`；只有這個 role 讀
+   `swallow_artifacts`，其他 role 與 playbook 都讀 `host_artifacts`（`TestOnlyHostArtifactsReadsTheRunsArtifacts`）。role 不寫網際網路的 URL，各種來源用同一份 role。trusted var 的形狀與受理時的
    拒絕見 [local-repository.md](local-repository.md) §8.1，`artifact_sources` 怎麼設定主機見同一份的 §8.2。
    - 會安裝套件、下載檔案或拉 image 的 playbook，在 manifest 的 entry 標 `"fetchesArtifacts": true`：swallow 才會注入
      這個 var；Site 的 Local Repository 是 `cache` 或 `offline` 而它沒有 ready 時，在受理時就拒絕。別名的 entry 也要標。
    - 這類 playbook 在取得 hold（§5）之後的下一個 play 以 `hosts: all` 執行共用 role `artifact_sources`，之前不得有任何套件、
      下載或拉 image 的 task。它讓主機的 apt、pip、uv 與 container runtime 各自依 var 的資料指向一邊：指向 Local Repository
      時（主機其他的 apt sources，包括 image 帶的，改名為 `.disabled-by-swallow`，可以還原）；指向上游時以宣告的金鑰（確認
-     fingerprint，主機需要 gpg）加入宣告的 deb 來源，保留主機的 OS 來源，並移除指向 Local Repository 時寫過的設定。playbook 以變數指出它的 run 用哪些 container runtime 拉 image：`artifact_sources_containerd`（k0s 的
+     fingerprint，主機需要 gpg）加入宣告的 deb 來源，保留主機的 OS 來源，並移除指向 Local Repository 時寫過的設定；保留自己
+     套件來源的主機（`apt` 是 `host`）只加 playbook 所屬模組宣告的來源，其他什麼都不寫（[local-repository.md](local-repository.md)
+     §8.2）。playbook 以變數指出它的 run 用哪些 container runtime 拉 image：`artifact_sources_containerd`（k0s 的
      containerd 經 mirror 解析 image，必須在 k0s 啟動之前）、`artifact_sources_docker`（`daemon.json` 的
      `insecure-registries`）、`artifact_sources_podman`。`artifact_sources_root` 是給內容測試的路徑前綴，playbook 不設。
-   - role 下載的檔案在 defaults 寫成 `path` 與 `sha256`，以 `{{ swallow_artifacts.files['<宣告的 path>'] }}` 下載、以
+   - role 下載的檔案在 defaults 寫成 `path` 與 `sha256`，以 `{{ host_artifacts.files['<宣告的 path>'] }}` 下載、以
      `get_url` 的 `checksum: "sha256:<sha256>"` 驗證；同一個檔案必須是模組 `module.json` 宣告的 artifact（§1.1），path 與
      sha256 相同。
-   - 第三方的 deb repository 宣告成模組的 source（帶 `signingKey`），role 只以名稱確認它在 `swallow_artifacts.deb` 裡
+   - 第三方的 deb repository 宣告成模組的 source（帶 `signingKey`），role 只以名稱確認它在 `host_artifacts.deb` 裡
      （沒有時以 `[artifact_source_missing]` 失敗，比照 `docker_ce` 與 `grafana`），不自己加 apt key 或 repository。
    - image 在 Kubernetes 上寫原本的名稱（從 Local Repository 取得時 containerd 經 mirror 解析），在 Docker、Podman 上寫成
-     `{{ swallow_artifacts.images['<宣告的 reference>'] }}`。
+     `{{ host_artifacts.images['<宣告的 reference>'] }}`。
    - role 不指定 Python 的 index：pip 與 uv 讀 `artifact_sources` 寫的節點設定（`/etc/pip.conf`、`/etc/uv/uv.toml`），
-     從上游取得時用它們自己的預設 index（PyPI）。只有 `artifact_sources` 讀 `swallow_artifacts.python_index`；其他 role 與
+     從上游取得時用它們自己的預設 index（PyPI）。只有 `artifact_sources` 讀 `host_artifacts.python_index`；其他 role 與
      playbook 不得讀它，也不得設 `PIP_INDEX_URL`、`UV_*INDEX*` 這類變數或 `--index-url` 這類參數
      （`python_toolchain_playbook_test.go` 的 `TestOnlyArtifactSourcesChoosesAPythonIndex`）。
    - 內容測試 `artifact_sources_playbook_test.go` 強制：`uninstall-*` 以外會取得內容的 playbook 都有標記；標記的 playbook
      先執行 `artifact_sources`（例外：由 helper 自己下載宣告的檔案到私有目錄、不改主機設定的驗證 playbook，列在
-     `selfFetchingPlaybooks`，§7.2）；role 與 playbook 不寫網際網路的 URL（註解除外），每個 `get_url` 都從
-     `swallow_artifacts.files` 下載；role 固定的檔案與模組的宣告一致（§6）。
+     `selfFetchingPlaybooks`，只執行 `host_artifacts` 取得下載位址，§7.2）；role 與 playbook 不寫網際網路的 URL（註解除外），每個 `get_url` 都從
+     `host_artifacts.files` 下載；role 固定的檔案與模組的宣告一致（§6）。
    - 過渡期的例外列在該測試的 allowlist，並附理由：RHEL 系列的 dnf 分支還用上游的 yum repository（Local Repository
      還沒有 rpm），Prometheus 模組還不在 artifact 宣告的範圍內。
 9. **改套件時暫緩 OS 的套件維護**：見 §5。
@@ -311,8 +315,8 @@ bash。
 | `package_hold_playbook_test.go` | 改套件的 playbook 取得與釋放 hold；每個套件 task 都重試；hold 只改執行期狀態 |
 | `playbook_catalog_test.go` | manifest 的路徑符合模組佈局；roles path 只含自己模組與 `shared/` |
 | `artifact_sources_playbook_test.go` 的 `TestFetchingPlaybooksAreMarkedFetchesArtifacts`、`TestArtifactPlaybooksPointAtTheirSourcesBeforeFetching` | `uninstall-*` 以外會安裝、下載或拉 image 的 playbook（別名也算）都標 `fetchesArtifacts`；標記的 playbook 在任何取得之前先以 `hosts: all` 執行 `artifact_sources`。還沒標記的 playbook 列在 `fetchesArtifactsNotYet` 並寫出理由 |
-| `artifact_sources_playbook_test.go` 的 `TestShippedContentFetchesOnlyDeclaredArtifacts`、`TestPinnedFilesAreDeclaredModuleArtifacts` | role 與 playbook 在註解以外不寫網際網路的 URL（例外列在 `internetURLAllowlist` 並寫出理由，不再相符的項目也會失敗），每個 `get_url` 都從 `swallow_artifacts.files` 下載；role 在 defaults 固定的檔案（path 與 sha256）都是模組宣告的 file artifact，checksum 相同 |
-| `artifact_sources_playbook_test.go` 的 `TestArtifactPlaybooksConfigureTheirContainerRuntime` | 拉 image 的 playbook 把自己的 container runtime 交給 `artifact_sources`，`deploy-kubernetes.yml` 在 k0s 啟動之前寫好 mirror，Docker 上的 Grafana image 取自 `swallow_artifacts.images`。playbook 清單寫死在測試中，新增拉 image 的 playbook 時一併加上 |
+| `artifact_sources_playbook_test.go` 的 `TestShippedContentFetchesOnlyDeclaredArtifacts`、`TestPinnedFilesAreDeclaredModuleArtifacts` | role 與 playbook 在註解以外不寫網際網路的 URL（例外列在 `internetURLAllowlist` 並寫出理由，不再相符的項目也會失敗），每個 `get_url` 都從 `host_artifacts.files` 下載；role 在 defaults 固定的檔案（path 與 sha256）都是模組宣告的 file artifact，checksum 相同 |
+| `artifact_sources_playbook_test.go` 的 `TestArtifactPlaybooksConfigureTheirContainerRuntime` | 拉 image 的 playbook 把自己的 container runtime 交給 `artifact_sources`，`deploy-kubernetes.yml` 在 k0s 啟動之前寫好 mirror，Docker 上的 Grafana image 取自 `host_artifacts.images`。playbook 清單寫死在測試中，新增拉 image 的 playbook 時一併加上 |
 | `playbook_catalog_artifacts_test.go` | manifest catalog 回報哪些 playbook 標了 `fetchesArtifacts`，並拒絕 schema 沒有的 key（包括退役的舊旗標） |
 | `shared_data_dir_playbook_test.go` | defaults 把 `*_data_dir` 放在 `/var/lib/swallow` 底下的 role，在任何建立該目錄的 task 之前 include `shared_data_dir`（§4 第 10 條） |
 | `internal/app/software_deployment_adapter_test.go` 的 `TestEverySoftwareKindHasRegisteredPlaybooks` | 每種 Managed Software 的 install 與 uninstall playbook 都已登錄 |
@@ -328,7 +332,9 @@ bash。
 defaults）；`writeScratch`、`readScratch` 讀寫暫存目錄的檔案。同一個檔案的
 `testLocalRepository()` 是 api-server 在 `offline` 模式交出的 `swallow_artifacts`，`testUpstreams(keys, fingerprint)`
 是 `upstream` 模式的（docker-ce 與 grafana 的 deb 來源，金鑰在 `keys`），`testCache(keys)` 是 `cache` 模式只提供了一部分
-時的（apt 與 Python 從上游，docker.io 的 image 經 Local Repository）。
+時的（apt 與 Python 從上游，docker.io 的 image 經 Local Repository），`testHostManaged(keys, deb...)` 是 localhost 保留
+自己套件來源時的（`host_managed` 只帶列出的模組來源）。單獨執行讀 `host_artifacts` 的 role 時，測試直接以 extra var 給
+`host_artifacts`。
 
 **新內容要加的測試**：為 playbook 依賴的契約寫一個 `<topic>_playbook_test.go`，斷言它引用了必要的 trusted var、play
 的順序，以及禁止的操作（例如不得 reboot 記憶體根目錄的主機）；範例是 `k0s_topology_playbook_test.go`。以
@@ -348,6 +354,8 @@ role 的行為要實際執行才看得出來時（改寫主機設定、冪等、
     後完全相同，兩種模式都冪等。
   - `TestArtifactSourcesMixesChannelsInCacheMode`：`cache` 模式讓每個管道各自指向一邊，與 `offline` 互相切換時收斂到
     新模式從頭執行的結果，切到上游時移除 Local Repository 的設定。
+  - `TestArtifactSourcesLeavesTheSourcesOfAHostThatKeepsThem`、`TestArtifactSourcesHandsATakenOverHostItsSourcesBack`：
+    保留自己套件來源的主機不留下任何檔案、只加所屬模組的來源並保留之前加過的；被接管過的主機拿回自己的來源。
 - `k0s_binary_role_test.go`：`k0s_binary` 從 httptest server 扮演的來源下載，只把回報固定版本的 binary 當成已安裝，
   所以會取代上次中斷留下的檔案，來源沒有的版本在下載前就失敗。
 - `victoriametrics_role_test.go`：以 `newRoleTasksRun` 只跑 `victoriametrics` 的 `release` 與 `preflight`（`service` 需要
@@ -415,7 +423,7 @@ role 的行為要實際執行才看得出來時（改寫主機設定、冪等、
 - 只讀取或執行短暫的工作，不安裝套件、不改設定。要在主機上執行的 probe 以 `ansible.builtin.script` 從 role 的 `files/`
   複製，執行完就消失；不要安裝。
 - 需要的工具不在主機上時，以模組宣告的 file artifact 帶來（§4 第 8 條的 `path` 與 `sha256` 寫在 role 的 defaults）：由
-  helper 從 `swallow_artifacts.files` 給的位址下載到它自己建立的私有暫存目錄、以 sha256 驗證後執行，結束時（包括被取消時）
+  helper 從 `host_artifacts.files` 給的位址下載到它自己建立的私有暫存目錄、以 sha256 驗證後執行，結束時（包括被取消時）
   刪除整個目錄，範例是 `amd_gpu_stress`（[validation.md](validation.md) §7）。playbook 標 `fetchesArtifacts`，但不跑
   `artifact_sources`（它會改主機的 apt 與 registry 設定）；這種 playbook 列在 `artifact_sources_playbook_test.go` 的
   `selfFetchingPlaybooks` 並寫出理由。

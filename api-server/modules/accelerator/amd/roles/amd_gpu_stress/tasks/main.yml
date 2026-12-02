@@ -1,7 +1,7 @@
 ---
 # Stress this host's AMD GPUs (files/amd_gpu_stress.py) and add what it judged to this host's
 # swallow_validation_results. The helper runs as root: it downloads the declared RVS release and
-# rccl-tests source from where swallow_artifacts says, checks their SHA-256, and unpacks, builds, and
+# rccl-tests source from where host_artifacts says, checks their SHA-256, and unpacks, builds, and
 # runs them in a private directory under /var/tmp that it removes itself, even when the run is
 # cancelled (it ignores SIGHUP and stops its tool on SIGTERM). It installs nothing and changes no
 # setting. It reads RAS before and after the stress with the amd_gpu_ras helper, passed to it inline.
@@ -13,9 +13,9 @@
       amd_gpu_stress.py --target={{ inventory_hostname | quote }}
       --level={{ amd_gpu_stress_level | quote }} --profile={{ amd_gpu_stress_parameters.rvsProfile | default('') | quote }}
       {% for release in amd_gpu_stress_rvs_releases %}
-      --rvs={{ (release.rocm ~ '|' ~ swallow_artifacts.files[release.path] ~ '|' ~ release.sha256) | quote }}
+      --rvs={{ (release.rocm ~ '|' ~ host_artifacts.files[release.path] ~ '|' ~ release.sha256) | quote }}
       {% endfor %}
-      --rccl-tests-url={{ swallow_artifacts.files[amd_gpu_stress_rccl_tests.path] | quote }}
+      --rccl-tests-url={{ host_artifacts.files[amd_gpu_stress_rccl_tests.path] | quote }}
       --rccl-tests-sha256={{ amd_gpu_stress_rccl_tests.sha256 | quote }}
       --ras-helper={{ lookup('ansible.builtin.file', role_path ~ '/../amd_gpu_ras/files/amd_gpu_ras.py') | b64encode | quote }}
       --stage-timeout={{ amd_gpu_stress_stage_timeouts[amd_gpu_stress_level] | int }} --deadline={{ amd_gpu_stress_deadline | int }}

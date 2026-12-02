@@ -292,6 +292,10 @@ base DN 預設 `dc=swallow,dc=internal`。swallow 只管理 `ou=people`、`ou=gr
   `deployed`、沒有 lock、Site 啟用 automation）涵蓋的每台 Server 都應該有它，由 worker 的 ensure controller（名稱
   `sssd`）安裝（[software-deployment.md](software-deployment.md)）；也可以由 owner 單獨安裝。只有 admin 能 uninstall，
   而且 uninstall 之後 controller 會再安裝（要讓某台 Server 不裝，lock 它或關閉 Site 的 automation）。目前只支援 Ubuntu。
+- **不自動裝在 existing-OS 主機上**：仍在執行加入時 OS 的 Server（origin `imported`，swallow 沒有替它部署過 OS，
+  `Server.RunsImportedOS`）不在 controller 的 coverage 內，因為 directory client 會改變誰能、怎麼登入這台別人安裝的主機
+  （Bill 2026-12-02，issue #23）。owner 明確安裝仍照常進行；已經裝了的維持原狀，controller 只是不再裝回去，admin
+  uninstall 之後也不會被裝回。swallow 替它部署 OS 之後回到一般的 coverage。Node Exporter 的 coverage 不受影響。
 - 安裝內容（idempotent），在 SSSD 讀得到 Directory、本地帳號檢查通過之前不改任何登入路徑：
   - OS 不是 Ubuntu 時 `[sssd_unsupported_os]`；沒有收到 Directory 的設定時 `[sssd_settings_missing]`。
   - 套件 `sssd-ldap`、`libnss-sss`、`libpam-sss`、`libsss-sudo`；installation CA；`/etc/sssd/sssd.conf`（0600；

@@ -2,7 +2,9 @@
 # The deb sources swallow's modules declare join the host's own apt sources, each trusted only with
 # the signing key its module declares: a downloaded key whose fingerprint differs stops the run
 # before apt reads anything signed by it. The sources a run with the Local Repository set aside are
-# the host's again.
+# the host's again. On a host that keeps its own sources (host), the run's deb lists only what the
+# run's module declares; a declared source an earlier run added (its key is still installed) stays,
+# since software installed from it still updates from it.
 
 - name: Point apt at the declared upstreams
   become: true
@@ -50,13 +52,33 @@
           {{ artifact_sources_host_source_files.results | selectattr('content', 'defined')
              | map(attribute='content') | map('b64decode') | join('\n') }}
 
+    - name: Find the upstream signing keys earlier runs installed
+      ansible.builtin.find:
+        paths: "{{ artifact_sources_root }}{{ artifact_sources_upstream_keyring_prefix | dirname }}"
+        patterns: ["{{ artifact_sources_upstream_keyring_prefix | basename }}*.gpg"]
+      register: artifact_sources_earlier_keys
+
+    - name: List the declared sources this run considers
+      ansible.builtin.set_fact:
+        artifact_sources_wanted_deb: >-
+          {{ host_artifacts.deb
+             + ((host_artifacts.deb_declared | default([]))
+                | rejectattr('name', 'in', host_artifacts.deb | map(attribute='name') | list)
+                | selectattr('name', 'in', artifact_sources_earlier_keys.files | map(attribute='path')
+                             | map('basename')
+                             | map('regex_replace', '^' ~ (artifact_sources_upstream_keyring_prefix | basename | regex_escape), '')
+                             | map('regex_replace', '[.]gpg$', '')
+                             | list)
+                | list)
+             if artifact_sources_apt_from == 'host' else host_artifacts.deb }}
+
     - name: Add each declared source the host does not configure itself
       # apt refuses to read any source while one URI is configured twice with different Signed-By
       # keys, and hosts that installed Docker CE or Grafana from their upstream carry such a file
       # with its own key: the host's file serves that source instead.
       ansible.builtin.set_fact:
         artifact_sources_deb: "{{ artifact_sources_deb + [item] }}"
-      loop: "{{ swallow_artifacts.deb }}"
+      loop: "{{ artifact_sources_wanted_deb }}"
       loop_control:
         label: "{{ item.name }}"
       when: >-

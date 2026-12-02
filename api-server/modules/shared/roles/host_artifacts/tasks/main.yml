@@ -1,0 +1,30 @@
+---
+# Choose where this host fetches its artifacts from, as the fact host_artifacts. A host listed in
+# swallow_artifacts.host_managed_servers (a Server still running the OS it was imported with) keeps
+# its own package sources and uses swallow_artifacts.host_managed; every other host uses the top
+# level, which the Site's mode decided. Extra vars are the same for every host, so roles read this
+# per-host choice, never swallow_artifacts (TestOnlyHostArtifactsReadsTheRunsArtifacts). A run
+# accepted before host_managed existed lists no such host. artifact_sources runs this first; a
+# playbook that downloads its files without changing any host setting runs it alone. It changes
+# nothing on the host.
+
+- name: Refuse a run without its artifact sources
+  ansible.builtin.fail:
+    msg: >-
+      [artifact_sources_missing] This playbook installs and downloads only what swallow declares,
+      from the sources the run carries, but the run has no swallow_artifacts with a source of
+      local_repository, upstream, or cache and an apt source of local_repository, upstream, or
+      host. Start the Workflow again so swallow hands the run its Site's artifact sources.
+  when: >-
+    swallow_artifacts is not defined or swallow_artifacts is not mapping or
+    (swallow_artifacts.source | default('')) not in ['local_repository', 'upstream', 'cache'] or
+    (swallow_artifacts.apt | default(swallow_artifacts.source | default(''))) not in ['local_repository', 'upstream'] or
+    (inventory_hostname in (swallow_artifacts.host_managed_servers | default([])) and
+     (swallow_artifacts.host_managed | default({})).apt | default('') != 'host')
+
+- name: Choose this host's artifact sources
+  ansible.builtin.set_fact:
+    host_artifacts: >-
+      {{ swallow_artifacts.host_managed
+         if inventory_hostname in (swallow_artifacts.host_managed_servers | default([]))
+         else swallow_artifacts }}

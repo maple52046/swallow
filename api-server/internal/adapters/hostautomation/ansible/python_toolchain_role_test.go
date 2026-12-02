@@ -141,7 +141,7 @@ func TestPythonToolchainSuppliesTheDeclaredUV(t *testing.T) {
 			"python_toolchain_uv_home":           filepath.Join(root, "opt", "swallow", "uv"),
 			"python_toolchain_uv_link":           link,
 			"python_toolchain_uv_releases":       releases,
-			"swallow_artifacts":                  map[string]any{"files": map[string]any{path: server.URL + "/files/" + path}},
+			"host_artifacts":                     map[string]any{"files": map[string]any{path: server.URL + "/files/" + path}},
 		}
 	}
 	declared := hex.EncodeToString(sum[:])

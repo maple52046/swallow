@@ -564,7 +564,10 @@ to the Server's `/etc/passwd`, `authorized_keys`, or `/etc/sudoers.d`, and the S
 - On an installation with a Directory, swallow keeps the kind installed by itself with the same rules
   as the Node Exporter above (every deployed, unlocked Server of a Site whose automation is enabled;
   retries with the same backoff; only an admin may uninstall it, and the uninstall is followed by a
-  new install). The Workflows'
+  new install), except a Server that still runs the OS it was imported with (origin `imported`, and no
+  OS deployment by swallow since): swallow does not install it there by itself, since it changes who
+  logs in to a host someone else installed. An explicit install request is accepted on such a Server,
+  one installed there before stays, and an uninstall is not followed by a new install. The Workflows'
   `requestedBy` is `swallow:sssd-controller`. An installation can turn this off
   (`SWALLOW_WORKER_DIRECTORY_CLIENT_ENSURE=false`); the kind runs no exporter, so swallow does not
   reinstall an installed one.
@@ -680,6 +683,8 @@ On success the response is `202 Accepted`:
 - 2026-11-11, additive: added the `libvirt` kind (see [libvirt](#libvirt)) and its Workflow kinds
   `configure-libvirt` and `uninstall-libvirt`. Clients that read the kind set from the catalog need
   no change.
+- 2026-12-02, behavior only (no wire change): swallow no longer installs `sssd` by itself on a Server
+  that still runs the OS it was imported with; an explicit install is unchanged.
 
 ## Composition Into Platform Deployments
 

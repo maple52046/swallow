@@ -67,7 +67,7 @@ func TestVictoriaMetricsReleaseInstallsTheVersionItVerifies(t *testing.T) {
 	vars := func(pinned string) map[string]any {
 		return map[string]any{
 			"swallow_victoriametrics_version": pinned,
-			"swallow_artifacts":               map[string]any{"files": map[string]any{path: server.URL + "/files/" + path}},
+			"host_artifacts":                  map[string]any{"files": map[string]any{path: server.URL + "/files/" + path}},
 			"victoriametrics_root":            root,
 			"victoriametrics_releases":        map[string]any{version: map[string]any{"amd64": release, "arm64": release}},
 		}

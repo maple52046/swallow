@@ -135,6 +135,11 @@ type EnsureControllerDeps struct {
 	// Readiness gates every install on what the kind depends on outside the Server; nil means the
 	// kind depends on nothing else.
 	Readiness EnsureReadiness
+	// SkipsImportedOS leaves out of the policy every Server that still runs the OS it was imported
+	// with (serverdomain.Server.RunsImportedOS): the kind changes how people log in to the host,
+	// which is not swallow's to decide on a host someone else installed. An install a user asks for
+	// is unaffected, and nothing already installed is removed.
+	SkipsImportedOS bool
 }
 
 // EnsureController keeps one Managed Software kind installed on every Server its policy covers
@@ -159,19 +164,20 @@ type EnsureControllerDeps struct {
 // metrics store is read and failed installs are retried at the periodic resync. Reconcile returns
 // an error only when a store read fails, which the runtime retries.
 type EnsureController struct {
-	kind        softwaredomain.Kind
-	label       string
-	exporter    string
-	requester   string
-	installer   SoftwareInstaller
-	servers     EnsureServers
-	assignments EnsureAssignments
-	coverage    EnsureCoverage
-	workflows   WorkflowLister
-	canceler    WorkflowCanceler
-	scrapes     ExporterScrapes
-	readiness   EnsureReadiness
-	now         func() time.Time
+	kind            softwaredomain.Kind
+	label           string
+	exporter        string
+	requester       string
+	installer       SoftwareInstaller
+	servers         EnsureServers
+	assignments     EnsureAssignments
+	coverage        EnsureCoverage
+	workflows       WorkflowLister
+	canceler        WorkflowCanceler
+	scrapes         ExporterScrapes
+	readiness       EnsureReadiness
+	skipsImportedOS bool
+	now             func() time.Time
 
 	// refusedMu guards refused, the time each Server's last install was refused at acceptance
 	// (ensureRefusalPause).
@@ -189,7 +195,7 @@ func NewEnsureController(deps EnsureControllerDeps) (*EnsureController, error) {
 		kind: deps.Entry.Kind, label: deps.Entry.Label, requester: EnsureRequester(deps.Entry.Kind),
 		installer: deps.Installer, servers: deps.Servers, assignments: deps.Assignments,
 		coverage: NewEnsureCoverage(deps.Automation), workflows: deps.Workflows, canceler: deps.Canceler, scrapes: deps.Scrapes,
-		readiness: deps.Readiness, now: time.Now, refused: map[string]time.Time{},
+		readiness: deps.Readiness, skipsImportedOS: deps.SkipsImportedOS, now: time.Now, refused: map[string]time.Time{},
 	}
 	if deps.Entry.Exporter != nil {
 		controller.exporter = deps.Entry.Exporter.Name
@@ -275,6 +281,9 @@ func (c *EnsureController) Reconcile(ctx context.Context, request convergence.Re
 	covered, err := c.coverage.Covers(ctx, server)
 	if err != nil || !covered {
 		return err
+	}
+	if c.skipsImportedOS && server.RunsImportedOS() {
+		return nil
 	}
 	reason, err := c.installReason(ctx, server, assignment, resync)
 	if err != nil || reason == "" {

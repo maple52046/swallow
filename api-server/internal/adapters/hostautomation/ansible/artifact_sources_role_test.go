@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -822,4 +823,135 @@ func stringsOf(value any) []string {
 		}
 	}
 	return out
+}
+
+// testHostManaged is swallow_artifacts as a Site whose Local Repository serves every artifact sends
+// it when localhost keeps its own package sources (a Server still running the OS it was imported
+// with): host_managed_servers lists localhost, and host_managed is the upstreams, with deb limited to
+// the named sources the run's module declares (none for a shared playbook) and deb_declared listing
+// every declared source; keys serves their signing keys.
+func testHostManaged(keys string, deb ...string) map[string]any {
+	own := testUpstreams(keys, testSigningKeyFingerprint)
+	own["apt"] = "host"
+	own["deb_declared"] = own["deb"]
+	wanted := []any{}
+	for _, source := range own["deb"].([]any) {
+		if slices.Contains(deb, source.(map[string]any)["name"].(string)) {
+			wanted = append(wanted, source)
+		}
+	}
+	own["deb"] = wanted
+	artifacts := testLocalRepository()
+	artifacts["host_managed_servers"] = []any{"localhost"}
+	artifacts["host_managed"] = own
+	return artifacts
+}
+
+// On a host that keeps its own package sources, artifact_sources leaves the host as it is whatever
+// the Site serves: a shared playbook's run writes nothing, and a module's run adds only the deb
+// source that module declares, verified, next to the host's own. A later run keeps a source an
+// earlier run added (its key is installed), since software installed from it updates from it. Each
+// run is idempotent.
+func TestArtifactSourcesLeavesTheSourcesOfAHostThatKeepsThem(t *testing.T) {
+	t.Parallel()
+	requireDebianHost(t)
+	requireGPG(t)
+	run := newRoleRun(t, artifactSourcesRole, false)
+	keys := newKeyServer(t)
+	root := filepath.Join(t.TempDir(), "root")
+	writeHost(t, root)
+	writeScratch(t, root, "etc/pip.conf", "[global]\ntimeout = 60\n")
+	writeScratch(t, root, "etc/uv/uv.toml", "native-tls = true\n")
+	host := snapshotScratch(t, root)
+
+	shared := artifactSourcesVars(root, testHostManaged(keys.url))
+	if out, _, failed := run.run(shared); failed != 0 {
+		t.Fatalf("shared playbook's run failed:\n%s", out)
+	}
+	if diff := diffSnapshots(snapshotScratch(t, root), host); len(diff) > 0 {
+		t.Errorf("a shared playbook's run changed %v, want the host as it was", diff)
+	}
+	if got := keys.requested("/keys/docker-ce.gpg") + keys.requested("/keys/grafana.gpg"); got != 0 {
+		t.Errorf("signing key requests = %d, want none: the run adds no source", got)
+	}
+	if out, changed, failed := run.run(shared); failed != 0 || changed != 0 {
+		t.Errorf("second shared run changed %d and failed %d tasks, want nothing:\n%s", changed, failed, out)
+	}
+
+	docker := artifactSourcesVars(root, testHostManaged(keys.url, "docker-ce"))
+	if out, _, failed := run.run(docker); failed != 0 {
+		t.Fatalf("docker-ce module's run failed:\n%s", out)
+	}
+	wantSources := "\nTypes: deb\nURIs: https://download.docker.com/linux/ubuntu\nSuites: noble\n" +
+		"Components: stable\nSigned-By: /etc/apt/keyrings/swallow-upstream-docker-ce.gpg\n"
+	after := snapshotScratch(t, root)
+	if got := after["etc/apt/sources.list.d/swallow-local-repository.sources"]; !strings.HasSuffix(got, wantSources) ||
+		strings.Contains(got, "grafana") || strings.Contains(got, "10.0.0.20") {
+		t.Errorf("the role's apt sources =\n%s\nwant only the docker-ce stanza, ending in\n%s", got, wantSources)
+	}
+	for path, content := range host {
+		if after[path] != content {
+			t.Errorf("%s = %q, want the host's %q kept", path, after[path], content)
+		}
+	}
+	assertAbsent(t, root, "etc/apt/keyrings/swallow-upstream-grafana.gpg", "etc/apt/keyrings/swallow-local-repository.asc",
+		"etc/apt/apt.conf.d/90swallow-local-repository", "etc/k0s/containerd.d/swallow-registry-mirrors.toml",
+		"etc/containers/registries.conf.d/50-swallow-local-repository.conf", "var/lib/swallow/artifact-sources/docker-insecure-registry")
+	if out, changed, failed := run.run(docker); failed != 0 || changed != 0 {
+		t.Errorf("second docker-ce run changed %d and failed %d tasks, want nothing:\n%s", changed, failed, out)
+	}
+
+	if out, _, failed := run.run(shared); failed != 0 {
+		t.Fatalf("shared run after docker-ce failed:\n%s", out)
+	}
+	if got := readScratch(t, root, "etc/apt/sources.list.d/swallow-local-repository.sources"); !strings.HasSuffix(got, wantSources) {
+		t.Errorf("after a shared run the role's apt sources =\n%s\nwant the docker-ce stanza an earlier run added kept", got)
+	}
+}
+
+// A host that a run with the Local Repository took over, and that keeps its own package sources
+// now (an imported Server, before swallow stopped taking such hosts over), gets everything back on
+// its next run: the apt sources set aside are restored, and everything the role wrote for the Local
+// Repository is removed, leaving no file of the role.
+func TestArtifactSourcesHandsATakenOverHostItsSourcesBack(t *testing.T) {
+	t.Parallel()
+	requireDebianHost(t)
+	requireGPG(t)
+	run := newRoleRun(t, artifactSourcesRole, false)
+	keys := newKeyServer(t)
+	root := filepath.Join(t.TempDir(), "root")
+	writeHost(t, root)
+	host := snapshotScratch(t, root)
+	if out, _, failed := run.run(artifactSourcesVars(root, testLocalRepository())); failed != 0 {
+		t.Fatalf("run with the Local Repository failed:\n%s", out)
+	}
+	if out, _, failed := run.run(artifactSourcesVars(root, testHostManaged(keys.url))); failed != 0 {
+		t.Fatalf("run of a host that keeps its sources failed:\n%s", out)
+	}
+	after := snapshotScratch(t, root)
+	for _, path := range []string{"etc/apt/sources.list.d/ubuntu.sources", "etc/apt/sources.list.d/amdgpu.list", "etc/apt/sources.list"} {
+		if after[path] != host[path] {
+			t.Errorf("%s = %q, want the host's %q restored", path, after[path], host[path])
+		}
+	}
+	for path := range after {
+		if strings.HasSuffix(path, ".disabled-by-swallow") {
+			t.Errorf("%s remains, want every source the role set aside restored", path)
+		}
+	}
+	assertAbsent(t, root,
+		"etc/apt/sources.list.d/swallow-local-repository.sources",
+		"etc/apt/keyrings/swallow-local-repository.asc",
+		"etc/apt/apt.conf.d/90swallow-local-repository",
+		"etc/pip.conf",
+		"etc/uv/uv.toml",
+		"etc/k0s/containerd.d/swallow-registry-mirrors.toml",
+		"etc/k0s/containerd.d/certs.d",
+		"etc/containers/registries.conf.d/50-swallow-local-repository.conf",
+		"var/lib/swallow/artifact-sources/docker-insecure-registry",
+	)
+	daemon := readDockerDaemon(t, root)
+	if got := daemon["insecure-registries"]; strings.Join(stringsOf(got), ",") != "10.0.0.5:5000" || daemon["log-driver"] != "journald" {
+		t.Errorf("daemon.json = %v, want only the role's registry removed", daemon)
+	}
 }

@@ -36,7 +36,9 @@ Docker Hub、Quay 與 `registry.k8s.io` 的 image、PyPI 的 Python 套件。結
 Local Repository 是一個 provider 類別：core 定義它的 port，Pulp 3 是目前的 adapter，以 Site 的 `repository` Integration
 登錄，與控制平面共置，每個 installation 都安裝。swallow 擁有「它必須包含什麼」，provider 擁有 artifact 本身；Site 使用
 它時，worker 的 controller 把前者收斂到 provider，Server 上的 apt、pip、uv 與 container runtime（containerd、Docker、Podman）
-指向它：`offline` 模式全部指向它，`cache` 模式只把它已經提供的部分指向它。
+指向它：`offline` 模式全部指向它，`cache` 模式只把它已經提供的部分指向它。仍在執行加入時 OS 的 Server（以 existing-OS
+加入、swallow 沒有替它部署過 OS）例外：它的 [Package Source Management](glossaries/terms/package-source-management.md)
+是 `host`，不論 Site 的模式都保留自己的套件來源、從上游取得（§8.1）。
 
 ```mermaid
 flowchart LR
@@ -69,6 +71,10 @@ Site 的 Local Repository spec 有 `mode`（[Local Repository Mode](glossaries/t
   停用是暫停（§7.1），不切換來源：`cache` 或 `offline` 的 Site 在 Integration 停用期間不能部署。
 - **`cache` 是 user 明確的選擇**：它不是 Local Repository 沒準備好時的替代品，而是 user 選擇「有就從它取得、還沒有就從
   上游」；每次執行的 `swallow_artifacts` 記下每一項從哪裡取得（§8.1）。Server 因此必須連得到上游。
+- **不接管 existing-OS 主機**：仍在執行加入時 OS 的 Server 不跟著模式走（§8.1）。這類主機屬於安裝它的人，Site 的
+  Local Repository 也可能只提供別的 OS 版本（例如只有 noble，而主機是 jammy），所以 swallow 不停用它的套件來源、不寫入
+  Local Repository 的設定，artifact 一律從模組宣告的上游取得，`offline` 的 Site 也一樣（Bill 2026-12-02，issue #23）。
+  swallow 替它部署 OS 之後，OS 是 swallow 裝的，就跟著 Site 的模式。
 - **`offline` 還不是 air-gap**：Server 只連 Local Repository，但 deb 套件以 `on_demand` 取得、Python 套件經 pull-through，
   Local Repository 本身仍在第一次被要求時連上游，所以控制平面要能連網際網路。完全離線的 Site 等從磁碟匯入（§9.1）。
 - **預設**：installation 登錄 Integration 時寫入 `upstream`，user 為 Site 換成其他模式（§4.1）。開發環境
@@ -89,7 +95,7 @@ Site 的 Local Repository spec 有 `mode`（[Local Repository Mode](glossaries/t
 | 有效內容：兩者的合併（§5.3），與每一項的 `declaredBy` | derived | — | 不存，每次重算 |
 | 每個來源、檔案與宣告的 image 的同步狀態（`state`、`message`、來源的 `serving`、`lastSyncedAt`、`contentCount`、`sizeBytes`）與 `observedAt` | observed | Local Repository controller 讀回 provider | `local_repositories` |
 | `ready` | derived | — | 由 spec 的模式與同步狀態推導（§7.2） |
-| 一次部署的 artifact 來源（trusted var `swallow_artifacts`） | derived | Workflow 的受理 | 受理時凍結在 Task 的 trusted vars（§8.1） |
+| 一次部署的 artifact 來源（trusted var `swallow_artifacts`），含每個 target 的 Package Source Management | derived | Workflow 的受理 | 受理時凍結在 Task 的 trusted vars（§8.1）；Package Source Management 由 Server 的 origin 與它是否被 swallow 部署過 OS 推導 |
 | artifact 本身、套件索引與 metadata | provider | provider | 不存；瀏覽時即時讀取（§7.3） |
 | endpoint、`contentOrigin`、admin credential | Integration 的設定 | API | `integrations`（credential 封存，只寫不讀） |
 | deb 的簽章金鑰 | provider | 安裝時在 provider 建立 | 私鑰只在 provider；公鑰由 adapter 讀出，交給部署（§8.1） |
@@ -300,6 +306,11 @@ deb 內容以 Site 的簽章驗證，檔案以 sha256 驗證；oci 與 python �
 
   worker 啟動的 Platform Workflow（platform controller 收斂 spec 的變更）同樣被拒絕，由 Platform 的 `realized`
   Condition 回報訊息。
+- **保留自己套件來源的 target**：受理時逐台判斷。origin 是 `imported`、swallow 沒有替它部署過 OS（沒有 `Deployment`），
+  而且現在是 `deployed` 的 Server（`Server.RunsImportedOS`），Package Source Management 是 `host`：不論模式，每個
+  artifact 從上游取得，沒有 Python index 與 registry，apt 只加這支 playbook 所屬模組宣告的 deb 來源（模組由 manifest
+  的路徑判斷，`shared/` 的 playbook 沒有）。由這個 Workflow 先部署 OS 的 target 不在此列。上面的模式規則只適用其他
+  target；全部 target 都是 `host` 時，Site 的 Local Repository 不會讓受理被拒絕。
 - 受理時 `ExecutionService.PrepareAnsibleStep` 注入 trusted var `swallow_artifacts`，之後不再改變（`swallow_` 前綴的變數
   client 不能偽造，見 [software-deployment.md](software-deployment.md) §4.2）。各模式的 key 相同：
 
@@ -314,9 +325,14 @@ deb 內容以 Site 的簽章驗證，檔案以 sha256 驗證；oci 與 python �
   | `python_index` | `<contentOrigin>/pypi/pypi/simple/` | `""`（pip 用它自己的預設 index） | `pypi` 提供中時同 `offline`，否則 `""` |
   | `files` | 宣告的 path → `<contentOrigin>/pulp/content/files/<path>` | 宣告的 path → 宣告的 URL | 逐項，同左邊兩欄之一 |
   | `images` | 宣告的 reference → `<registry>/<reference>` | 宣告的 reference → 它自己 | 逐項，同左邊兩欄之一 |
+  | `host_managed_servers` | 保留自己套件來源的 target 的 serverId，排序；沒有時是 `[]` | 同左 | 同左 |
+  | `host_managed` | 那些 target 改用的值：`upstream` 欄的值，但 `apt` 是 `host`、`deb` 只有 playbook 所屬模組宣告的來源，另有 `deb_declared` 列出所有模組宣告的 deb 來源 | 同左 | 同左 |
 
   `files` 與 `images` 永遠列出每個宣告的檔案與 image；沒有內容的 key 是空的。`apt` 是後來加的：之前受理、已凍結的值
-  沒有它，role 由 `source` 推導。形狀與範例以契約的 Deployments 一節為準。
+  沒有它，role 由 `source` 推導；`host_managed_servers` 與 `host_managed` 也是（2026-12-02），之前受理的值沒有它們，
+  每台主機都跟著 Site。extra var 每台主機都一樣，所以每台主機的值由共用 role `host_artifacts` 選出，成為 per-host fact
+  `host_artifacts`；`host_artifacts` 是唯一讀 `swallow_artifacts` 的 role，其他 role 與 playbook 都讀 `host_artifacts`。
+  形狀與範例以契約的 Deployments 一節為準。
 - `deb` 只列有效內容（Local Repository）或模組宣告（上游）中的 deb 來源，主機永遠不會被 swallow 指向它不管理的來源。
 
 ### 8.2 `artifact_sources`
@@ -326,7 +342,8 @@ deb 內容以 Site 的簽章驗證，檔案以 sha256 驗證；oci 與 python �
 automation））之後，在安裝或下載任何東西之前，先跑共用 role `artifact_sources`
 （`api-server/modules/shared/roles/artifact_sources/`）。沒有 `swallow_artifacts`，或它的 `source` 不是
 `local_repository`、`upstream` 或 `cache`，或 apt 的來源（`apt`，沒有時由 `source` 推導）不是 `local_repository` 或
-`upstream` 時，它以 `[artifact_sources_missing]` 失敗。呼叫者以 `artifact_sources_containerd`、
+`upstream`，或列在 `host_managed_servers` 的主機拿不到 `apt` 為 `host` 的 `host_managed` 時，它以
+`[artifact_sources_missing]` 失敗（這個檢查與選擇在 `host_artifacts`，role 先執行它）。呼叫者以 `artifact_sources_containerd`、
 `artifact_sources_docker`、`artifact_sources_podman` 指定它的 run 用哪些 container runtime 拉 image；
 `artifact_sources_root` 是加在每個寫入路徑前面的前綴，只給內容測試把 role 指到暫存目錄（主機上是空的）。
 
@@ -334,7 +351,7 @@ role 不看整體的 `source`，每個管道看自己的資料，所以 `cache` 
 
 | 管道 | 指向 Local Repository（下面的 `local_repository`） | 指向上游（下面的 `upstream`） |
 | --- | --- | --- |
-| apt | `apt` 是 `local_repository` | `apt` 是 `upstream` |
+| apt | `apt` 是 `local_repository` | `apt` 是 `upstream`，或保留自己來源的主機的 `host` |
 | pip 與 uv | `python_index` 不是空的 | `python_index` 是空的 |
 | containerd、Docker、Podman | `registry` 不是空的（只設定呼叫者指定的 runtime） | `registry` 是空的 |
 
@@ -391,13 +408,24 @@ role 不看整體的 `source`，每個管道看自己的資料，所以 `cache` 
   其他 key 與 user 的項目，再 reload Docker）與 Podman 的 drop-in。這些清除不看 `artifact_sources_containerd`、`_docker`、
   `_podman`：主機上任何指向 Local Repository registry 的設定都要移除。
 
+**`host`**（保留自己套件來源的主機）：
+
+- apt 和 `upstream` 相同，差別在加哪些來源：只加 `deb`（這支 playbook 所屬模組宣告的來源，主機自己已經設定的同樣
+  不加），以及 `deb_declared` 中金鑰 `swallow-upstream-<name>.gpg` 還在主機上的來源，也就是之前的 run 為安裝軟體加
+  過的，讓那些軟體照樣從它更新。不加入 Site 的 OS 來源。沒有任何要加的來源時，不寫入 role 的 apt sources 檔（之前寫
+  過的移除），也不建立 keyring 目錄，所以從沒被 swallow 改過的主機在 run 之後和之前完全相同（套件索引照樣刷新）。
+- `.disabled-by-swallow` 改回原名、移除 Site 的金鑰與 DIRECT 設定，和 `upstream` 相同：Local Repository 時代被接管
+  的主機在下一支這類 playbook 執行時拿回自己的來源。
+- pip、uv 與 container runtime：`python_index` 與 `registry` 都是空的，所以走 `upstream` 的移除路徑，只移除帶 swallow
+  標記的檔案與 swallow 記錄的項目。
+
 兩種方向都是 ensure：Site 切換模式之後（或 `cache` 模式的 Local Repository 提供了更多內容之後），主機在下一支這類
 playbook 在它上面執行時與那次受理的來源一致，再次執行沒有變更（套件索引每次都刷新）。沒有再執行這類 playbook 的主機
 保留上一次的設定。
 
-role 取得 artifact 的方式在各模式相同：檔案以 `{{ swallow_artifacts.files['<path>'] }}` 下載、以宣告的 sha256 驗證；
-Docker 與 Podman 上的 image 寫成 `{{ swallow_artifacts.images['<reference>'] }}`；k0s 上的 image 寫原本的 reference
-（從 Local Repository 取得時，containerd 經 mirror 解析）；模組宣告的 deb 來源以名稱確認它在 `swallow_artifacts.deb`
+role 取得 artifact 的方式在各模式相同：檔案以 `{{ host_artifacts.files['<path>'] }}` 下載、以宣告的 sha256 驗證；
+Docker 與 Podman 上的 image 寫成 `{{ host_artifacts.images['<reference>'] }}`；k0s 上的 image 寫原本的 reference
+（從 Local Repository 取得時，containerd 經 mirror 解析）；模組宣告的 deb 來源以名稱確認它在 `host_artifacts.deb`
 裡（`docker_ce` 與 `grafana` 沒有時以 `[artifact_source_missing]` 失敗）；pip 與 uv 不由 role 指定 index，讀這個 role 寫的
 節點設定，所以只有這個 role 讀 `python_index`（decision 080）。
 模組沒有宣告的 Grafana 版本仍會被拉取：從 Local Repository 時是 `<registry>/<reference>`，從上游時是原本的 reference。
@@ -411,8 +439,10 @@ Docker 與 Podman 上的 image 寫成 `{{ swallow_artifacts.images['<reference>'
 - 標成 `fetchesArtifacts` 的 playbook 在任何取得的動作之前，先讓每個目標跑 `artifact_sources`
   （`TestArtifactPlaybooksPointAtTheirSourcesBeforeFetching`），並設定它用到的 container runtime
   （`TestArtifactPlaybooksConfigureTheirContainerRuntime`）。
-- 發佈的 role 與 playbook 在註解以外不寫網際網路的 URL，下載一律取自 `swallow_artifacts.files`，引用的 image 都是宣告
+- 發佈的 role 與 playbook 在註解以外不寫網際網路的 URL，下載一律取自 `host_artifacts.files`，引用的 image 都是宣告
   過的（`TestShippedContentFetchesOnlyDeclaredArtifacts`）；仍存在的例外列在測試的 allowlist 並寫出理由。
+- 只有 `host_artifacts` 讀 `swallow_artifacts`，其他 role 與 playbook 讀每台主機的 `host_artifacts`
+  （`TestOnlyHostArtifactsReadsTheRunsArtifacts`），保留自己套件來源的主機才不會拿到別台的來源。
 - role 釘選的檔案（defaults 中的 path 與 sha256）都是模組宣告的 file artifact，而且 checksum 相同
   （`TestPinnedFilesAreDeclaredModuleArtifacts`）。
 
@@ -421,12 +451,17 @@ Docker 與 Podman 上的 image 寫成 `{{ swallow_artifacts.images['<reference>'
 - `artifact_sources_role_test.go` 在 localhost 實際執行 role：從 Local Repository 取得
   （`TestArtifactSourcesPointsTheHostAtTheLocalRepository`）、從上游取得（`TestArtifactSourcesAddsTheDeclaredUpstreams`，
   以 httptest 提供金鑰）、兩個方向的切換（`TestArtifactSourcesSwitchesModesBothWays`），以及 `cache` 模式的混合結果與
-  它和兩種純方向之間的切換（`TestArtifactSourcesMixesChannelsInCacheMode`）。
+  它和兩種純方向之間的切換（`TestArtifactSourcesMixesChannelsInCacheMode`），以及保留自己套件來源的主機：不留下任何
+  檔案、只加所屬模組的來源並保留之前加過的（`TestArtifactSourcesLeavesTheSourcesOfAHostThatKeepsThem`），被接管過的
+  主機拿回自己的來源（`TestArtifactSourcesHandsATakenOverHostItsSourcesBack`）。
 - `playbook_catalog_artifacts_test.go`：manifest catalog 回報哪些 playbook 取得 artifact，並拒絕 schema 沒有的 key
   （包括退役的舊旗標），讓取得 artifact 的 playbook 不會在沒有 trusted var 的情況下執行。
 - `internal/core/workflow/application/execution_service_artifacts_test.go`：`PrepareAnsibleStep` 注入
   `swallow_artifacts`，以及 Site 的 Local Repository 是 `cache` 或 `offline` 而它沒有 ready 時受理被拒絕。
-- `internal/core/localrepo/application/resolver_test.go`：各模式的 `swallow_artifacts`，包括 `cache` 模式的逐項決定。
+- `internal/core/localrepo/application/resolver_test.go`：各模式的 `swallow_artifacts`，包括 `cache` 模式的逐項決定與
+  保留自己套件來源的 target（`TestResolverArtifactVarsOfHostsThatKeepTheirPackageSources`）；
+  `execution_service_artifacts_test.go` 的 `TestAnsibleAcceptanceTellsTheResolverWhichTargetsKeepTheirPackageSources`
+  守住哪些 target 是 `host`。
 
 模組 registry 另外要求每個模組宣告的 deb 來源都帶 `signingKey`（§5.1），所以從上游取得的來源都經過驗證；`offline` 的
 Local Repository 沒有 ready 時，部署在受理時就被拒絕，不會跑到一半才因為下載失敗而停下（§8.1）。
@@ -479,6 +514,8 @@ bundle 帶進離線的 Site。Pulp 的 import／export 是候選做法。
 | 模組宣告的型別（`Artifacts`、`ArtifactSigningKey`）與 `Registry.Artifacts()` | `api-server/internal/core/module/domain/` |
 | 注入 `swallow_artifacts` | `api-server/internal/core/workflow/application/execution_service.go`（`PrepareAnsibleStep`） |
 | 共用 role（路徑與 runtime 變數在 `defaults/main.yml`） | `api-server/modules/shared/roles/artifact_sources/` |
+| 選出每台主機的值（per-host fact `host_artifacts`） | `api-server/modules/shared/roles/host_artifacts/` |
+| 判斷 Server 是否仍在執行加入時的 OS | `api-server/internal/core/server/domain/server.go`（`RunsImportedOS`） |
 | 防止回退的內容測試與 role 的執行測試 | `api-server/internal/adapters/hostautomation/ansible/artifact_sources_playbook_test.go`、`artifact_sources_role_test.go` |
 | manifest 的 `fetchesArtifacts` 旗標與它的測試 | `api-server/internal/adapters/hostautomation/ansible/playbook_catalog.go`、`playbook_catalog_artifacts_test.go` |
 | 受理與注入的測試 | `api-server/internal/core/workflow/application/execution_service_artifacts_test.go` |
@@ -492,5 +529,6 @@ bundle 帶進離線的 Site。Pulp 的 import／export 是候選做法。
 - 模組的 `artifacts` 宣告與 role 的寫法：[module-authoring.md](module-authoring.md)。
 - Pulp 的安裝拓樸：[installation.md](installation.md)。
 - glossary：[Local Repository](glossaries/terms/local-repository.md)、
-  [Repository Source](glossaries/terms/repository-source.md)、[Integration](glossaries/terms/integration.md)、
+  [Repository Source](glossaries/terms/repository-source.md)、[Package Source Management](glossaries/terms/package-source-management.md)、
+  [Integration](glossaries/terms/integration.md)、
   [Provisioner HTTP Proxy](glossaries/terms/provisioner-http-proxy.md)（只轉送套件流量，不是 Local Repository）。

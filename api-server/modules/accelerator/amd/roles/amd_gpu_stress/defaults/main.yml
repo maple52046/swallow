@@ -3,7 +3,7 @@
 # GPUs, from amd_gpu_census) and amd_gpu_stress_parameters (the run's parameters); the rest are
 # fixed here or for the content tests.
 
-# The RVS release for each ROCm major version: its path in swallow_artifacts.files and its SHA-256.
+# The RVS release for each ROCm major version: its path in host_artifacts.files and its SHA-256.
 # The AMD module declares each one as a file artifact with the same path and checksum. RVS is not in
 # the ROCm 10 Core SDK (it moved to ROCm-Extras), so the run brings its own; TransferBench is part of
 # it. Only the ROCm 10 release has been run on a lab Server (MI250X, 2026-11-19).

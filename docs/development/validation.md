@@ -360,7 +360,7 @@ Validation Schedule 是 desired state（[desired-state-model.md](desired-state-m
   - 工具：ROCm 10 起 RVS 與 TransferBench 不在 ROCm Core SDK 內（移到 ROCm-Extras），所以 run 自己帶。模組以 file
     artifact 宣告每個 ROCm major 的 RVS release tarball（ROCm 10 是 RVS 1.7.112，ROCm 7 是 1.5.125）與 rccl-tests 固定
     commit 的原始碼（獨立 repo 已退役，取最後一個 commit），playbook 標 `fetchesArtifacts`。helper 依主機
-    `/opt/rocm/.info/version` 的 major 選 release，從 `swallow_artifacts.files` 給的位址下載、以 sha256 驗證，解開在自己建立的
+    `/opt/rocm/.info/version` 的 major 選 release，從 `host_artifacts.files` 給的位址下載、以 sha256 驗證，解開在自己建立的
     私有暫存目錄（`/var/tmp/swallow-amd-gpu-stress-*`）並改為 root 擁有（RVS 只載入 root 擁有的模組），rccl-tests 以主機的
     hipcc 與 RCCL `make MPI=0` 建在同一個目錄。不安裝、不改設定，所以不跑 `artifact_sources`（它會改主機的 apt 來源）；
     這個例外列在 `artifact_sources_playbook_test.go` 的 `selfFetchingPlaybooks`。下載由 helper 而不是 `get_url` 做，因為

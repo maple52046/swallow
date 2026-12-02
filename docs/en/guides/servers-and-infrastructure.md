@@ -50,6 +50,15 @@ step ([Monitoring](monitoring.md#the-node-exporter-is-kept-installed)). The
 command contains the provisioner's API key, which
 MAAS requires; run it only on trusted hosts and rotate the key in MAAS otherwise.
 
+Until swallow deploys an OS on it, such a host stays its installer's. What swallow deploys on it
+leaves its own package sources, Python index, and container registry settings as they are, even when
+the Site uses its [Local repository](dashboard.md#local-repository): every artifact comes from the
+upstream source its module declares, and the only package sources swallow adds are the third-party
+ones the software you install comes from (Docker CE's repository when you install Docker CE, for
+example). A host whose sources an earlier deployment pointed at the Local repository gets them back
+the next time something is deployed on it. swallow also does not install the directory client (SSSD)
+on it by itself; you can still install it from **Software**.
+
 The Server's address in swallow is the one MAAS records on the host's network
 interfaces, and MAAS can accept the first hardware report without recording it.
 The command therefore checks that MAAS recorded the address the host reaches MAAS

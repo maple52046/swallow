@@ -110,7 +110,8 @@ ISO 的 card。**Build Boot ISO** 會從所選 Integration endpoint 建議 MAAS 
   **Cache**（這個 repository 已經提供的從它取得，其餘從上游來源；deployment 不必等它同步），或
   **Offline**（每個 artifact 都只從這個 repository 取得；它提供每一項之後才接受 deployment）。在有人
   變更之前，deployment 使用上游來源。選擇另一個選項時會先請你確認；已接受的 deployment 維持接受時的
-  來源，之後也可以隨時切換回來。若在頁面讀取之後有其他人改了 repository，什麼都不會儲存，頁面會顯示
+  來源，之後也可以隨時切換回來。以自己的 OS 加入的 Server，在 swallow 替它部署 OS 之前，不論選哪個選項都保留
+  自己的 package 來源、從上游來源取得。若在頁面讀取之後有其他人改了 repository，什麼都不會儲存，頁面會顯示
   目前的選擇。正在重新同步的來源會顯示 **Still serving its last sync**，因為這段期間 Server 仍取得它
   上一次的同步內容。
 - deployment 使用這個 repository 時，狀態區塊說明從 repository 取得內容的 deployment 是否會被

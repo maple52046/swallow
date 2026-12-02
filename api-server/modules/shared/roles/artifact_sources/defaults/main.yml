@@ -1,13 +1,18 @@
 ---
-# Point a host's apt, pip, uv, and container runtimes at where its run's artifacts come from, which
-# arrives only as the trusted variable swallow_artifacts. Its source is the Site's mode when the run
-# was accepted: local_repository (offline: every artifact from the Local Repository), upstream, or
-# cache (each artifact from wherever swallow decided). The role does not branch on it; each channel
-# follows its own data:
-#   apt             swallow_artifacts.apt (from source when absent, as runs accepted before it was
-#                   added carry it): local_repository is the Local Repository's deb sources under the
-#                   Site's signing key in place of the host's own; upstream is the declared deb
-#                   sources, each verified with its own declared signing key, next to the host's own
+# Point a host's apt, pip, uv, and container runtimes at where its artifacts come from, which
+# arrives only as the trusted variable swallow_artifacts. Its top level is for the hosts whose
+# package sources follow the Site, and its source is the Site's mode when the run was accepted:
+# local_repository (offline: every artifact from the Local Repository), upstream, or cache (each
+# artifact from wherever swallow decided). A host in host_managed_servers (a Server still running
+# the OS it was imported with) keeps its own package sources and uses host_managed instead. The
+# role takes this host's value from the shared role host_artifacts (the fact host_artifacts) and does
+# not branch on its source; each channel follows its own data:
+#   apt             apt (from source when absent, as runs accepted before it was added carry it):
+#                   local_repository is the Local Repository's deb sources under the Site's signing
+#                   key in place of the host's own; upstream is the declared deb sources, each
+#                   verified with its own declared signing key, next to the host's own; host is the
+#                   deb sources the run's module declares, verified the same way, next to the host's
+#                   own and to the declared sources earlier runs added
 #   pip and uv      the Local Repository's Python index while python_index is set
 #   runtimes        the Local Repository's registry and per-upstream mirrors while registry is set
 # A channel pointed one way removes what the other way wrote, so a host follows its latest run.

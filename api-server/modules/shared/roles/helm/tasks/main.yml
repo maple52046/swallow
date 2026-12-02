@@ -22,7 +22,7 @@
 
 - name: Download the pinned helm release
   ansible.builtin.get_url:
-    url: "{{ swallow_artifacts.files[helm_archives[helm_arch].path] }}"
+    url: "{{ host_artifacts.files[helm_archives[helm_arch].path] }}"
     dest: "{{ helm_home }}/{{ helm_archives[helm_arch].path | basename }}"
     checksum: "sha256:{{ helm_archives[helm_arch].sha256 }}"
     mode: "0644"

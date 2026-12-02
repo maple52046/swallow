@@ -280,7 +280,8 @@ sudo 規則（[identity-and-access.md](identity-and-access.md) §8、§9，[deci
   secret 封存（`StepSecretValues`），只在該次 run 交給 playbook。沒有 Directory 時 `ErrNoDirectory`（`409 conflict`）。
 - catalog entry 也標記 `KeptInstalled`：只有 admin 能 uninstall，uninstall 之後 controller 會再安裝。
 - 同一個 ensure controller（`EnsureController`，名稱 `sssd`，requester `swallow:sssd-controller`）以 Node Exporter 的同一套
-  coverage 收斂，另外以 `EnsureReadiness` 等 Directory 第一次套用成功之後才安裝（安裝會從 Directory 讀一個 User）。kind
+  coverage 收斂，但以 `SkipsImportedOS` 排除仍在執行加入時 OS 的 Server（[identity-and-access.md](identity-and-access.md)
+  §9），另外以 `EnsureReadiness` 等 Directory 第一次套用成功之後才安裝（安裝會從 Directory 讀一個 User）。kind
   沒有 exporter，所以只依 assignment 動作。設定 `directoryClientEnsure`（`SWALLOW_WORKER_DIRECTORY_CLIENT_ENSURE`，預設
   `true`），只在 installation 有 Directory 時註冊；開發環境預設關閉。
 - playbook 在 SSSD 讀得到 Directory、本地帳號檢查通過之前不改任何登入路徑；失敗碼宣告在 `module.json` 的

@@ -586,3 +586,33 @@ func TestEnsureControllerWaitsForReadiness(t *testing.T) {
 		}
 	}
 }
+
+// A controller that skips imported OSes starts nothing on a Server that still runs the OS it was
+// imported with, and installs as usual once swallow has deployed an OS on it; the Node Exporter's
+// controller, which does not skip them, installs on both.
+func TestEnsureControllerSkipsImportedOSWhenAsked(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		skips      bool
+		redeployed bool
+		want       int
+	}{
+		{name: "skipping, imported OS", skips: true, want: 0},
+		{name: "skipping, OS deployed by swallow since", skips: true, redeployed: true, want: 1},
+		{name: "not skipping, imported OS", want: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newEnsureFixture()
+			f.server.Origin = serverdomain.OriginImported
+			if tc.redeployed {
+				f.server.Deployment = &serverdomain.DeploymentStatus{State: serverdomain.DeploymentSucceeded}
+			}
+			controller := f.controller(t)
+			controller.skipsImportedOS = tc.skips
+			f.reconcile(t, controller, convergence.TriggerResync)
+			if len(f.installer.inputs) != tc.want {
+				t.Errorf("installs = %d, want %d", len(f.installer.inputs), tc.want)
+			}
+		})
+	}
+}

@@ -51,7 +51,7 @@
 
         - name: Download the declared extension
           ansible.builtin.get_url:
-            url: "{{ swallow_artifacts.files[omnistat_rocprof_extension.path] }}"
+            url: "{{ host_artifacts.files[omnistat_rocprof_extension.path] }}"
             checksum: "sha256:{{ omnistat_rocprof_extension.sha256 }}"
             dest: "{{ omnistat_rocprof_home }}/{{ omnistat_rocprof_extension.path | basename }}"
             mode: "0644"

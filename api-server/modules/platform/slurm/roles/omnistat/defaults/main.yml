@@ -3,7 +3,7 @@
 # swallow_omnistat_* vars from the Slurm deployment; nothing here is a user choice.
 omnistat_version: "{{ swallow_omnistat_version | default('1.15.0', true) }}"
 # Pinned upstream source per version: the GitHub tag archive's declared path (its key in
-# swallow_artifacts.files) and its SHA-256 (the slurm module declares the same file artifact, which
+# host_artifacts.files) and its SHA-256 (the slurm module declares the same file artifact, which
 # a content test keeps in step), the patches swallow maintains for it (decision 064: each is
 # checked and applied on its own, so a patch added later reaches a node that already carries the
 # earlier ones), and the hash lock of its environment. uv installs the lock from the index the
@@ -55,7 +55,7 @@ omnistat_hardware_counters: "{{ swallow_omnistat_hardware_counters | default(fal
 omnistat_counters: [VALUBusy]
 omnistat_counter_profile: valubusy
 # The ROCProfiler-SDK extension swallow's release builds once per ROCm minor (decision 079), by
-# Omnistat version and ROCm minor: its declared path (its key in swallow_artifacts.files) and SHA-256
+# Omnistat version and ROCm minor: its declared path (its key in host_artifacts.files) and SHA-256
 # (the slurm module declares the same file artifact, which a content test keeps in step), the
 # ROCProfiler-SDK it was built against, and the glibc of its builder, the oldest a node may have.
 omnistat_rocprof_extensions:

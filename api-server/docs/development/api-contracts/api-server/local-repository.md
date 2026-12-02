@@ -37,6 +37,7 @@ A Site has a Local Repository exactly while it has a `repository` Integration
 - [Local Repository](../../../../../docs/development/glossaries/terms/local-repository.md)
 - [Local Repository Mode](../../../../../docs/development/glossaries/terms/local-repository-mode.md)
 - [Repository Source](../../../../../docs/development/glossaries/terms/repository-source.md)
+- [Package Source Management](../../../../../docs/development/glossaries/terms/package-source-management.md)
 - [Integration](../../../../../docs/development/glossaries/terms/integration.md)
 - [Desired State](../../../../../docs/development/glossaries/terms/desired-state.md),
   [Observed State](../../../../../docs/development/glossaries/terms/observed-state.md)
@@ -228,6 +229,14 @@ the Site's artifacts come from, reading its store (the provider is not called):
   - each file: from the Local Repository when it is `ready`, otherwise from its URL; both are
     verified against its sha256.
 
+A target whose [Package Source Management](../../../../../docs/development/glossaries/terms/package-source-management.md)
+is `host` (a Server that still runs the OS it was imported with: origin `imported`, and no OS
+deployment by swallow since) keeps its own package sources whatever the `mode`: it fetches every
+artifact from its upstream, as for `upstream`, gets no Python index or registry, and is given only
+the deb sources the module that owns the playbook declares (none for a shared playbook). The rules
+above apply to the other targets; a Workflow whose every target is `host` is not refused for the
+Site's Local Repository.
+
 Every way the playbook's Task receives the trusted variable `swallow_artifacts`, frozen at
 acceptance, with the same keys:
 
@@ -251,6 +260,24 @@ swallow_artifacts:
     k0s/v1.36.3+k0s.2/k0s-v1.36.3+k0s.2-amd64: http://10.170.168.20:8080/pulp/content/files/k0s/v1.36.3+k0s.2/k0s-v1.36.3+k0s.2-amd64
   images:                         # declared reference -> the reference to pull
     docker.io/grafana/grafana:12.4.12: 10.170.168.20:8080/docker.io/grafana/grafana:12.4.12
+  host_managed_servers: [srv-7]   # the targets that keep their own package sources, by Server ID
+  host_managed:                   # what those targets use instead of the keys above
+    source: upstream
+    apt: host                     # the host's own apt sources plus the deb sources below
+    deb:                          # only those the playbook's module declares, at their upstreams
+      - name: docker-ce
+        uri: https://download.docker.com/linux/ubuntu
+        suites: [noble]
+        components: [stable]
+        signing_key_url: https://download.docker.com/linux/ubuntu/gpg
+        signing_key_fingerprint: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+    deb_declared: [...]           # every deb source the modules declare, at their upstreams
+    deb_signing_key: ""
+    registry: ""
+    registry_mirrors: {}
+    python_index: ""
+    files: {...}                  # every declared file at its URL
+    images: {...}                 # every declared image at its own reference
 ```
 
 `source` is the Site's mode at acceptance (`local_repository` for `offline`). `apt` is
@@ -262,8 +289,12 @@ their URLs with their signing keys, and `deb_signing_key` is `""`. `registry` is
 Repository's registry while any image or mirror goes through it, otherwise `""`; `registry_mirrors`
 lists the registry hosts that go through it (`{}` for `upstream`); `python_index` is `""` while
 Python packages come from PyPI. `files` and `images` always list every declared file and image, each
-at the address it is fetched from. A kind nothing serves is empty. No caller can set or override
-the variable.
+at the address it is fetched from. A kind nothing serves is empty. `host_managed_servers` is always
+present (`[]` when every target follows the Site), and so is `host_managed`: the upstream value with
+`apt` `host`, `deb` limited to the playbook's module, and `deb_declared` listing every declared deb
+source, from which a host keeps a source an earlier run added for software it installed. The
+playbook's hosts each take their own value (the shared role `host_artifacts`). No caller can set or
+override the variable.
 
 A Platform's Workflows started by the worker (a spec change the platform controller converges) are
 refused the same way, and the Platform's `realized` Condition reports the message.
@@ -304,6 +335,11 @@ refused the same way, and the Platform's `realized` Condition reports the messag
   `source` gained the value `cache`. No compatibility alias is kept
   ([decision 074](../../../../../docs/decisions/074-retire-schema-v2-and-deprecated-aliases.md)
   (retire schema v2 and deprecated aliases)).
+- 2026-12-02: `swallow_artifacts` gained `host_managed_servers` and `host_managed`, and `apt` the
+  value `host` inside `host_managed`. A Server that still runs the OS it was imported with keeps its
+  own package sources and fetches from the upstreams in every `mode`; a Workflow whose every target
+  is such a Server is no longer refused while the Site's Local Repository is not ready. Runs accepted
+  before carry neither key, and every host follows the Site.
 
 ## Implementation Notes
 

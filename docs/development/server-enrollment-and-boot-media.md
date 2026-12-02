@@ -84,6 +84,10 @@ Machine；之後的 Server 一律來自 reconcile。
   API key，沒有更窄的 credential。執行過指令的主機可以使用該 key；不信任主機時應輪替。
 - Server 投影為 `deployed` 並保留 OS，**永遠不會被自動 inspection**（inspection 會重開機）。
   enrollment 不帶入 [Server Default User](glossaries/terms/server-default-user.md)。
+- **主機仍屬於安裝它的人**：origin 是 `imported`，在 swallow 替它部署 OS 之前，swallow 不接管它的套件來源（[Package Source
+  Management](glossaries/terms/package-source-management.md) 為 `host`：部署不停用它的 apt 來源、不寫入 Local Repository 的
+  設定，artifact 從上游取得，[local-repository.md](local-repository.md) §8.1），directory client 的 controller 也不自動替它
+  安裝 LDAP client（[identity-and-access.md](identity-and-access.md) §9；明確安裝仍可以）。
 - **註冊後沒有 power driver**：`report-results` 只跑 MAAS 帶 `deploy-info` tag 的 script，MAAS 設定 BMC 的
   `30-maas-01-bmc-config` 不在其中，所以 Machine 的 driver 是空的或 `manual`（control `none` 或 `manual`），
   Server 的 power state 是 `unknown`。swallow 不知道主機的 BMC，不會替它設定；`swallow servers enroll` 結束時印出兩條路：在 swallow 設定
