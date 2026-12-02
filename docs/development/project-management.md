@@ -15,8 +15,9 @@ policy change.
 | Role | Who | Responsibilities |
 | --- | --- | --- |
 | Decision maker | Bill (`maple52046`) | Priority, scope, whether to do something, releases, merge, release, deploy |
-| PM | The PM agent | Intake, triage, breakdown, tracking, reconciliation, decision records, status summaries; no code, no merge |
-| Executor | Development agents and Bill | Take ready items and deliver them; receive work from the PM as briefs |
+| PM | A dedicated PM agent, because the PM's GitHub token lives only on its host | Maintains the whole: intake, triage, project-wide settings of items, reconciliation, closure, decision records, reports; no code, no merge, no dispatch |
+| Coordinator | The Cursor Project's coordinator | Delegates each task to one responsible agent and tracks who owns what; forwards start and closure signals to the PM unchanged |
+| Responsible agents | The agent a task is delegated to (or Bill) | Maintain their own item from start to closure (below); may delegate parts to contractors and verify them |
 | Collaborators | None yet | Raise requests and ideas; own the items assigned to them |
 
 ## Scope
@@ -86,6 +87,24 @@ Classifications:
   the decision maker decides.
 - Size: S, M, L, as technical complexity, never time.
 
+## Work From Start to Closure
+
+The responsible agent maintains its own item; the PM maintains the whole. Work starts only after Bill and the
+responsible agent agree what to do; work dropped in that discussion leaves no record.
+
+| When | Responsible agent | PM |
+| --- | --- | --- |
+| Start | Claims the item, or opens one with content only: title, agreed scope, Bill's original words (quoted first), acceptance criteria. Sets In progress, names itself as executor, sends the start signal with the item link, and starts without waiting | Completes the project-wide settings: deduplicate, type, area, theme, size, release, requester; checks conflicts and dependencies with work in progress and overturned decisions. Says something only when something is wrong, and then to Bill |
+| During | Comments on its own item: conclusions of discussions and Bill's words, newly found needs or problems. Links its outputs (branches, pull requests, documents) | Does not take part |
+| End | Writes an end summary on the item (done, result, blockers) and sets In review (waiting for Bill's review and acceptance) or Blocked (with what it waits for); neither sends a message. Sends the closure signal only when Bill has accepted the work and it is integrated, or Bill says it can close | On the closure signal or when reconciliation finds the work integrated: sets Done and handles the wider effects (unblocks waiting work, updates the release, opens items for the needs and problems named on the item) |
+
+Responsible agents never change priority, scope, classification, other items, or Done, and never close items.
+
+Signals and messages: the start and closure signals reach the PM through the coordinator, unchanged. The coordinator
+also tells the PM what records cannot show: requests or decisions Bill gave it directly (with his words), and work
+with no item yet. Progress, In review, Blocked, milestones, and problems found during work are not messaged; they are
+on the item.
+
 ## Authority
 
 The decision maker's latest explicit statement wins; record changes below with the date.
@@ -102,11 +121,16 @@ The decision maker's latest explicit statement wins; record changes below with t
 An uncertain instruction ("maybe just merge it") is not authority: the PM writes it into the item for the executor
 to confirm before starting. Decisions that affect the whole project are shared with every role, whoever raised them.
 
+Responsible agents may write: open or claim their own item (content only), comment on it, set its status except
+Done, and link their outputs to it.
+
 Authority history:
 
 - 2026-11-29: initial grant (the table above).
 - 2026-11-29: the decision maker let the PM decide how to revise and integrate its own policy and skill; merging
   them still goes to the decision maker.
+- 2026-12-02: responsible agents maintain their own items as above (the decision maker adopted the delegation and
+  project management patterns).
 
 ## Cadence
 
@@ -133,8 +157,10 @@ Authority history:
 | Agent signatures | Every agent that writes to GitHub under Bill's account ends what it writes with a line naming itself, so readers can tell it from Bill |
 | Language | Titles and bodies in English; original words are quoted as given |
 | PM agent platform | A long-lived agent in the Cursor Project "swallow", running on a self-hosted worker |
-| Executor platforms | The Cursor Project's coordinator with its workers and assistants, the contractors it runs (Claude Code, Codex), and Claude Code or Codex used directly |
-| Handoff | Within Cursor: the PM sends the coordinator an issue link with a brief. Across platforms: the Ready issue is the brief |
+| Responsible agents' identity | Bill's own `gh` login on the machine where the agent works, with the signature line above. Where that machine has no login, the agent sends the content to the PM, which writes it and asks Bill to set up the login |
+| Responsible agent platforms | Cursor workers the coordinator delegates to, the contractors they run (Claude Code, Codex), and Claude Code or Codex used directly |
+| Signals | Within Cursor: the responsible agent sends its start or closure signal (item link) to the coordinator, which forwards it to the PM unchanged |
+| Handoff | Within Cursor: the PM sends the coordinator an issue link for work ready to start. Across platforms: the Ready issue is the brief |
 
 Records in Issues and Discussions are public, including quoted original words. Keep secrets and private details out
 of them.
