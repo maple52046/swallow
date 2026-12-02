@@ -19,6 +19,8 @@ Answer each of these, with the date the facts were checked:
 
 ## Platform reference: `references/platforms/<platform>.md`
 
+Answer each of these, with the date the facts were observed:
+
 1. **PM role:** whether the coordinator can hold it (credentials, ability to run this skill) or a dedicated agent should.
 2. **Waking:** how an agent is woken, whether it can be woken on a schedule or by events, and who pays.
 3. **Notes:** where the PM keeps notes so a new or restarted agent can continue.
@@ -26,3 +28,5 @@ Answer each of these, with the date the facts were checked:
 5. **Standing settings:** where handoff rules live so every agent reads them on every run, and who may write there.
 6. **Changes:** whether agents can open pull requests and which branches they can push.
 7. **Credentials:** whether the PM's machine can hold the tools' credentials safely.
+8. **Dispatch board:** whether the platform keeps its own list of dispatched tasks, and how the PM reads it when
+   reconciling.

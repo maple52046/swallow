@@ -221,8 +221,9 @@ authority) is `docs/development/project-management.md`.
   status; when it closes, send the closure signal. Deliver a change for review
   as a pull request to `dev` that says `Closes #<n>` for the item it completes.
   When you receive a request that is not tracked yet, pass it to the PM
-  (through the Cursor Project's coordinator) with the requester and the
-  original words, instead of tracking it elsewhere.
+  (through the Cursor Project's coordinator) with the requester and Bill's
+  words, instead of tracking it elsewhere. On GitHub, write what was agreed as
+  conclusions; do not paste conversation fragments.
 - Anything an agent writes to GitHub under Bill's account ends with a line
   naming the agent, so readers can tell it from Bill.
 
