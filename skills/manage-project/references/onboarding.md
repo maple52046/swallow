@@ -1,6 +1,6 @@
-# Onboarding: setting up or changing the PM policy
+# Onboarding: setting up or changing the project management policy
 
-The PM sets up project management itself, inside the project. Do not ask the decision maker how to manage: survey,
+The project assistant sets up project management itself, inside the project. Do not ask the decision maker how to manage: survey,
 propose a complete policy with reasons, and ask only what is theirs to decide (product direction, priorities, how much
 authority to grant, what may be public).
 
@@ -41,15 +41,17 @@ the rule.
 
 ## 2. Draft the policy
 
-Start from `skills/manage-project/references/policy-template.md` and fill each part from the survey; `skills/manage-project/references/methods.md`
+Start from [`policy-template.md`](policy-template.md) and fill each part from the survey; [`methods.md`](methods.md)
 gives the default method and the reason for each part.
 
 - **Status flow** from the integration and the definition of done; drop statuses that would stay empty.
 - **Cadence** from the decision maker's habits; without evidence, reports are on request.
 - **Record homes** with their visibility and language.
-- **Authority** for the PM and for responsible agents (what each may write).
-- **Who holds the PM role:** the coordinator when it can reach the tools' credentials and run this skill; otherwise a
+- **Authority** for the project assistant and for responsible agents (what each may write).
+- **Who holds the project assistant role:** the coordinator when it can reach the tools' credentials and run this skill; otherwise a
   dedicated agent. Give the reason.
+- **Role names** the project already uses (for example PM for the project assistant): keep them and say so under the
+  roles.
 - **Proxy mode or direct writes** for responsible agents, depending on whether they have write access.
 - **Quoting scope** of original words, if the project wants something other than the default.
 - **Model tiers**, if the platform lets you choose: routine operations (intake, fields, decision records, reconciliation)
@@ -94,4 +96,4 @@ fields and views only after the themes are agreed.
 ## 7. Report
 
 Report what was built, what migrated, and the decisions still open. Ask whoever owns the platform's standing settings
-to add the handoff rules (for example the start and closure signals reach the PM) if you cannot write them yourself.
+to add the handoff rules (for example the start and closure signals reach the project assistant) if you cannot write them yourself.

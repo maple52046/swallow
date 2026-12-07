@@ -46,17 +46,21 @@ owner's account with a marker on every write, or from a dedicated account when o
 
 Run every command as the policy's identity, never as a person's own login:
 
+- **Provided by the environment:** on some hosts the project's workspace already hands `gh` the identity, a fresh
+  token on each call made there. Run plain `gh` from inside the workspace; do not log in or set `GH_CONFIG_DIR`, since
+  a token in the environment takes precedence over any stored login.
 - **PAT:** log in once into a separate config directory, file storage so it cannot overwrite the person's keyring
   entry for the same account:
   `GH_CONFIG_DIR=<DIR> gh auth login --hostname github.com --insecure-storage --with-token < <TOKEN_FILE>`; then delete
   the token file. Run commands as `GH_CONFIG_DIR=<DIR> gh ...` or `export GH_CONFIG_DIR=<DIR>` first.
-- **GitHub App:** `skills/manage-project/scripts/gh-app.sh` signs the app's JWT, exchanges it for an
+- **GitHub App:** `scripts/gh-app.sh` (in this skill) signs the app's JWT, exchanges it for an
   installation token, and runs `gh` with it; secrets never go to argv. Configuration: `app.pem` (mode 600) and
   `app.env` (`GH_APP_ID`, `GH_APP_INSTALLATION_ID`) in `$PM_GH_APP_DIR` (default `~/.config/pm-gh-app`).
-  `skills/manage-project/scripts/gh-app.sh installations` finds the installation ID; `skills/manage-project/scripts/gh-app.sh identity` prints the permissions.
+  `scripts/gh-app.sh installations` finds the installation ID; `scripts/gh-app.sh identity` prints the permissions.
 
-Check the identity (`gh api user --jq .login`, `gh auth status` for scopes) before concluding that something does not
-exist: a token without `project` scope sees no Projects.
+Check the identity before concluding that something does not exist: a token without `project` scope sees no Projects.
+For a PAT, `gh api user --jq .login` and `gh auth status` (scopes). A GitHub App token gets HTTP 403 ("Resource not
+accessible by integration") from `user`; check it with `gh api /installation/repositories --jq .total_count`.
 
 ## Building the structure
 
@@ -83,7 +87,13 @@ mutation($f:ID!){updateProjectV2Field(input:{fieldId:$f,singleSelectOptions:[
 default labels (`bug`, `documentation`, `good first issue`, ...) can serve as types.
 
 **Views:** `createProjectV2View` (name, layout), then `updateProjectV2View` sets `filter`, for example `status:Inbox`,
-`status:"In review"`, `-status:Done`, `label:epic`.
+`status:"In review"`, `-status:Done`, `label:epic`. Include an active-work view that covers every status after in
+progress, for example `status:"In progress","In review"`.
+
+**Pull requests on the board:** a Project adds pull requests only when its auto-add workflow's filter includes them,
+and that filter can be set only in the web interface; do not assume it does. When the policy tracks pull requests on
+the board, the agent that opens one adds it (`gh project item-add <N> --owner <OWNER> --url <PR_URL>`) and sets its
+status; reconciliation adds any that are still missing.
 
 **Built-in workflows** (auto-add, item added, item closed, auto-close issue, ...): the API can read `enabled` and delete
 them, nothing else:

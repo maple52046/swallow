@@ -3,10 +3,10 @@
 How the methods map onto a Cursor Project: one coordinator with worker agents (focused threads) sharing an Agent Store.
 Facts observed in November 2026.
 
-## Who holds the PM role
+## Who holds the project assistant role
 
 The coordinator usually runs on a cloud machine that does not hold the project's tool credentials, so a dedicated worker
-on a self-hosted worker (the user's machine, where the credentials live) holds the PM role. If the coordinator can reach
+on a self-hosted worker (the user's machine, where the credentials live) holds the project assistant role. If the coordinator can reach
 the credentials and run this skill, it can hold the role itself; the start and closure signals then need no forwarding.
 
 ## Waking
@@ -19,16 +19,18 @@ the credentials and run this skill, it can hold the role itself; the start and c
 ## Messages
 
 - A worker's `SendToAgent` reaches only its parent coordinator. A responsible agent's start and closure signals reach a
-  dedicated PM through the coordinator; the coordinator forwards them as they are.
+  dedicated project assistant through the coordinator; the coordinator forwards them as they are.
 - When a turn began with the coordinator's message and the worker sends nothing, its final output goes back to the
-  coordinator automatically; other turns notify no one when they end.
+  coordinator automatically; other turns notify no one when they end. A worker the coordinator just created is in such a
+  turn: the brief says whether to start or wait for the developer, and when the returned output is only an
+  acknowledgement, the coordinator ends its turn without replying.
 - The coordinator cannot see a worker's context: messages carry background, original words, links, the request, and
   absolute paths of files created or changed.
 
 ## Notes and standing settings
 
-- PM notes (pending actions, cached IDs) live in the Project store under `internal/`, in a file whose frontmatter carries
-  the PM's own `subagentId`; agents update only their own reports. The store is visible only inside the Project, so
+- Project assistant notes (pending actions, cached IDs) live in the Project store under `internal/`, in a file whose frontmatter carries
+  the project assistant's own `subagentId`; agents update only their own reports. The store is visible only inside the Project, so
   anything collaborators need goes to the record homes.
 - The store's `preferences.md` holds standing guidance for every agent. Workers may not infer or save preferences, so
   the coordinator or the user writes the handoff rules there, for example:
@@ -37,10 +39,10 @@ the credentials and run this skill, it can hold the role itself; the start and c
 ## Project management
 
 - Record homes are defined in <POLICY_PATH>; the tracker is <TRACKER>. The Cursor task tracker is for dispatch only.
-- <The coordinator | PM agent NAME> holds the PM role and follows the manage-project skill.
+- <The coordinator | AGENT NAME> holds the project assistant role and follows the manage-project skill.
 - Responsible agents open or claim their item, keep it updated, and send a start signal when work starts and a closure
-  signal when it closes; the coordinator forwards both to the PM unchanged.
-- The coordinator tells the PM what records cannot show: requests or decisions a person gave it directly (with the
+  signal when it closes; the coordinator forwards both to the project assistant unchanged.
+- The coordinator tells the project assistant what records cannot show: requests or decisions a person gave it directly (with the
   words), and work that has no record yet.
 ```
 
@@ -64,7 +66,7 @@ non-ASCII text directly: questions written with `\u` escape sequences may be rej
 ## Visibility of agents
 
 `run-info` may show `visibility: team`, yet other people (even the owner) may be unable to open an agent's link. Do not
-promise that collaborators can reach an agent directly; they reach the PM through the records or the coordinator.
+promise that collaborators can reach an agent directly; they reach the project assistant through the records or the coordinator.
 
 ## Reading other agents
 
