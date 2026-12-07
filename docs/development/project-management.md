@@ -20,6 +20,8 @@ policy change.
 | Responsible agents | The agent a task is delegated to (or Bill) | Maintain their own item from start to closure (below); may delegate parts to contractors and verify them |
 | Collaborators | None yet | Raise requests and ideas; own the items assigned to them |
 
+This project calls the project assistant PM.
+
 ## Scope
 
 Only the swallow repository belongs to the project. Other repositories are out of scope until the decision maker
