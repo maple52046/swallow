@@ -96,7 +96,7 @@ export function ValidationRunDetailPage() {
     setCanceling(true)
     try {
       await validation.cancelRun(id)
-      showToast({ tone: 'success', title: 'Cancel requested', description: 'The run ends canceled once its workflow stops.' })
+      showToast({ tone: 'success', title: 'Cancellation requested', description: 'The run will stop when possible.' })
       await refresh().catch(() => undefined)
     } catch (caught: unknown) {
       showToast({ tone: 'error', title: 'The run was not canceled', description: failureText(failureOf(caught, '')) })
@@ -113,7 +113,7 @@ export function ValidationRunDetailPage() {
         <PageHeader title="Validation Run" breadcrumbs={breadcrumbs} />
         {state.status === 'loading' && <LoadingState rows={6} />}
         {state.status === 'error' && <ErrorState message={state.message} requestId={state.requestId} onRetry={() => setNonce((value) => value + 1)} />}
-        {state.status === 'missing' && <EmptyState title="Run not found" message="No Validation Run has this id. Runs are kept for 90 days by default." />}
+        {state.status === 'missing' && <EmptyState title="Run not found" message="Runs are kept for 90 days by default." />}
       </div>
     )
   }
@@ -144,7 +144,7 @@ export function ValidationRunDetailPage() {
       {state.status === 'ready' && state.refreshError && (
         <Alert.Root status="warning">
           <Alert.Indicator />
-          <Alert.Content><Alert.Title>Live update failed</Alert.Title><Alert.Description>{state.refreshError} Showing the last successful read and retrying.</Alert.Description></Alert.Content>
+          <Alert.Content><Alert.Title>Live update failed</Alert.Title><Alert.Description>{state.refreshError} Showing last results and retrying.</Alert.Description></Alert.Content>
         </Alert.Root>
       )}
       <SectionSurface title="Run summary">
@@ -161,13 +161,13 @@ export function ValidationRunDetailPage() {
           { label: 'Duration', value: runDuration(run.startedAt, run.finishedAt) },
         ]} />
         {run.mode === 'gate' && isValidationRunActive(run.status) && (
-          <Text mt="4" color="fg.muted">This run is part of a deployment gate. Cancel or retry it from the deployment workflow.</Text>
+          <Text mt="4" color="fg.muted">Cancel or retry this gate from the deployment Workflow.</Text>
         )}
       </SectionSurface>
 
       <SectionSurface
         title="Issues found"
-        description="Failed means a check completed and found the target outside its expected condition. Error means the check could not complete a judgment."
+        description="Failed checks found a problem; checks marked Error couldn’t reach a verdict."
       >
         {issues.length > 0 ? (
           <Stack gap="4">
@@ -184,15 +184,15 @@ export function ValidationRunDetailPage() {
         ) : (
           <Text color="fg.muted">
             {isValidationRunActive(run.status)
-              ? 'The run is still executing. Failed checks and execution errors will appear here as they are recorded.'
-              : run.verdict === 'passed' ? 'No failed checks or execution errors were recorded.' : 'The run ended without a failed or error result.'}
+              ? 'No issues recorded yet.'
+              : run.verdict === 'passed' ? 'No failed checks or errors.' : 'No Failed or Error results were recorded.'}
           </Text>
         )}
       </SectionSurface>
 
       <SectionSurface
         title="Complete results"
-        description="Every check by target, including Passed and Skipped results. Choose a verdict to inspect its measurements and evidence."
+        description="Select a verdict to see measurements and evidence."
       >
         {run.results.length === 0 && !isValidationRunActive(run.status)
           ? <EmptyState title="No results" message="The run ended before any check recorded a result." />
@@ -200,7 +200,7 @@ export function ValidationRunDetailPage() {
       </SectionSurface>
 
       <ConfirmDialog open={confirming} title="Cancel Validation Run" confirmLabel="Cancel run" busy={canceling} onConfirm={() => void cancel()} onCancel={() => setConfirming(false)}>
-        <Text>The run of {run.suite.name} on {target} stops. Results recorded so far remain available, and the run ends canceled without a verdict.</Text>
+        <Text>Stop {run.suite.name} on {target} without a verdict. Results recorded so far stay available.</Text>
       </ConfirmDialog>
       <VisuallyHidden aria-live="polite">{`Run ${outcome.label}`}</VisuallyHidden>
     </div>

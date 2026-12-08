@@ -122,8 +122,8 @@ static IP 綁定、不清磁碟）。該 Task 的時間軸會說明 Server 是�
 期間若變更又被修改，plan 會變成 superseded；若 plan 要做的事已經不同，會有一份新的 plan 等人核准。沒有人
 決定的 plan 在 24 小時後到期。
 
-頁面上方的 **Approval of confirmed changes** 卡片就是安全開關。打開 **Require a separate approval for every
-Change Plan** 後，所有破壞性變更都會在這裡等待，即使是你確認過的；關掉只影響之後送出的變更。CLI 以
+頁面上方的 **Approval of confirmed changes** 卡片就是安全開關。打開 **Require separate approval** 後，
+所有破壞性變更都會在這裡等待，即使是你確認過的；關掉只影響之後送出的變更。CLI 以
 `swallow plans policy` 讀取與設定它。
 
 頁面以名稱顯示 plan 提到的每個 Platform 與 Server，旁邊附上它的 ID，plan 的 ID 也有複製按鈕。plan 已核准時，

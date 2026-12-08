@@ -138,7 +138,7 @@ export function ValidationRunsPage() {
       <span>{state.page.total === 0 ? 'Showing 0 runs' : `Showing ${rangeStart}–${rangeEnd} of ${state.page.total} runs`}</span>
       <span className="sw-workflow-refresh-state" data-live={live || undefined}>
         {live && <span className="sw-workflow-live-dot" aria-hidden />}
-        {live ? 'Live updates every 5s' : `Updated ${formatRelative(state.refreshedAt)}`}
+        {live ? 'Live updates' : `Updated ${formatRelative(state.refreshedAt)}`}
       </span>
     </div>
   ) : state.status === 'error' ? 'Validation activity unavailable' : 'Loading Validation activity'
@@ -154,7 +154,7 @@ export function ValidationRunsPage() {
   return (
     <div className="console-page sw-workflows-page">
       <ValidationHeader
-        subtitle="Review recent assurance results, active checks, and outcomes that need investigation."
+        subtitle="Track active runs and review results."
         actions={
           <HStack gap="2">
             <Button variant="outline" onClick={reload} disabled={state.status === 'loading'}>
@@ -170,7 +170,7 @@ export function ValidationRunsPage() {
       />
       <InventorySurface
         headingId="validation-runs-title"
-        eyebrow="Validation assurance"
+        eyebrow="Assurance"
         title="Validation activity"
         summary={summary}
         toolbar={
@@ -215,7 +215,7 @@ export function ValidationRunsPage() {
               <Text fontSize="sm">
                 Showing {scope}.{' '}
                 <ChakraLink asChild color="brand.fg">
-                  <RouterLink to={scopedHref('/validation/runs')}>Show every run</RouterLink>
+                  <RouterLink to={scopedHref('/validation/runs')}>Show all runs</RouterLink>
                 </ChakraLink>
               </Text>
             )}
@@ -228,7 +228,7 @@ export function ValidationRunsPage() {
               <Alert.Indicator />
               <Alert.Content>
                 <Alert.Title>Live updates interrupted</Alert.Title>
-                <Alert.Description>{state.refreshError} Showing the last successful result and retrying.</Alert.Description>
+                <Alert.Description>{state.refreshError} Showing last results and retrying.</Alert.Description>
               </Alert.Content>
             </Alert.Root>
           </Box>
@@ -239,7 +239,7 @@ export function ValidationRunsPage() {
           <Box p="4">
             <EmptyState
               title="No Validation Runs yet"
-              message="Run a suite on deployed Servers or a Platform. Scheduled and deployment-gate runs will appear here too."
+              message="Run a suite on deployed Servers or a Platform."
             />
           </Box>
         )}
@@ -247,7 +247,6 @@ export function ValidationRunsPage() {
           <Box p="4">
             <EmptyState
               title="No runs match these filters"
-              message="The Site has Validation history, but not for this view."
               action={{ label: 'Clear filters', onClick: clearFilters }}
             />
           </Box>

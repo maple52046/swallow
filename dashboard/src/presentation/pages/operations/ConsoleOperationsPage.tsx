@@ -376,7 +376,7 @@ export function ConsoleOperationsPage() {
       </span>
       <span className="sw-workflow-refresh-state" data-live={hasLiveWork || undefined}>
         {hasLiveWork && <span className="sw-workflow-live-dot" aria-hidden />}
-        {hasLiveWork ? 'Live updates every 5s' : 'Updated ' + formatRelative(state.refreshedAt)}
+        {hasLiveWork ? 'Live updates' : 'Updated ' + formatRelative(state.refreshedAt)}
       </span>
     </div>
   ) : state.status === 'error' ? 'Workflow activity unavailable' : 'Loading workflows'
@@ -384,7 +384,7 @@ export function ConsoleOperationsPage() {
   return (
     <div className="console-page sw-workflows-page">
       <ActivityHeader
-        subtitle="Observe durable automation, identify stalled work, and inspect execution history."
+        subtitle="Track Workflows and investigate failures."
         actions={
           <Button variant="outline" onClick={reload} disabled={state.status === 'loading'}>
             <RefreshCw size={16} />
@@ -395,7 +395,7 @@ export function ConsoleOperationsPage() {
 
       <InventorySurface
         headingId="workflow-inventory-title"
-        eyebrow="Automation orchestration"
+        eyebrow="Automation"
         title="Workflow activity"
         summary={summary}
         className="sw-workflow-inventory"
@@ -406,7 +406,7 @@ export function ConsoleOperationsPage() {
                 as="div"
                 className="sw-workflow-filter-group"
                 role="group"
-                aria-label="Workflow operational view"
+                aria-label="Workflow view"
               >
                 {QUICK_LENSES.map((lens) => (
                   <Button
@@ -451,7 +451,7 @@ export function ConsoleOperationsPage() {
         {state.status === 'ready' && state.refreshError && (
           <div className="sw-workflow-refresh-error">
             <Alert status="warning" title="Live updates interrupted">
-              {state.refreshError} — showing the last successful result and retrying automatically.
+              {state.refreshError} Showing last results and retrying.
             </Alert>
           </div>
         )}
@@ -466,7 +466,7 @@ export function ConsoleOperationsPage() {
           <div className="sw-workflow-state">
             <EmptyState
               title="No workflows yet"
-              message="Durable automation launched from Servers, Platforms, and provisioning flows will appear here."
+              message="Workflows appear here when you start work such as an OS deployment."
             />
           </div>
         )}
@@ -474,7 +474,7 @@ export function ConsoleOperationsPage() {
           <div className="sw-workflow-state">
             <EmptyState
               title="No workflows match this view"
-              message="Adjust the operational view, status, or exact Workflow kind."
+              message="Try different filters."
               action={{ label: 'Clear filters', onClick: clearFilters }}
             />
           </div>

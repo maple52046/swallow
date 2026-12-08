@@ -33,9 +33,9 @@ test('credentials are added, replaced, and deleted without ever showing a passwo
   const add = page.getByRole('dialog', { name: 'Add registry credential' })
   // The dialog previews the stored registry, so a Docker Hub name typed as the website is visibly docker.io.
   await add.getByRole('textbox', { name: /Registry/ }).fill('hub.docker.com')
-  await expect(add).toContainText('Saved as docker.io (Docker Hub): used for images without a registry host')
+  await expect(add).toContainText('docker.io (Docker Hub) matches images like team/app or nginx.')
   await add.getByRole('textbox', { name: /Registry/ }).fill('https://Harbor.Lab.Local/')
-  await expect(add).toContainText('Saved as harbor.lab.local: used only for images named harbor.lab.local/…')
+  await expect(add).toContainText('harbor.lab.local matches only harbor.lab.local/… images.')
   await add.getByRole('textbox', { name: /Username/ }).fill('robot$ci')
   await add.getByLabel(/Password or token/).fill('s3cret-token')
   await add.getByRole('button', { name: 'Save', exact: true }).click()
@@ -56,7 +56,7 @@ test('credentials are added, replaced, and deleted without ever showing a passwo
 
   await harbor.getByRole('button', { name: 'Delete credential for harbor.lab.local' }).click()
   const confirm = page.getByRole('alertdialog', { name: 'Delete registry credential' })
-  await expect(confirm).toContainText('private images there can no longer be pulled')
+  await expect(confirm).toContainText('You won’t be able to pull private images from harbor.lab.local.')
   await confirm.getByRole('button', { name: 'Delete credential' }).click()
   await expect(list.getByRole('row').filter({ hasText: 'harbor.lab.local' })).toHaveCount(0)
 })

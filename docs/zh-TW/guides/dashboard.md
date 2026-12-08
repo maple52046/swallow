@@ -152,10 +152,10 @@ Integrations 頁面開啟 Create integration，並預先選好 Repository role �
 
 - 每位使用者都有 **New script suite**。編輯器的 **Run with sudo** 開關與 **Who can start** 選項（**Pool owners** 或
   **Pool members too**）都說明它們在目標上的意義，編輯器也提醒 script 與它的輸出會被其他人讀到。因為有人存了更新的
-  revision 而被拒絕的儲存，只提供 **Reload the suite**，絕不覆蓋。
+  revision 而被拒絕的儲存，只提供 **Reload suite**，絕不覆蓋。
 - script suite 的 card 與頁面以 **Created by** 顯示作者（作者已被刪除時標示 *author deleted*）。只有作者看得到
   **Edit**；作者與 admin 看得到 **Retire**。
-- **Show experimental suites** 旁的 **Hide other users' suites** 會讓 catalog 與 run 對話框略過其他使用者的 script
+- **Show experimental** 旁的 **Hide others’ suites** 會讓 catalog 與 run 對話框略過其他使用者的 script
   suite。預設關閉、存在瀏覽器，而且從不隱藏 module suite 或你自己的 suite。
 - 你在任何地方都不能啟動某個 suite 時（例如你不是任何 Pool 的 owner，而它是 module suite 或 **Pool owners** 的
   suite），**Run suite** 與 run 對話框中的 suite 選項仍會顯示，但會停用並以文字說明原因；你的 Pool 角色不夠的目標

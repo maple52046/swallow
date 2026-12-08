@@ -163,8 +163,7 @@ export function ValidationScheduleDialog({
             disabled={busy || Boolean(presetSuiteId)}
           />
           <Field.HelperText>
-            Only module suites can be scheduled: a script suite runs as the User who starts it, and a scheduled run has none.
-            Disruptive suites are not schedulable because each run requires confirmation.
+            Script suites need a starter, and Disruptive suites need confirmation; neither can be scheduled.
           </Field.HelperText>
           {hiddenExperimental > 0 && <HiddenExperimentalSuites count={hiddenExperimental} />}
         </Field.Root>
@@ -207,7 +206,7 @@ export function ValidationScheduleDialog({
             ]}
             disabled={busy}
           />
-          {presetKind === 'after-deployment' && <Field.HelperText>Starts after each future deployment of the target.</Field.HelperText>}
+          {presetKind === 'after-deployment' && <Field.HelperText>Runs after future deployments of this target.</Field.HelperText>}
         </Field.Root>
         {(presetKind === 'daily' || presetKind === 'weekly') && (
           <Stack direction={{ base: 'column', md: 'row' }} gap="4">
@@ -234,7 +233,7 @@ export function ValidationScheduleDialog({
           <Field.Root>
             <Field.Label htmlFor="validation-schedule-timezone">Time zone</Field.Label>
             <Input id="validation-schedule-timezone" value={timezone} onChange={(event) => setTimezone(event.target.value)} disabled={busy} />
-            <Field.HelperText>An IANA time zone, such as Asia/Taipei. Defaults to UTC.</Field.HelperText>
+            <Field.HelperText>Use an IANA time zone like Asia/Taipei; default is UTC.</Field.HelperText>
           </Field.Root>
         )}
         <Switch.Root checked={enabled} onCheckedChange={(details) => setEnabled(details.checked === true)} disabled={busy}>

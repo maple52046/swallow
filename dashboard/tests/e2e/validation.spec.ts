@@ -43,7 +43,7 @@ test('Run detail presents issues first and keeps a complete inline-inspector mat
   await expect(page.getByRole('heading', { name: 'Host baseline', level: 1 })).toBeVisible()
   await expect(page.getByRole('link', { name: 'View workflow' })).toHaveAttribute('href', '/workflows/wf-run-failed?site=site-a')
   await expect(page.getByRole('heading', { name: 'Issues found' })).toBeVisible()
-  await expect(page.getByText(/Failed means a check completed/)).toBeVisible()
+  await expect(page.getByText('Failed checks found a problem; checks marked Error couldn’t reach a verdict.')).toBeVisible()
 
   const issue = page.getByRole('region', { name: 'CPU count on gpu-node-02' })
   await expect(issue).toContainText('the OS shows 64 CPUs, expected at least 128')
@@ -97,7 +97,7 @@ test('Suite catalog groups capabilities and Suite detail keeps secondary history
   await expect(page.getByRole('heading', { name: 'Server validation' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Custom script suites' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Platform validation' })).toHaveCount(0)
-  await page.getByRole('checkbox', { name: 'Show experimental suites (1)' }).locator('..').click()
+  await page.getByRole('checkbox', { name: 'Show experimental (1)' }).locator('..').click()
   await expect(page.getByRole('heading', { name: 'Platform validation' })).toBeVisible()
   await expect(page.getByRole('link', { name: /Kubernetes smoke test/ })).toBeVisible()
 
@@ -167,7 +167,7 @@ test('Schedules use friendly presets, start module suites only, and generation-s
   // A schedule written before user suites were refused says why it starts nothing.
   const legacy = table.getByRole('row', { name: /Hourly mounts/ })
   await expect(legacy).toContainText('Script suite not schedulable')
-  await expect(legacy).toContainText('a scheduled run has none')
+  await expect(legacy).toContainText('Choose a built-in suite or delete this schedule.')
 
   await page.getByRole('button', { name: 'Create schedule' }).click()
   const editor = page.getByRole('dialog', { name: 'Create schedule' })
@@ -203,7 +203,7 @@ test('An active report run can be canceled, while its evidence stays durable', a
   await page.goto('/validation/runs/run-running?site=site-a')
   await page.getByRole('button', { name: 'Cancel run' }).click()
   const confirm = page.getByRole('alertdialog', { name: 'Cancel Validation Run' })
-  await expect(confirm).toContainText('Results recorded so far remain available')
+  await expect(confirm).toContainText('Results recorded so far stay available.')
   await confirm.getByRole('button', { name: 'Cancel run' }).click()
   await expect.poll(() => canceled).toBe(true)
 })

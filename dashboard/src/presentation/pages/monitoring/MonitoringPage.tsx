@@ -194,8 +194,8 @@ export function MonitoringPage() {
     setAcknowledging(true)
     setAckError(null)
     try {
-      const result = await monitoring.acknowledgeAlert({ fingerprint: selectedAlert.fingerprint, siteId: selectedAlert.siteId ?? siteId, matchers: selectedAlert.labels, duration, comment: comment.trim() || undefined })
-      showToast({ title: 'Alert acknowledged', description: `Alertmanager silence ${result.silenceId} was created.`, tone: 'success' })
+      await monitoring.acknowledgeAlert({ fingerprint: selectedAlert.fingerprint, siteId: selectedAlert.siteId ?? siteId, matchers: selectedAlert.labels, duration, comment: comment.trim() || undefined })
+      showToast({ title: 'Alert acknowledged', description: 'Matching alerts are silenced for the chosen duration.', tone: 'success' })
       setSelectedAlert(null)
       refresh()
     } catch (error) {
@@ -368,14 +368,14 @@ export function MonitoringPage() {
       <FleetUsageCharts selectedServerIds={chartServerIds} onClearSelection={() => setChartServers([])} refreshKey={nonce} />
 
       <section className="sw-section-group">
-        <SectionHeader variant="plain" title="Server metrics" description="Current values per Server. Tick Servers to chart their usage together above." />
+        <SectionHeader variant="plain" title="Server metrics" description="Select Servers to chart their usage together." />
         <div className="sw-section sw-server-metrics-section">
           <DataToolbar>
             <SearchInput value={serverQuery} onChange={setServerQuery} placeholder="Search server or address" aria-label="Search server metrics" />
           </DataToolbar>
           {fleetState.status === 'error' && <Alert status="error" title="Inventory is unavailable"><FailureMessage failure={fleetState} /></Alert>}
           {fleetState.status === 'loading' && <div className="sw-section-empty">Loading metrics…</div>}
-          {fleetState.status === 'ready' && fleetState.metrics.errors.length > 0 && <Alert status="warning" title="Some metric batches are unavailable">{`${fleetState.metrics.errors.length} batch request${fleetState.metrics.errors.length === 1 ? '' : 's'} failed. Other values remain current.`}</Alert>}
+          {fleetState.status === 'ready' && fleetState.metrics.errors.length > 0 && <Alert status="warning" title="Some metrics unavailable">Other values are current.</Alert>}
           {fleetState.status === 'ready' && visibleServers.length === 0 && <div className="sw-section-empty">No servers match this view.</div>}
           {visibleServers.length > 0 && (
             <ResponsiveDataView
@@ -495,7 +495,7 @@ export function MonitoringPage() {
             <Textarea id="alert-comment" value={comment} onChange={(event) => setComment(event.target.value)} rows={3} />
           </Field.Root>
           {selectedAlert && Object.keys(selectedAlert.labels).length === 0 && (
-            <Alert status="warning" title="This alert has no labels and cannot be safely silenced." />
+            <Alert status="warning" title="Cannot silence this alert">It has no labels to match.</Alert>
           )}
         </Stack>
       </Modal>

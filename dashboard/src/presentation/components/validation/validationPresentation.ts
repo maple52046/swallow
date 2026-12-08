@@ -42,7 +42,7 @@ export const IMPACT_COPY: Readonly<Record<ValidationImpact, { label: string; des
   observe: { label: 'Observe', description: 'Checks targets without affecting workloads.' },
   workload: {
     label: 'Workload',
-    description: 'Competes for workload resources. Cannot run on Servers claimed by a Platform.',
+    description: 'Competes with workloads and can’t run on Servers claimed by a Platform.',
   },
   disruptive: { label: 'Disruptive', description: 'May interrupt service. Runs require confirmation and cannot be scheduled.' },
 }
@@ -89,18 +89,18 @@ export function offeredSuites(
 export const STARTER_LEVEL_COPY: Readonly<Record<ValidationStarterLevel, { label: string; description: string }>> = {
   owner: {
     label: 'Pool owners',
-    description: 'Only an owner of every target’s Pool (or an admin) can start it.',
+    description: 'Requires ownership of every target’s Pool or admin access.',
   },
   member: {
     label: 'Pool members too',
-    description: 'Any member of every target’s Pool can start it, on the Servers they may log in to.',
+    description: 'Requires membership in every target’s Pool and login access to the Servers.',
   },
 }
 
 /** What `sudo` means on the targets, for the editor's switch and the suite's details. */
 export const SUDO_COPY: Readonly<Record<'on' | 'off', string>> = {
-  on: 'Runs through the starter’s own sudo -n, so only on targets where the Sudo Policy gives them passwordless sudo.',
-  off: 'Runs with the starter’s own rights. The script may still call sudo -n where the Sudo Policy allows it.',
+  on: 'Requires the starter to have passwordless sudo on every target.',
+  off: 'Scripts can still call sudo -n where the Sudo Policy allows it.',
 }
 
 /**

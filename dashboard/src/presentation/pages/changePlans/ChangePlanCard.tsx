@@ -64,7 +64,7 @@ export function ChangePlanCard({ plan, names, now, canDecide, onApprove, onRejec
               <PlanIdentifier label="Plan ID" value={plan.id} copyLabel="Copy Change Plan ID" />
             </HStack>
             <Text fontSize="sm" color="fg.muted">
-              Spec generation {plan.generation} · computed {formatDateTime(plan.createdAt)} · expires {formatDateTime(plan.expiresAt)}
+              Expires {formatDateTime(plan.expiresAt)} · Created {formatDateTime(plan.createdAt)}
             </Text>
           </Stack>
           <StatusBadge status={plan.state} label={CHANGE_PLAN_STATE_LABELS[plan.state]} />
@@ -83,7 +83,7 @@ export function ChangePlanCard({ plan, names, now, canDecide, onApprove, onRejec
 
         {plan.blockers.length > 0 && (
           <Box role="group" aria-label="Blockers">
-            <Text fontWeight="medium" mb="1" color="fg.error">Blockers — this plan cannot be approved</Text>
+            <Text fontWeight="medium" mb="1" color="fg.error">Approval blocked</Text>
             <List.Root ps="5">
               {plan.blockers.map((blocker) => <List.Item key={blocker}>{blocker}</List.Item>)}
             </List.Root>
@@ -109,8 +109,8 @@ export function ChangePlanCard({ plan, names, now, canDecide, onApprove, onRejec
         {unfinished && !canDecide && (
           <Text fontSize="sm" color="fg.muted">
             {plan.resource.kind === 'platform'
-              ? 'Only an owner of the Platform’s Pool or an admin can approve or reject this plan.'
-              : 'Only an admin can approve or reject this plan.'}
+              ? 'Only owners of this Platform’s Pool or admins can decide.'
+              : 'Only admins can decide.'}
           </Text>
         )}
         {unfinished && canDecide && (

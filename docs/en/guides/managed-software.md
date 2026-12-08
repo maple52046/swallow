@@ -8,7 +8,7 @@ deployed Servers. It is intentionally separate from Platform deployment.
 ## Supported software
 
 - **Docker CE:** installs the Docker runtime from the configured package source.
-  The **Enable the Docker Engine API** option (on by default) lets swallow manage
+  The **Enable Docker Engine API** option (on by default) lets swallow manage
   the host's Docker from the Server's **Containers** tab; see below.
 - **Podman:** installs the Podman variant selected by the request.
 - **NFS:** installs a server or client role with the required storage settings.

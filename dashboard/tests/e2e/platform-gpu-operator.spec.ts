@@ -314,7 +314,7 @@ test('with the safety switch on, a confirmed GPU Operator change waits in Change
 
   await expect(page).toHaveURL('/change-plans?site=site-a')
   await expect(page.getByText('GPU Operator change waits for approval')).toBeVisible()
-  await expect(page.getByText('The Change Plan policy requires a separate approval. Approve it in Change Plans to apply it.')).toBeVisible()
+  await expect(page.getByText('The Change Plan policy requires a separate approval. Approve in Change Plans.')).toBeVisible()
   const plan = page.getByRole('article', { name: 'Change Plan for Platform production-k0s' }).first()
   await expect(plan).toContainText('change-gpu-operator')
   await expect(plan).toContainText('Why it waits: the Change Plan policy requires a separate approval.')

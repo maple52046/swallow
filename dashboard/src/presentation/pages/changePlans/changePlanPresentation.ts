@@ -98,7 +98,7 @@ export function plannedActionChange(action: PlannedAction): string {
 export function changePlanApprovalScope(plan: ChangePlan, names: ChangePlanNames): string {
   const destructive = destructiveActionCount(plan)
   const including = destructive > 0 ? `, including ${destructive} destructive ${plural(destructive, 'action')}` : ''
-  return `Swallow will carry out every action of this plan for ${changePlanResourceLabel(plan.resource, names)}${including}.`
+  return `Approve all actions for ${changePlanResourceLabel(plan.resource, names)}${including}.`
 }
 
 /**
@@ -110,10 +110,10 @@ export function changePlanApprovalScope(plan: ChangePlan, names: ChangePlanNames
 export function changePlanApprovalConsequence(plan: ChangePlan): string {
   const destructive = destructiveActionCount(plan)
   if (destructive === 0) {
-    return 'An approved plan cannot be changed; if the spec changes before its Workflow runs, the plan is superseded. None of its actions is destructive.'
+    return 'Approved plans can’t be edited. There are no destructive actions; changing the request before work starts replaces the plan.'
   }
-  const them = destructive === 1 ? 'its destructive action' : 'its destructive actions'
-  return `An approved plan cannot be changed. Once its Workflow runs, ${them} cannot be undone; if the spec changes first, the plan is superseded instead.`
+  const actions = destructive === 1 ? 'its destructive action' : 'its destructive actions'
+  return `This plan can’t be edited after approval, and ${actions} cannot be undone. Changing the request before work starts replaces the plan.`
 }
 
 /** How many of the plan's actions the API marked destructive; the dashboard never classifies them. */

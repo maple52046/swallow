@@ -70,7 +70,7 @@ export function DurableOperationDetail({ operation, reload, refreshError }: Dura
   ])], [operation.platformId, operation.targetResources])
   const operable = useTargetsOperable(operation.targetServerIds, targetPlatformIds)
   const retryDisabledReason = targetProtection.checking
-    ? 'Checking target protection.'
+    ? 'Checking Server locks'
     : targetProtection.error
       ? targetProtection.error
       : targetProtection.lockedNames.length > 0
@@ -115,7 +115,7 @@ export function DurableOperationDetail({ operation, reload, refreshError }: Dura
     try {
       await operations.cancelOperation(operation.id)
       setCancelOpen(false)
-      showToast({ tone: 'success', title: 'Cancellation requested', description: 'Running provider work will be canceled when it is safe to do so.' })
+      showToast({ tone: 'success', title: 'Cancellation requested', description: 'Running work stops when possible.' })
       reload()
     } catch (error) {
       showToast({ tone: 'error', title: 'Could not cancel Operation', description: failureText(failureOf(error, 'Unknown error')) })
@@ -223,9 +223,9 @@ export function DurableOperationDetail({ operation, reload, refreshError }: Dura
                 retryDisabledReason ??
                 (step.kind === 'provision-os'
                   ? operation.kind === 'verify-os-image'
-                    ? 'Retry this deployment test; a target with no provider address will be released and redeployed'
-                    : 'Retry verification; a target with no provider address will be released and redeployed'
-                  : 'Retry this failed Step without repeating completed Steps')
+                    ? 'Retry test; may redeploy the Server'
+                    : 'Retry verification; may redeploy the Server'
+                  : 'Retry without repeating completed Steps')
               }
             >
               <IconButton
@@ -287,7 +287,7 @@ export function DurableOperationDetail({ operation, reload, refreshError }: Dura
       )}
 
       <section className="sw-section">
-        <SectionHeader title="Operation details" />
+        <SectionHeader title="Workflow details" />
         <KeyValueGrid items={details} />
       </section>
 
@@ -344,7 +344,7 @@ export function DurableOperationDetail({ operation, reload, refreshError }: Dura
             </Table.Body>
           </Table.Root>
         </StickyTableFrame>
-        {steps.length === 0 && <EmptyState title="No steps" message="No steps are available yet." />}
+        {steps.length === 0 && <EmptyState title="No steps yet" />}
       </section>
 
       {selectedStep && (
@@ -443,12 +443,8 @@ export function DurableOperationDetail({ operation, reload, refreshError }: Dura
       >
         <Stack gap="3">
           <Alert status="warning" title="This retry may redeploy the Server">
-            Swallow first rechecks the installed image, provider address, and SSH. If MAAS reports the deployment
-            failed, or reserved the Server without installing, Swallow returns it to Ready the way Recover does,
-            then redeploys. If MAAS installed the image but reports no address, Swallow releases the unusable
-            installation, waits for Ready, then redeploys. A redeploy uses the same image, network settings, and
-            protected cloud-init data. An SSH-only failure is not redeployed, and a Server already running a
-            different image is never replaced. Other successful targets and completed Steps are preserved.
+            A failed installation or one without an address may be erased and redeployed with the same image, network settings, and cloud-init data.
+            An SSH-only failure won’t trigger redeployment; different images and completed Steps are preserved.
           </Alert>
         </Stack>
       </Modal>
@@ -471,8 +467,7 @@ export function DurableOperationDetail({ operation, reload, refreshError }: Dura
         }
       >
         <Alert status="warning" title="Completed work is not rolled back">
-          Swallow stops work that has not started and asks active providers to cancel when supported. Installed
-          operating systems and Platform software remain in place.
+          Pending work stops; running work stops when possible. Installed operating systems and Platform software stay.
         </Alert>
       </Modal>
     </div>
@@ -697,7 +692,7 @@ function StepArtifacts({ operationId, step }: { operationId: string; step: Opera
     }
   }, [operationId, operations, step.id, step.artifacts])
   if (artifacts.length === 0) {
-    return <EmptyState title="No artifacts" message="This Step has no retained artifact metadata." />
+    return <EmptyState title="No artifacts" />
   }
   return (
     <DescriptionList
@@ -714,16 +709,15 @@ function StepArtifacts({ operationId, step }: { operationId: string; step: Opera
  * The failure report for a provisioner or internal Step, which produces no Ansible stdout/stderr:
  * its outcome is the normalized error (code, stage, retryable, and the full user-facing
  * message). Shown on the Stderr tab in place of the Ansible log workspace so a failed provider Step
- * reads its cause here instead of the misleading "No errors" empty state. A Step with no error
- * completed its provider work; its timing is on the Details tab and the provider's own event log is
- * on the Server (see the Stdout/Events note).
+ * reads its cause here instead of the misleading "No errors" empty state. Details still shows
+ * timing when there is no recorded error.
  */
 function StepErrorReport({ step }: { step: OperationStep }) {
   if (!step.error) {
     return (
       <EmptyState
         title="No error reported"
-        message="This step completed its provider work without a recorded error. Provider and internal steps produce no command output — see Details for timing, and the Server's Activity tab for the provisioner's own event log."
+        message="See Details for timing."
       />
     )
   }
@@ -751,7 +745,7 @@ function stepServerTarget(step: OperationStep): string | undefined {
 /**
  * Explains that a provisioner/internal Step drives the provider (or records a swallow fact) through
  * API calls and therefore has no Ansible stdout — so the Stdout tab is not blank by accident. It
- * points to the sibling tabs (Stderr for the outcome, Events for the provider's event timeline) on
+ * points to the sibling tabs (Stderr, Details, and Events when present) on
  * this same page; it deliberately does not link back to the Server, which would loop the user
  * between the Server and the Operation they navigated in from.
  */
@@ -760,9 +754,7 @@ function ProviderStepNote({ hasServerTarget }: { hasServerTarget: boolean }) {
     <EmptyState
       title="No command output"
       message={
-        'This step drives the provider (or records a Swallow fact) through API calls, so it has no stdout. Its outcome is on the Stderr tab' +
-        (hasServerTarget ? ", and the provider's own event timeline is on the Events tab" : '') +
-        '; timing is on Details.'
+        hasServerTarget ? 'See Stderr, Events, or Details.' : 'See Stderr or Details.'
       }
     />
   )
@@ -800,8 +792,7 @@ function StepProviderEvents({ serverId }: { serverId: string }) {
     <Stack gap="3" p="4">
       <HStack justify="space-between" align="start" gap="4" wrap="wrap">
         <Text color="fg.muted">
-          The provisioner&apos;s own event log for this Server — the closest thing to &quot;what happened&quot; for a
-          provider step. Provider-retained history, not a complete Swallow audit log.
+          Recent provisioning events for this Server.
         </Text>
         <Button variant="outline" size="sm" onClick={() => setNonce((value) => value + 1)}>
           <RefreshCw size={14} />
@@ -815,10 +806,10 @@ function StepProviderEvents({ serverId }: { serverId: string }) {
         </Alert>
       )}
       {state.status === 'ready' && !state.data.supported && (
-        <EmptyState title="Not supported" message="This provisioner does not expose machine events." />
+        <EmptyState title="Not supported" message="Provisioning history isn’t available for this Server." />
       )}
       {state.status === 'ready' && state.data.supported && state.data.events.length === 0 && (
-        <EmptyState title="No provider events" message="No provider events are retained for this Server." />
+        <EmptyState title="No provisioning events" />
       )}
       {state.status === 'ready' && state.data.events.length > 0 && (
         <StickyTableFrame>

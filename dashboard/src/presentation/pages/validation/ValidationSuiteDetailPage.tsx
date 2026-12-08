@@ -143,7 +143,7 @@ export function ValidationSuiteDetailPage() {
         <PageHeader title="Validation Suite" breadcrumbs={breadcrumbs} />
         {suiteState.status === 'loading' && <LoadingState rows={6} />}
         {suiteState.status === 'error' && <ErrorState message={suiteState.message} requestId={suiteState.requestId} onRetry={() => setNonce((value) => value + 1)} />}
-        {suiteState.status === 'missing' && <EmptyState title="Suite not found" message="No Validation Suite has this id, or it is no longer available in this release." />}
+        {suiteState.status === 'missing' && <EmptyState title="Suite not found" />}
       </div>
     )
   }
@@ -156,7 +156,7 @@ export function ValidationSuiteDetailPage() {
     <div className="console-page">
       <PageHeader
         title={suite.name}
-        subtitle={suite.description || 'Validation assurance capability'}
+        subtitle={suite.description || 'Validation Suite'}
         breadcrumbs={breadcrumbs}
         metadata={
           <HStack gap="2" wrap="wrap">
@@ -191,7 +191,7 @@ export function ValidationSuiteDetailPage() {
         <Text id="suite-start-blocker" color="fg.muted" fontSize="sm">{START_BLOCKER_TEXT[startBlocker]}</Text>
       )}
 
-      <SectionSurface title="Capability" description="The target, impact, and maximum report-run budget.">
+      <SectionSurface title="Suite details">
         <KeyValueGrid items={[
           { label: 'Target', value: suite.target === 'platform' ? (suite.platformType ? `${suite.platformType} Platform` : 'Platform') : 'Deployed Servers' },
           { label: 'Impact', value: `${IMPACT_COPY[suite.impact].label} — ${IMPACT_COPY[suite.impact].description}` },
@@ -200,7 +200,7 @@ export function ValidationSuiteDetailPage() {
         ]} />
       </SectionSurface>
 
-      <SectionSurface title="Checks" description="Gating checks may stop a deployment when this suite is composed into its Workflow.">
+      <SectionSurface title="Checks" description="Gating checks can stop a deployment that uses this suite.">
         <Stack gap="3">
           {suite.checks.map((check) => (
             <Box key={check.id} borderBottomWidth="1px" borderColor="border" pb="3" _last={{ borderBottomWidth: 0, pb: 0 }}>
@@ -216,7 +216,7 @@ export function ValidationSuiteDetailPage() {
       </SectionSurface>
 
       <SectionSurface title="Parameters">
-        {parameters.length === 0 ? <Text color="fg.muted">This suite does not require configuration parameters.</Text> : (
+        {parameters.length === 0 ? <Text color="fg.muted">No parameters required.</Text> : (
           <Stack gap="3">
             {parameters.map(([name, parameter]) => (
               <Box key={name}>
@@ -233,7 +233,7 @@ export function ValidationSuiteDetailPage() {
       </SectionSurface>
 
       {suite.source === 'user' && (
-        <SectionSurface title="Script" description="Stored and shown to every User as written; it must hold no credentials or other secrets.">
+        <SectionSurface title="Script" description="Everyone can read this script; keep secrets out.">
           <UserSuiteSummary suite={suite} showSha />
         </SectionSurface>
       )}
@@ -244,7 +244,7 @@ export function ValidationSuiteDetailPage() {
       >
         {secondary.status === 'loading' && <LoadingState rows={3} />}
         {secondary.status === 'ready' && secondary.runsFailure && <FailureMessage failure={secondary.runsFailure} />}
-        {secondary.status === 'ready' && secondary.runs?.items.length === 0 && <EmptyState title="No runs yet" message="Run this suite to record its first point-in-time result." />}
+        {secondary.status === 'ready' && secondary.runs?.items.length === 0 && <EmptyState title="No runs yet" />}
         {secondary.status === 'ready' && secondary.runs && secondary.runs.items.length > 0 && (
           <ValidationRunList runs={secondary.runs.items} label="Recent runs of this suite" showSite={!siteId} />
         )}
@@ -253,7 +253,7 @@ export function ValidationSuiteDetailPage() {
       {admin && <SectionSurface title="Schedules">
         {secondary.status === 'loading' && <LoadingState rows={2} />}
         {secondary.status === 'ready' && secondary.schedulesFailure && <FailureMessage failure={secondary.schedulesFailure} />}
-        {secondary.status === 'ready' && secondary.schedules && schedules.length === 0 && <Text color="fg.muted">No schedule in the current Site scope references this suite.</Text>}
+        {secondary.status === 'ready' && secondary.schedules && schedules.length === 0 && <Text color="fg.muted">No schedules for this suite.</Text>}
         {secondary.status === 'ready' && schedules.length > 0 && (
           <StickyTableFrame>
             <Table.Root size="sm" aria-label="Schedules using this suite">
@@ -302,8 +302,8 @@ export function ValidationSuiteDetailPage() {
       />
       <ConfirmDialog open={retiring} title="Retire suite" confirmLabel="Retire suite" busy={retireBusy} onConfirm={() => void retire()} onCancel={() => setRetiring(false)}>
         <Text>
-          {suite.name} leaves the catalog for every User and cannot start new runs; this cannot be undone. Past runs and its
-          revisions remain readable.{!author ? ` You are retiring a suite written by ${suiteAuthorName(suite)}.` : ''}
+          {suite.name} is permanently removed from the catalog and can’t run again.
+          Past runs and revisions stay available.{!author ? ` Author: ${suiteAuthorName(suite)}.` : ''}
         </Text>
       </ConfirmDialog>
     </div>

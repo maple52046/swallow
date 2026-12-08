@@ -235,10 +235,10 @@ export function InstallSoftwareDialog({
       ? `Retry ${entry.label} installation`
       : 'Install software'
   const description = fixedServer
-    ? `Choose and configure software for ${serverDisplayName(fixedServer)}.`
+    ? `Target: ${serverDisplayName(fixedServer)}`
     : entry
       ? `Install ${entry.label} on one or more deployed Servers.`
-      : 'Install one Managed Software kind on deployed Servers.'
+      : 'Choose software and target Servers.'
 
   return (
     <Modal
@@ -307,7 +307,7 @@ export function InstallSoftwareDialog({
         )}
 
         {error && (
-          <Alert status="error" title="The software could not be installed"><FailureMessage failure={error} /></Alert>
+          <Alert status="error" title="Installation failed"><FailureMessage failure={error} /></Alert>
         )}
 
         {step === 'software' && fixedServer && (
@@ -441,10 +441,10 @@ export function InstallSoftwareDialog({
               </Text>
               <Text color="fg.muted" fontSize="sm">
                 {mode === 'reconfigure'
-                  ? 'The complete configuration below replaces the recorded configuration on this Server.'
+                  ? 'These settings replace the Server’s current settings for this software.'
                   : mode === 'retry'
-                    ? 'Retry the failed installation with the configuration below.'
-                    : 'Swallow will create one Workflow for these targets.'}
+                    ? 'Retry with these settings.'
+                    : 'These settings apply to all selected Servers.'}
               </Text>
             </Box>
 
@@ -501,7 +501,7 @@ export function InstallSoftwareDialog({
             {entry.specFields.includes('enableApi') && (
               <Stack gap="2">
                 <Checkbox checked={enableApi} onCheckedChange={setEnableApi}>
-                  Enable the Docker Engine API (required for the Server&apos;s Containers tab)
+                  Enable Docker Engine API
                 </Checkbox>
                 <DockerApiRiskNotice context="option" />
               </Stack>
@@ -515,7 +515,7 @@ export function InstallSoftwareDialog({
 
 const INSTALL_METHOD_LABELS: Record<SoftwareInstallMethod, string> = {
   container: 'Container',
-  native: 'Native (official release or package)',
+  native: 'Native',
 }
 
 /**
@@ -553,23 +553,23 @@ function SoftwareInstallMethodField({
         />
         <Field.HelperText>
           {method === 'container'
-            ? `Runs the official image on the Server's container runtime (${runtimes}).`
-            : 'Installs the official release or package; no container runtime is needed.'}
+            ? `Requires ${runtimes} on each Server.`
+            : 'No container runtime required.'}
         </Field.HelperText>
       </Field.Root>
       {resolution?.status === 'resolved' && (
         <Text color="fg.muted" fontSize="sm" role="status">
-          Runs on {containerRuntimeLabel(resolution.runtime)}, the runtime installed on the selected Servers.
+          Runs on {containerRuntimeLabel(resolution.runtime)}.
         </Text>
       )}
       {resolution?.status === 'missing' && resolution.serverIds.length > 0 && (
         <Alert status="warning" title="No container runtime installed">
-          Install {runtimes} on {resolution.serverIds.map(serverName).join(', ')} first, or choose the native method.
+          Install {runtimes} on {resolution.serverIds.map(serverName).join(', ')}, or choose Native.
         </Alert>
       )}
       {resolution?.status === 'mixed' && (
         <Alert status="warning" title="Different container runtimes">
-          The selected Servers run {resolution.runtimes.map(containerRuntimeLabel).join(' and ')}. Install on them separately, or choose the native method.
+          Install separately on {resolution.runtimes.map(containerRuntimeLabel).join(' and ')} Servers, or choose Native.
         </Alert>
       )}
     </Stack>
@@ -599,7 +599,7 @@ function SoftwareSpecFields({
       return (
         <Alert
           status="error"
-          title="The settings form could not be loaded"
+          title="Settings unavailable"
           actions={<Button size="sm" variant="outline" onClick={onRetrySchema}>Retry</Button>}
         >
           <FailureMessage failure={schemaState} />
@@ -616,7 +616,7 @@ function SoftwareSpecFields({
         <Field.Root>
           <Field.Label>Version</Field.Label>
           <Input value={value('version')} onChange={(event) => onChange('version', event.target.value)} placeholder="3.15.0" />
-          <Field.HelperText>Prometheus release (x.y.z); leave blank for the pinned default.</Field.HelperText>
+          <Field.HelperText>Use x.y.z or leave blank for the default.</Field.HelperText>
         </Field.Root>
         <Field.Root>
           <Field.Label>Scrape job</Field.Label>
@@ -630,7 +630,7 @@ function SoftwareSpecFields({
             placeholder={'10.0.0.21:9100\n10.0.0.22:9100'}
             rows={4}
           />
-          <Field.HelperText>One host:port per line (commas also work), scraped every 15 seconds.</Field.HelperText>
+          <Field.HelperText>Separate host:port entries with commas or new lines.</Field.HelperText>
         </Field.Root>
         <Field.Root>
           <Field.Label>Scraped Server IDs</Field.Label>
@@ -640,7 +640,7 @@ function SoftwareSpecFields({
             placeholder="One Server ID per line"
             rows={2}
           />
-          <Field.HelperText>Servers of this Site, resolved to their current address on every run.</Field.HelperText>
+          <Field.HelperText>Use Server IDs from this Site.</Field.HelperText>
         </Field.Root>
         <Field.Root>
           <Field.Label>Scraped Server port</Field.Label>
@@ -660,13 +660,13 @@ function SoftwareSpecFields({
             ]}
           />
           <Field.HelperText>
-            Prometheus has no login. Choose the management address only when another host, such as a Grafana elsewhere, must reach it.
+            Prometheus has no login; use the management address only if another host needs access.
           </Field.HelperText>
         </Field.Root>
         <Field.Root invalid={!isPrometheusRetentionValid(value('retention'))}>
           <Field.Label>Retention</Field.Label>
           <Input value={value('retention')} onChange={(event) => onChange('retention', event.target.value)} placeholder="15d" />
-          <Field.HelperText>How long samples are kept, for example 7d or 12h; leave blank for 15 days.</Field.HelperText>
+          <Field.HelperText>Use a duration like 7d or 12h; default is 15 days.</Field.HelperText>
           <Field.ErrorText>Use a Prometheus duration such as 15d, 7d, 1w, or 12h.</Field.ErrorText>
         </Field.Root>
       </Stack>
@@ -678,17 +678,17 @@ function SoftwareSpecFields({
         <Field.Root>
           <Field.Label>Version</Field.Label>
           <Input value={value('version')} onChange={(event) => onChange('version', event.target.value)} placeholder="12.4.12" />
-          <Field.HelperText>Grafana release (x.y.z); leave blank for the pinned default.</Field.HelperText>
+          <Field.HelperText>Use x.y.z or leave blank for the default.</Field.HelperText>
         </Field.Root>
         <Field.Root>
           <Field.Label>Prometheus URL</Field.Label>
           <Input value={value('prometheusUrl')} onChange={(event) => onChange('prometheusUrl', event.target.value)} placeholder="http://10.0.0.5:9090" />
-          <Field.HelperText>Leave blank to read the Prometheus on the same Server.</Field.HelperText>
+          <Field.HelperText>Leave blank to use Prometheus on this Server.</Field.HelperText>
         </Field.Root>
         <Field.Root>
           <Field.Label>Dashboard bundles</Field.Label>
           <Input value={value('dashboards')} onChange={(event) => onChange('dashboards', event.target.value)} placeholder="node-exporter" />
-          <Field.HelperText>Swallow-shipped bundles to provision: node-exporter, omnistat, or device-metrics-exporter.</Field.HelperText>
+          <Field.HelperText>Choose node-exporter, omnistat, or device-metrics-exporter.</Field.HelperText>
         </Field.Root>
       </Stack>
     )
