@@ -98,7 +98,7 @@ Machine；之後的 Server 一律來自 reconcile。
   Server 的 power state 是 `unknown`。swallow 不知道主機的 BMC，不會替它設定；`swallow servers enroll` 結束時印出兩條路：在 swallow 設定
   [Power Configuration](glossaries/terms/power-configuration.md)（§3，Server 列表的 power 按鈕會直接開啟設定），
   或從主機設定 BMC（下一點）。
-- **`--configure-bmc`（opt-in）從主機本身設定 IPMI BMC**，Add servers 的「Also set up its BMC over IPMI」會把它
+- **`--configure-bmc`（opt-in）從主機本身設定 IPMI BMC**，Add servers 的「Configure BMC」會把它
   加在指令後面：
   - 只用主機已有的 `ipmitool` 與本機 KCS（`ipmitool -I open`，`/dev/ipmi0`）；沒有時拒絕，不安裝套件、不載入
     kernel module。

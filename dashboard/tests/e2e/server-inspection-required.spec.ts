@@ -20,15 +20,15 @@ test('a Server whose layout needs a new inspection explains it and offers Inspec
   })
   await page.goto('/servers/srv-1/summary?site=site-a')
 
-  await expect(page.getByText('Inspect this Server before a disk deployment')).toBeVisible()
+  await expect(page.getByText('Disk deployment requires inspection')).toBeVisible()
   await expect(page.getByText(/its storage layout has no EFI system partition/)).toBeVisible()
-  await expect(page.getByText(/A RAM deployment does not use the disk and is not affected/)).toBeVisible()
-  await expect(page.getByText(/retrying the deployment that failed here ends its Step with that reason instead of redeploying/)).toBeVisible()
-  await expect(page.getByText(/Swallow returns this Server to Ready and redeploys it/)).toHaveCount(0)
+  await expect(page.getByText('RAM deployment is still available.')).toBeVisible()
+  await expect(page.getByText(/Retry won’t redeploy a Server that needs inspection/)).toBeVisible()
+  await expect(page.getByText(/Retry the failed deployment to redeploy this Server/)).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Inspect hardware' }).click()
   await expect.poll(() => actions).toContainEqual({ serverId: 'srv-1', action: 'inspect' })
-  await expect(page.getByText('An inspection is running; this warning clears when it finishes.')).toBeVisible()
+  await expect(page.getByText('Inspection in progress.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Inspect hardware' })).toHaveCount(0)
 })
 
@@ -48,6 +48,6 @@ test('a Server without the flag shows no layout warning', async ({ page }) => {
   await installApiFixtures(page, { failedServerIds: ['srv-1'] })
   await page.goto('/servers/srv-1/summary?site=site-a')
 
-  await expect(page.getByText('Provider lifecycle failed')).toBeVisible()
-  await expect(page.getByText('Inspect this Server before a disk deployment')).toHaveCount(0)
+  await expect(page.getByText('Server action failed')).toBeVisible()
+  await expect(page.getByText('Disk deployment requires inspection')).toHaveCount(0)
 })

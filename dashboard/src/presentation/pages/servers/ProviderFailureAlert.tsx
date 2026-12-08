@@ -66,8 +66,8 @@ export function ProviderFailureAlert({
         tone: 'success',
         title: 'Recover started',
         description: blocking
-          ? 'The blocking workflows are being canceled; Swallow returns the Server to the ready pool once they end.'
-          : 'Swallow will return the Server to the ready pool.',
+          ? 'The Server returns to Ready after the blocking Workflows end.'
+          : 'The Server will return to Ready.',
         ...viewWorkflow(accepted.operationId, siteId),
       })
       onRecoverStarted()
@@ -92,10 +92,10 @@ export function ProviderFailureAlert({
           <Box>
             <Text>
               {activeOperations.length === 1
-                ? 'One Operation is still active on this Server and blocks recovery:'
-                : `${activeOperations.length} Operations are still active on this Server and block recovery:`}
+                ? 'One Workflow blocks recovery:'
+                : `${activeOperations.length} Workflows block recovery:`}
             </Text>
-            <List.Root aria-label="Operations blocking recovery">
+            <List.Root aria-label="Workflows blocking recovery">
               {activeOperations.map((operation) => (
                 <List.Item key={operation.id}>
                   <Link asChild colorPalette="brand" fontWeight="medium">
@@ -109,15 +109,15 @@ export function ProviderFailureAlert({
               {/* A retry of a disk deployment onto a layout that needs a new inspection is refused
                   before Recover, so promising a redeploy there would send the user in a loop. */}
               {provisioning.inspectionRequired
-                ? 'This Server must be inspected again before a disk deployment, so retrying the deployment that failed here ends its Step with that reason instead of redeploying; once no other Step waits for a retry, the Operation ends and frees the Server for Inspect. The button below cancels the whole Operation instead.'
-                : 'If one of them is the deployment that failed on this Server, open it and retry the failed Step: Swallow returns this Server to Ready and redeploys it, and keeps the rest of that work. The button below cancels the whole Operation instead.'}
+                ? 'Retry won’t redeploy a Server that needs inspection. Recover cancels each blocking Workflow in full.'
+                : 'Retry the failed deployment to redeploy this Server and keep other work. Recover cancels each blocking Workflow in full.'}
             </Text>
           </Box>
         )}
-        {locked && <Text>The Server is locked; unlock it before recovering.</Text>}
+        {locked && <Text>Unlock the Server to recover it.</Text>}
         <Box>
           <Button colorPalette="brand" size="sm" loading={busy} disabled={locked} onClick={recover}>
-            {blocking ? 'Cancel blocking Operations and Recover' : 'Recover (Return to Ready)'}
+            {blocking ? 'Cancel and recover' : 'Recover'}
           </Button>
         </Box>
       </Stack>
@@ -127,9 +127,8 @@ export function ProviderFailureAlert({
 
 /**
  * Chooses the alert tone, title, and guidance for a provider-lifecycle failure. A failed disk
- * erase gets specific guidance because Recover returns the Server to Ready without wiping (and
- * escalates to Mark fixed when a plain release cannot complete), which is exactly the escape an
- * user cannot infer from "Failed to erase disks." alone.
+ * erase gets specific guidance because Recover returns the Server to Ready without wiping,
+ * which the user cannot infer from "Failed to erase disks." alone.
  */
 function describeFailure(provisioning: ProvisioningAxis): {
   status: 'error' | 'warning' | 'info'
@@ -141,23 +140,23 @@ function describeFailure(provisioning: ProvisioningAxis): {
       status: 'info',
       title: 'Server is in rescue mode',
       guidance:
-        'Rescue mode is a diagnostic environment. Exiting rescue restores the previous state; Recover returns the Server to Ready.',
+        'Exit rescue to restore the previous state, or Recover to return to Ready.',
     }
   }
   if (provisioning.state === 'broken') {
     return {
       status: 'warning',
-      title: 'Provider marked this Server broken',
+      title: 'Server is Broken',
       guidance:
-        'Recover returns the Server to Ready, which clears the broken flag; Release also returns it to the ready pool.',
+        'Recover or Release to return the Server to Ready.',
     }
   }
   const eraseFailure = /eras/i.test(provisioning.errorDescription ?? '') || /eras/i.test(provisioning.providerState)
   return {
     status: 'error',
-    title: 'Provider lifecycle failed',
+    title: 'Server action failed',
     guidance: eraseFailure
-      ? 'A disk erase could not complete. Recover returns the Server to Ready without erasing its disks — if a plain release cannot complete either, recovery escalates to Mark fixed, which returns it to Ready without a wipe. Mark fixed alone does not apply to a failed Server.'
-      : 'Recover returns the Server to Ready. Mark fixed does not apply to a failed Server — it only clears a Broken one.',
+      ? 'Disk erasure failed. Recover returns the Server to Ready without wiping its disks.'
+      : 'Recover returns the Server to Ready. Mark fixed only applies to a Broken Server.',
   }
 }

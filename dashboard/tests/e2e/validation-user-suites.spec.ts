@@ -173,9 +173,9 @@ test('A suite changed since the User\'s last run is reviewed with a diff before 
   await expect(dialog.getByRole('button', { name: 'Start run' })).toHaveCount(0)
 
   await dialog.getByRole('button', { name: 'Use the new version' }).click()
-  await expect(dialog).toContainText('Your account alice')
+  await expect(dialog).toContainText('Your account (alice)')
   await expect(dialog.getByLabel('Script of Data mounts, revision 3')).toContainText('mountpoint -q /scratch')
-  await expect(dialog).toContainText('Everyone who can read a run reads its output')
+  await expect(dialog).toContainText('Run output is shared')
   await dialog.getByRole('button', { name: 'Start run' }).click()
 
   await expect(page).toHaveURL(/\/validation\/runs\/run-6\?site=site-a$/)
@@ -183,7 +183,7 @@ test('A suite changed since the User\'s last run is reviewed with a diff before 
   await expect(page.getByText('alice (uid 10001)')).toBeVisible()
 })
 
-test('A review between revisions with the same script and settings says they changed and changed back', async ({ page }) => {
+test('A review identifies revisions with the same script and settings', async ({ page }) => {
   await installApiFixtures(page, { identity: 'owner', ...researchPool })
   // Here revision 2 (alice's last run) holds what revision 3 holds again.
   await page.route('**/api/v1/validation/suites/user-mounts/revisions/2', (route) => route.fulfill({
@@ -198,9 +198,9 @@ test('A review between revisions with the same script and settings says they cha
   const review = dialog.getByRole('region', { name: 'Suite changes' })
   await expect(review.getByRole('heading', { name: 'Changed since your last run: r2 → r3' })).toBeVisible()
   await expect(review).toContainText(
-    'Revision 2 and revision 3 run the same script with the same settings: the revisions in between changed them and changed them back.',
+    'Revision 2 and revision 3 use the same script and settings.',
   )
-  await expect(review).not.toContainText('only the script did')
+  await expect(review).not.toContainText('Only the script changed.')
   await expect(review.getByRole('group', { name: 'Script changes' })).toContainText('No line changed between revision 2 and revision 3.')
   await dialog.getByRole('button', { name: 'Use the new version' }).click()
   await expect(dialog.getByRole('button', { name: 'Start run' })).toBeEnabled()
@@ -210,7 +210,7 @@ test('A sudo suite\'s run dialog states passwordless sudo as a requirement, not 
   await installApiFixtures(page, { identity: 'owner', ...researchPool })
   const dialog = await openRunOn(page, 'user-kernel-modules', 'gpu-node-03')
   await expect(dialog).toContainText(
-    'Your account alice, through sudo: this needs your passwordless sudo on every target, under the Pool’s Sudo Policy',
+    'Your account (alice) with passwordless sudo on every target',
   )
   await expect(dialog).not.toContainText('through your passwordless sudo')
 })
@@ -220,10 +220,10 @@ test('A revision that was never kept is reviewed through the whole current scrip
   const dialog = await openRunOn(page, 'user-mounts', 'gpu-node-04')
   const review = dialog.getByRole('region', { name: 'Suite changes' })
   await expect(review.getByRole('heading', { name: 'Changed since your last run: r1 → r3' })).toBeVisible()
-  await expect(review).toContainText('The earlier revision 1 is not available')
+  await expect(review).toContainText('revision 1 is unavailable to compare')
   await expect(review.getByLabel('Script of revision 3')).toContainText('mountpoint -q /scratch')
   await dialog.getByRole('button', { name: 'Use the new version' }).click()
-  await expect(dialog).toContainText('Your account bob')
+  await expect(dialog).toContainText('Your account (bob)')
   await expect(dialog.getByRole('button', { name: 'Start run' })).toBeEnabled()
 })
 
@@ -254,7 +254,7 @@ test('A member starts member-level suites only and cancels only its own runs', a
   const dialog = page.getByRole('dialog', { name: 'Run a suite' })
   const hostBaseline = dialog.getByRole('radio', { name: /Host baseline/ })
   await expect(hostBaseline).toBeDisabled()
-  await expect(hostBaseline).toContainText('Only a Pool owner can start this suite, and you own no Pool.')
+  await expect(hostBaseline).toContainText('This suite requires a Pool owner.')
   await expect(dialog.getByRole('radio', { name: /Kernel modules/ })).toBeDisabled()
   await dialog.getByRole('radio', { name: /Data mounts/ }).click()
   await expect(dialog.getByRole('checkbox', { name: 'gpu-node-03', exact: true })).toBeEnabled()
@@ -262,7 +262,7 @@ test('A member starts member-level suites only and cancels only its own runs', a
 
   await page.goto('/validation/suites/host-baseline?site=site-a')
   await expect(page.getByRole('button', { name: 'Run suite' })).toBeDisabled()
-  await expect(page.getByText('Only a Pool owner can start this suite, and you own no Pool.')).toBeVisible()
+  await expect(page.getByText('This suite requires a Pool owner.')).toBeVisible()
 
   await page.goto('/validation/runs/run-running?site=site-a')
   await expect(page.getByText('admin (uid 10000)')).toBeVisible()

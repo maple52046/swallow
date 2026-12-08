@@ -56,7 +56,7 @@ export function SuiteChangeReview({ change, reason }: SuiteChangeReviewProps) {
       <Stack gap="1">
         <Heading as="h3" size="sm">{heading}</Heading>
         <Text fontSize="sm" color="fg.muted">
-          Read what changed before you run it. Using the new version runs {to} and nothing else; {from} cannot be run any more.
+          Only {to} can run; {from} is no longer available.
         </Text>
       </Stack>
       {previous && settings.length > 0 && (
@@ -70,8 +70,8 @@ export function SuiteChangeReview({ change, reason }: SuiteChangeReviewProps) {
       {previous && settings.length === 0 && (
         <Text fontSize="sm">
           {sameContent
-            ? `Revision ${fromRevision} and ${to} run the same script with the same settings: the revisions in between changed them and changed them back.`
-            : 'No setting changed; only the script did.'}
+            ? `Revision ${fromRevision} and ${to} use the same script and settings.`
+            : 'Only the script changed.'}
         </Text>
       )}
       {previous ? (
@@ -79,7 +79,7 @@ export function SuiteChangeReview({ change, reason }: SuiteChangeReviewProps) {
       ) : (
         <Stack gap="2">
           <Text fontSize="sm">
-            The earlier {from} is not available, so its script cannot be compared. Here is the whole script of {to}.
+            {from} is unavailable to compare. Showing the full script for {to}.
           </Text>
           <Box maxH="20rem" overflowY="auto" rounded="md">
             <CodeBlock code={current.script} language="bash" aria-label={`Script of ${to}`} />

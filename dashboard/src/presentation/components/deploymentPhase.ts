@@ -53,7 +53,7 @@ const SWALLOW_DEPLOYMENT: Record<Exclude<DeploymentState, 'succeeded'>, { color:
  */
 function reasonSuffix(errorDescription?: string): string {
   const reason = errorDescription?.trim()
-  return reason ? ` Reason: ${reason}.` : ''
+  return reason ? ` · ${reason}` : ''
 }
 
 /** Running-time start for provider work: when swallow first observed `label`'s state. */
@@ -61,7 +61,7 @@ function observedSince(provider: ProvisioningAxis | null, label: string): Deploy
   if (!provider?.stateSince) return undefined
   return {
     at: provider.stateSince,
-    description: `Swallow first observed ${label} at ${formatDateTime(provider.stateSince)}.`,
+    description: `${label} observed · ${formatDateTime(provider.stateSince)}`,
   }
 }
 
@@ -89,11 +89,11 @@ export function resolveDeploymentPhase(
 ): DeploymentPhase {
   switch (provider?.state) {
     case 'releasing':
-      return { label: 'Releasing', color: 'orange', inProgress: true, since: observedSince(provider, 'Releasing'), tooltip: 'The provisioner is returning this Server to its available pool.' }
+      return { label: 'Releasing', color: 'orange', inProgress: true, since: observedSince(provider, 'Releasing'), tooltip: 'Returning to Ready' }
     case 'inspecting':
-      return { label: 'Inspecting', color: 'blue', inProgress: true, since: observedSince(provider, 'Inspecting'), tooltip: 'The provisioner is inventorying this Server\'s hardware.' }
+      return { label: 'Inspecting', color: 'blue', inProgress: true, since: observedSince(provider, 'Inspecting'), tooltip: 'Collecting hardware inventory' }
     case 'testing':
-      return { label: 'Testing', color: 'blue', inProgress: true, since: observedSince(provider, 'Testing'), tooltip: 'The provisioner is running hardware tests on this Server.' }
+      return { label: 'Testing', color: 'blue', inProgress: true, since: observedSince(provider, 'Testing'), tooltip: 'Checking hardware' }
   }
 
   if (axis && axis.state !== 'succeeded') {
@@ -104,9 +104,9 @@ export function resolveDeploymentPhase(
       color,
       inProgress,
       since: inProgress && axis.startedAt
-        ? { at: axis.startedAt, description: `Deployment started at ${formatDateTime(axis.startedAt)}.` }
+        ? { at: axis.startedAt, description: `Deployment started · ${formatDateTime(axis.startedAt)}` }
         : undefined,
-      tooltip: axis.statusReason || `Operation ${axis.operationId}, attempt ${axis.attempt}`,
+      tooltip: axis.statusReason || 'Latest OS deployment',
     }
   }
 
@@ -118,8 +118,8 @@ export function resolveDeploymentPhase(
       color: 'green',
       inProgress: false,
       tooltip: verified
-        ? 'Swallow deployed and verified this OS image.'
-        : 'Operating system reported by the provisioner; not deployed by Swallow.',
+        ? 'OS verified'
+        : 'Installed outside Swallow',
       installed: { imageName: provider.deployedImageName || fallback, verified },
     }
   }
@@ -127,32 +127,32 @@ export function resolveDeploymentPhase(
   if (provider) {
     switch (provider.state) {
       case 'deploying':
-        return { label: 'Deploying', color: 'blue', inProgress: true, since: observedSince(provider, 'Deploying'), tooltip: 'The provisioner is installing an operating system; no verified Swallow result exists yet.' }
+        return { label: 'Deploying', color: 'blue', inProgress: true, since: observedSince(provider, 'Deploying'), tooltip: 'OS not yet verified' }
       case 'broken':
         // Broken and Failed are distinct recovery cases (decision 033) and must stay
         // distinguishable at a glance: Broken is a provider-marked unusable Machine (cleared with
         // Mark fixed or Recover), Failed is a last-lifecycle failure (Recover or Release).
-        return { label: 'Broken', color: 'red', inProgress: false, tooltip: `Provider marked this Machine broken. Provider lifecycle: ${provider.providerState}.${reasonSuffix(provider.errorDescription)} Recover or Release returns it to Ready.` }
+        return { label: 'Broken', color: 'red', inProgress: false, tooltip: `Recover or Release to return to Ready${reasonSuffix(provider.errorDescription)}` }
       case 'failed':
-        return { label: 'Failed', color: 'red', inProgress: false, tooltip: `Provider lifecycle failed: ${provider.providerState}.${reasonSuffix(provider.errorDescription)} Recover or Release returns it to Ready.` }
+        return { label: 'Failed', color: 'red', inProgress: false, tooltip: `Recover or Release to return to Ready${reasonSuffix(provider.errorDescription)}` }
       case 'rescue':
-        return { label: 'Rescue', color: 'purple', inProgress: false, tooltip: `Diagnostic rescue environment. Provider lifecycle: ${provider.providerState}.${reasonSuffix(provider.errorDescription)} Exit rescue restores the previous state; Recover returns it to Ready.` }
+        return { label: 'Rescue', color: 'purple', inProgress: false, tooltip: `Exit rescue to restore the previous state${reasonSuffix(provider.errorDescription)}` }
       case 'ready':
-        return { label: 'Ready', color: 'blue', inProgress: false, tooltip: 'The Server is in the provisioner\'s available pool, ready to be deployed.' }
+        return { label: 'Ready', color: 'blue', inProgress: false, tooltip: 'Available for OS deployment' }
       case 'allocated':
-        return { label: 'Allocated', color: 'blue', inProgress: false, tooltip: 'The Server is reserved (allocated) but not deployed. Recover or Release returns it to the ready pool.' }
+        return { label: 'Allocated', color: 'blue', inProgress: false, tooltip: 'Recover or Release to return to Ready' }
       case 'new':
-        return { label: 'New', color: 'gray', inProgress: false, tooltip: 'The provisioner discovered this Server but has not inspected its hardware, so it cannot be deployed yet.' }
+        return { label: 'New', color: 'gray', inProgress: false, tooltip: 'Inspect hardware before deploying' }
       case 'retired':
-        return { label: 'Retired', color: 'gray', inProgress: false, tooltip: 'The Server is withdrawn from service.' }
+        return { label: 'Retired', color: 'gray', inProgress: false, tooltip: 'Unavailable for deployment' }
       default:
         // Only `unknown` reaches here: every other state returned above.
-        return { label: 'Unknown', color: 'gray', inProgress: false, tooltip: `The provisioner reported a state Swallow does not recognise: ${provider.providerState}.` }
+        return { label: 'Unknown', color: 'gray', inProgress: false, tooltip: 'Unrecognized OS deployment state' }
     }
   }
 
   if (axis?.state === 'succeeded') {
-    return { label: 'Deployed', color: 'green', inProgress: false, tooltip: 'Swallow deployed and verified this OS image.' }
+    return { label: 'Deployed', color: 'green', inProgress: false, tooltip: 'OS verified' }
   }
-  return { label: 'Unknown', color: 'gray', inProgress: false, tooltip: 'The provisioner is not reporting a provisioning state for this Server.' }
+  return { label: 'Unknown', color: 'gray', inProgress: false, tooltip: 'No OS deployment state reported' }
 }

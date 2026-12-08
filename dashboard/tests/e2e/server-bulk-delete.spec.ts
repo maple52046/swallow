@@ -30,7 +30,7 @@ test('a selection of Servers is deleted after typing the count', async ({ page }
   await expect(dialog.getByRole('list', { name: 'Servers to delete' })).toContainText('gpu-node-04')
   // gpu-node-01 is a Platform member; both are held by unfinished Workflows in the fixture.
   await expect(dialog).toContainText('1 of these servers belongs to a Platform')
-  await expect(dialog).toContainText('2 of these servers have running operations')
+  await expect(dialog).toContainText('2 of these Servers have running Workflows')
   const submit = dialog.getByRole('button', { name: 'Delete 2 servers' })
   await expect(submit).toBeDisabled()
   await dialog.getByLabel('Server count confirmation').fill('3')

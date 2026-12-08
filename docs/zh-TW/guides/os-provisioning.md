@@ -292,8 +292,8 @@ retry 會先觀察 Server；要求的 image 已安裝且可連線時，不會重
 RAM deployment 不受 disk layout 限制。
 
 若 unfinished Workflow 仍佔用 Server，Release dialog 會列出它們。勾選
-**Cancel running operations before releasing** 會要求取消這些 Workflow，並排入
-Release。Failed Server 上的 **Cancel blocking Operations and Recover** 會對
+**Cancel blocking Workflows** 會要求取消這些 Workflow，並排入
+Release。Failed Server 上的 **Cancel and recover** 會對
 Recover 執行相同 hand-off。新 action 會等待 resource lease，不必稍後再手動送出。
 若已完成的 external effect 仍可能有影響，請先檢查被取消的 Workflow。見
 [Workflow](workflows.md#cancellation)。

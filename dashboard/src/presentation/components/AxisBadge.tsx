@@ -125,7 +125,7 @@ function observedAtLabel(observedAt: string): string {
  */
 function EphemeralIndicator() {
   return (
-    <Tooltip content="Ephemeral deployment; root filesystem changes are lost on reboot">
+    <Tooltip content="Root filesystem changes lost on reboot">
       <Box as="span" role="img" aria-label="Ephemeral deployment" display="inline-flex" color="orange.fg">
         <MemoryStick size={14} />
       </Box>
@@ -166,7 +166,7 @@ export function DeploymentBadge({
   let state: ReactNode
   if (phase.installed && stateOnly && !phase.installed.verified) {
     // State-only mode reports the deployment outcome; an OS swallow did not deploy has none.
-    state = <AxisLabel color="gray" tooltip="The OS is installed, but no Swallow deployment result exists. See the Deployed OS field for the installed image.">Unknown</AxisLabel>
+    state = <AxisLabel color="gray" tooltip="OS installed outside Swallow">Unknown</AxisLabel>
   } else if (phase.installed && !stateOnly && phase.installed.imageName) {
     // Merged mode presents the effective OS image name (provider catalog title overlaid with any
     // swallow custom name) as neutral inventory text; its tooltip carries verification provenance.
@@ -203,10 +203,10 @@ export function DeploymentBadge({
 
 /** Provider-owned OS installation fact, deliberately independent from deployment success. */
 export function OperatingSystemBadge({ axis }: { axis: ProvisioningAxis | null }) {
-  if (!axis) return <UnknownBadge tooltip="The provisioner has not reported an operating system state." />
+  if (!axis) return <UnknownBadge tooltip="No OS installation status reported" />
   if (axis.state === 'deployed') {
     const image = [axis.osSystem, axis.distroSeries].filter(Boolean).join(' ')
-    return <AxisLabel color="blue" tooltip={image || 'The provisioner reports an installed operating system.'}>Installed</AxisLabel>
+    return <AxisLabel color="blue" tooltip={image || 'OS image not reported'}>Installed</AxisLabel>
   }
   if (axis.state === 'deploying') {
     return <AxisLabel color="blue" tooltip={`Provider lifecycle: ${axis.providerState}`}>Installing</AxisLabel>
@@ -222,26 +222,26 @@ export function OperatingSystemBadge({ axis }: { axis: ProvisioningAxis | null }
 
 /** Reachability proven by the latest swallow OS deployment, not physical NIC link state. */
 export function DeploymentNetworkBadge({ axis }: { axis: DeploymentAxis | null }) {
-  if (!axis) return <UnknownBadge tooltip="No Swallow deployment has recorded a network reachability result." />
+  if (!axis) return <UnknownBadge tooltip="No deployment network result" />
   if (axis.state === 'succeeded') {
-    return <AxisLabel color="green" tooltip="Swallow observed an address and reached the configured SSH endpoint.">Reachable</AxisLabel>
+    return <AxisLabel color="green" tooltip="SSH connection verified">Reachable</AxisLabel>
   }
   if (axis.state === 'verifying') {
-    return <AxisLabel color="blue" tooltip="Swallow is checking the observed address and SSH endpoint.">Checking</AxisLabel>
+    return <AxisLabel color="blue" tooltip="Verifying the address and SSH connection">Checking</AxisLabel>
   }
   if (axis.state === 'deploying') {
-    return <AxisLabel color="gray" tooltip="Network reachability is checked after OS installation.">Pending</AxisLabel>
+    return <AxisLabel color="gray" tooltip="Checked after OS installation">Pending</AxisLabel>
   }
   if (axis.state === 'failed' && axis.stage === 'ssh_readiness') {
-    return <AxisLabel color="red" tooltip={axis.statusReason || 'The deployment address or SSH endpoint was not reachable.'}>Unreachable</AxisLabel>
+    return <AxisLabel color="red" tooltip={axis.statusReason || 'Address or SSH connection unavailable'}>Unreachable</AxisLabel>
   }
   if (axis.state === 'failed' && axis.stage.includes('network')) {
-    return <AxisLabel color="red" tooltip={axis.statusReason || 'Network configuration failed.'}>Configuration failed</AxisLabel>
+    return <AxisLabel color="red" tooltip={axis.statusReason || 'Network settings could not be applied'}>Configuration failed</AxisLabel>
   }
   if (axis.state === 'requires_attention' && axis.stage === 'ssh_readiness') {
-    return <AxisLabel color="orange" tooltip={axis.statusReason || 'Swallow could not complete network verification.'}>Unknown</AxisLabel>
+    return <AxisLabel color="orange" tooltip={axis.statusReason || 'Network verification incomplete'}>Unknown</AxisLabel>
   }
-  return <AxisLabel color="gray" tooltip="This deployment did not complete network reachability verification.">Not checked</AxisLabel>
+  return <AxisLabel color="gray" tooltip="No completed reachability check for this deployment">Not checked</AxisLabel>
 }
 
 /** Provisioner-owned lifecycle state, including its Ephemeral deployment qualifier. */

@@ -42,7 +42,7 @@ export function InspectionRequiredAlert({
   const { disabledReason } = serverActionAvailability('inspect', [server])
   const reason =
     provisioning.inspectionRequiredReason?.trim() ||
-    "The provisioner's storage layout for this Server cannot be used for a disk deployment."
+    'The current storage layout cannot support disk deployment.'
 
   const inspect = async () => {
     setBusy(true)
@@ -51,7 +51,7 @@ export function InspectionRequiredAlert({
       showToast({
         tone: 'success',
         title: 'Inspection started',
-        description: 'The provisioner rebuilds the storage layout; disk deployment is allowed again when it finishes.',
+        description: 'Disk deployment is available when inspection finishes.',
       })
       onInspectStarted()
     } catch (error) {
@@ -66,14 +66,13 @@ export function InspectionRequiredAlert({
   }
 
   return (
-    <Alert status="warning" title="Inspect this Server before a disk deployment">
+    <Alert status="warning" title="Disk deployment requires inspection">
       <Stack gap="2">
         <Text>{reason}</Text>
         <Text>
-          Swallow refuses disk deployments until a new inspection rebuilds the storage layout. A RAM deployment
-          does not use the disk and is not affected.
+          RAM deployment is still available.
         </Text>
-        {inspecting && <Text>An inspection is running; this warning clears when it finishes.</Text>}
+        {inspecting && <Text>Inspection in progress.</Text>}
         {canInspect && (
           <Box>
             <Button colorPalette="brand" size="sm" loading={busy} disabled={Boolean(disabledReason)} onClick={inspect}>

@@ -143,7 +143,7 @@ test('Disruptive Suite detail requires confirmation in the review step', async (
   await dialog.getByRole('checkbox', { name: 'gpu-node-01' }).locator('..').click()
   await dialog.getByRole('button', { name: 'Continue' }).click()
   await expect(dialog.getByRole('button', { name: 'Start run' })).toBeDisabled()
-  await dialog.getByRole('checkbox', { name: /may interrupt service/ }).locator('..').click()
+  await dialog.getByRole('checkbox', { name: 'Accept possible service interruption' }).locator('..').click()
   await expect(dialog.getByRole('button', { name: 'Start run' })).toBeEnabled()
 })
 

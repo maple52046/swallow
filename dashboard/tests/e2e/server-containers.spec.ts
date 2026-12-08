@@ -128,8 +128,8 @@ test('without the Engine API the tab explains the risk and re-applies Docker CE 
   await page.goto('/servers/srv-1/containers?site=site-a')
 
   await expect(page.getByRole('heading', { name: 'Docker management needs the Docker Engine API' })).toBeVisible()
-  await expect(page.getByText('Anyone who can reach that port controls the host as root.')).toBeVisible()
-  await expect(page.getByText('If the Server can be reached from the Internet, keep this disabled.')).toBeVisible()
+  await expect(page.getByText('gets root access without authentication or TLS.')).toBeVisible()
+  await expect(page.getByText('Keep this off on Internet-reachable Servers.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Enable Docker API' }).click()
   await expect(page.getByText('Applying Docker CE', { exact: true })).toBeVisible()

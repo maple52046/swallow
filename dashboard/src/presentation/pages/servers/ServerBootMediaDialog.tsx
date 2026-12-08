@@ -176,8 +176,8 @@ export function ServerBootMediaDialog({ server, bootMedia, mode, onClose, onChan
         disabling
           ? `Stop booting ${name} from its Boot ISO.`
           : libvirt
-            ? `Make ${name} boot an iPXE Boot ISO first from its CD-ROM on the hypervisor, so it reaches the provisioner without the provisioner's DHCP.`
-            : `Make ${name}'s BMC boot an iPXE Boot ISO first, so it reaches the provisioner without the provisioner's DHCP.`
+            ? `Boot ${name} from an iPXE Boot ISO using its virtual CD-ROM.`
+            : `Boot ${name} from an iPXE Boot ISO using its BMC.`
       }
       onSubmit={(event) => {
         event.preventDefault()
@@ -231,37 +231,34 @@ export function ServerBootMediaDialog({ server, bootMedia, mode, onClose, onChan
             )}
             <BootMediaApplyProgress apply={bootMedia.apply} requestedAt={requestedAt} />
             <Text color="fg.muted" fontSize="xs">
-              Closing this dialog does not stop it: the Boot media block keeps showing its progress, and the outcome arrives
-              as a notification.
+              You can close this dialog and follow progress under Boot Media.
             </Text>
           </Stack>
         ) : disabling ? (
           <Text fontSize="sm">
             {libvirt
-              ? 'Inspections and OS deployments stop applying Boot Media, and swallow asks the hypervisor to eject the CD-ROM and remove it from the boot order. If the hypervisor does not answer, the setting is still disabled.'
-              : 'Inspections and OS deployments stop applying Boot Media, and swallow asks the BMC to eject the ISO and stop booting it first. If the BMC does not answer, the setting is still disabled.'}{' '}
-            The chosen Boot ISO is kept for the next time you enable it.
+              ? 'The Boot ISO choice is kept. If the hypervisor is unreachable, the ISO may stay attached and first in the boot order.'
+              : 'The Boot ISO choice is kept. If the BMC is unreachable, the ISO may stay mounted and first in the boot order.'}
           </Text>
         ) : libvirt ? (
           <>
-            <Text fontSize="sm">swallow checks this on the virtual machine&apos;s hypervisor before saving:</Text>
+            <Text fontSize="sm">Changes before saving:</Text>
             <List.Root as="ol" fontSize="sm" ps="5" gap="1">
-              <List.Item>Find the domain on the hypervisor.</List.Item>
+              <List.Item>Find the virtual machine.</List.Item>
               <List.Item>
                 Upload {selected?.name ? <strong>{selected.name}</strong> : 'the chosen Boot ISO'} to the hypervisor&apos;s storage pool.
               </List.Item>
-              <List.Item>Put it on the virtual machine&apos;s CD-ROM (adding one if needed), boot it first, and read that back.</List.Item>
+              <List.Item>Attach the ISO and put it first in the boot order.</List.Item>
             </List.Root>
             <Text color="fg.muted" fontSize="sm">
-              It takes seconds. The virtual machine is not restarted now; the change applies from its next start, and every
-              inspection and OS deployment applies it again first. Secure Boot must be off: iPXE is unsigned.
+              The change applies at the next start, with no restart now. Turn off Secure Boot to boot iPXE.
             </Text>
           </>
         ) : (
           <>
-            <Text fontSize="sm">swallow checks this on the real BMC before saving, because support differs by hardware and firmware:</Text>
+            <Text fontSize="sm">Changes before saving:</Text>
             <List.Root as="ol" fontSize="sm" ps="5" gap="1">
-              <List.Item>Probe the BMC&apos;s Redfish service.</List.Item>
+              <List.Item>Check whether the BMC supports Boot Media.</List.Item>
               {mode === 'change' && current && <List.Item>Eject the current Boot ISO.</List.Item>}
               <List.Item>
                 Mount{' '}
@@ -274,11 +271,10 @@ export function ServerBootMediaDialog({ server, bootMedia, mode, onClose, onChan
                 )}{' '}
                 as a virtual CD.
               </List.Item>
-              <List.Item>Direct the next boots at that CD and read both back.</List.Item>
+              <List.Item>Put the virtual CD first in the boot order.</List.Item>
             </List.Root>
             <Text color="fg.muted" fontSize="sm">
-              It can take a few minutes. The Server is not rebooted now. Because a BMC can lose the setting, every OS
-              deployment of this Server applies it again before powering it on. Secure Boot must be off: iPXE is unsigned.
+              Applying can take a few minutes without rebooting the Server. Turn off Secure Boot to boot iPXE.
             </Text>
           </>
         )}
@@ -317,12 +313,12 @@ function BootISOChoice({ state, value, currentId, disabled, requiresURL, bootISO
   }
   if (state.data.length === 0) {
     return (
-      <Alert status="info" title="No Boot ISO for this Server's provisioner">
+      <Alert status="info" title="No compatible Boot ISO">
         Build one on the{' '}
         <Link asChild colorPalette="brand">
           <RouterLink to={bootISOsHref}>Boot ISOs tab</RouterLink>
         </Link>{' '}
-        of Infrastructure, then come back to choose it.
+        in Infrastructure.
       </Alert>
     )
   }
@@ -345,7 +341,7 @@ function BootISOChoice({ state, value, currentId, disabled, requiresURL, bootISO
         }))}
       />
       <Field.HelperText>
-        Only ISOs built for this Server&apos;s provisioner are offered.{' '}
+        Only compatible Boot ISOs are listed.{' '}
         <Link asChild colorPalette="brand">
           <RouterLink to={bootISOsHref}>Manage Boot ISOs</RouterLink>
         </Link>

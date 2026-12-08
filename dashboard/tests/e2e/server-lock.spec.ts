@@ -63,7 +63,7 @@ test('Unlock is the only mutation offered for a protected Server', async ({ page
   await page.getByRole('menuitem', { name: /^Unlock/ }).click()
 
   const confirmation = page.getByRole('dialog', { name: 'Unlock Servers' })
-  await expect(confirmation).toContainText('It does not resume, retry, or create any work.')
+  await expect(confirmation).toContainText('No work starts automatically')
   await confirmation.getByRole('button', { name: 'Unlock', exact: true }).click()
   await expect(page.getByText('Locked', { exact: true })).toHaveCount(0)
 })

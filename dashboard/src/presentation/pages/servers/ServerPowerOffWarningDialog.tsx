@@ -65,12 +65,8 @@ export function ServerPowerOffWarningDialog({
       }
     >
       <Stack gap="4">
-        <Alert status="warning" title="Data on this Server will be lost">
-          A RAM (ephemeral) deployment keeps no persistent disk: the OS runs from memory and the
-          disks are left untouched. Anything written to the Server is lost on power off or reboot.
-          Provisioning re-provides the same OS on the next boot, so the OS is unaffected — only the
-          data written to it is lost, and it cannot be recovered. A disk deployment, by contrast,
-          keeps its data across a power cycle.
+        <Alert status="warning" title="RAM data will be lost">
+          Data written to the RAM deployment cannot be recovered. The OS and disks are unaffected.
         </Alert>
         <Stack gap="1">
           <Text>
@@ -85,7 +81,7 @@ export function ServerPowerOffWarningDialog({
           {ramCount > 8 && <Text color="fg.muted">and {ramCount - 8} more</Text>}
         </Stack>
         <Checkbox checked={acknowledged} onCheckedChange={setAcknowledged}>
-          I understand any data written to {ramCount === 1 ? 'this Server' : 'these Servers'} will be lost.
+          Confirm data loss on {ramCount === 1 ? 'this Server' : 'these Servers'}
         </Checkbox>
       </Stack>
     </Modal>

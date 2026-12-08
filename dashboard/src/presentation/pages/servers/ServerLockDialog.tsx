@@ -25,8 +25,8 @@ export function ServerLockDialog({ action, targets, skipped, busy = false, onCon
   const locking = action === 'lock'
   const title = locking ? 'Lock Servers' : 'Unlock Servers'
   const readOnlyViews = alerts
-    ? 'Metrics, alerts, inventory refresh, events, and other read-only views remain available.'
-    : 'Metrics, inventory refresh, events, and other read-only views remain available.'
+    ? 'Metrics, alerts, and other read-only views stay available.'
+    : 'Metrics and other read-only views stay available.'
   return (
     <Modal
       open
@@ -51,8 +51,8 @@ export function ServerLockDialog({ action, targets, skipped, busy = false, onCon
           title={locking ? 'Monitoring and diagnostics remain available' : 'No work starts automatically'}
         >
           {locking
-            ? `Lock blocks provisioning, power, network, platform, automation, and removal changes. ${readOnlyViews}`
-            : 'Unlock removes protection only. It does not resume, retry, or create any work. Review the Server state and explicitly start the operation you need.'}
+            ? `Lock blocks changes to the Server. ${readOnlyViews}`
+            : 'Start or retry any work you still need.'}
         </Alert>
         <Text>
           <strong>{targets.length}</strong> Server{targets.length === 1 ? '' : 's'} will be {locking ? 'locked' : 'unlocked'}.
@@ -68,7 +68,7 @@ export function ServerLockDialog({ action, targets, skipped, busy = false, onCon
             {skipped.length} Server{skipped.length === 1 ? '' : 's'} already {locking ? 'locked' : 'unlocked'} will be skipped.
           </Text>
         )}
-        {locking && <Text color="fg.muted">Lock will be refused if provider lifecycle work, an Operation, or a Provisioning Task is active.</Text>}
+        {locking && <Text color="fg.muted">Wait for active work to finish before locking.</Text>}
       </Stack>
     </Modal>
   )

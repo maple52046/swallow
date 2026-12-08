@@ -39,12 +39,12 @@ export const RUN_STATUS_LABEL: Readonly<Record<ValidationRunStatus, string>> = {
 
 /** What each impact means for the targets, written for the User choosing whether to run it. */
 export const IMPACT_COPY: Readonly<Record<ValidationImpact, { label: string; description: string }>> = {
-  observe: { label: 'Observe', description: 'Only reads the targets, or probes them too lightly for running workloads to notice.' },
+  observe: { label: 'Observe', description: 'Checks targets without affecting workloads.' },
   workload: {
     label: 'Workload',
-    description: 'Holds or saturates what workloads use (GPUs, bandwidth, scheduler nodes) for a while; not run on Servers a Platform claims.',
+    description: 'Competes for workload resources. Cannot run on Servers claimed by a Platform.',
   },
-  disruptive: { label: 'Disruptive', description: 'May interrupt service on the targets; each run must be confirmed and no schedule can start it.' },
+  disruptive: { label: 'Disruptive', description: 'May interrupt service. Runs require confirmation and cannot be scheduled.' },
 }
 
 /** Which suites a list or picker offers; see {@link offeredSuites}. */
@@ -119,8 +119,8 @@ export function suiteAuthorName(suite: Pick<ValidationSuite, 'createdBy' | 'crea
  */
 export const START_BLOCKER_TEXT: Readonly<Record<SuiteStartBlocker, string>> = {
   retired: 'A retired suite cannot be run.',
-  'no-pool': 'You are in no Pool, so there is no target you can run it on.',
-  'owners-only': 'Only a Pool owner can start this suite, and you own no Pool.',
+  'no-pool': 'Join a Pool to run this suite.',
+  'owners-only': 'This suite requires a Pool owner.',
 }
 
 /** The account a run uses on its targets, in one phrase: root for a module suite run. */

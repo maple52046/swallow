@@ -71,7 +71,7 @@ registering.
 MAAS registers a kept-OS host without a power driver, so its power button reads
 **NO DRIVER** and swallow cannot switch it. Either set its
 [Power configuration](#power-configuration) afterwards (the power button on the
-Server list opens it), or check **Also set up its BMC over IPMI** in **Add
+Server list opens it), or check **Configure BMC** in **Add
 servers**, which appends `--configure-bmc` to the command. With it, the host
 creates or reuses an IPMI user on its own BMC through its local IPMI interface,
 records the BMC as the server's `ipmi` power driver in MAAS, and checks that MAAS
@@ -230,11 +230,11 @@ pool. The success notification of a Release or Recover offers **View workflow**
 for the Workflow that carries it out.
 
 A Server that a running Workflow still holds cannot be released. The Release
-dialog lists that work; check **Cancel running operations before releasing** to
+dialog lists that work; check **Cancel blocking Workflows** to
 have swallow cancel it. The Release is accepted at once and starts by itself
 when the canceled work has ended, which can take a few minutes. A canceled OS
-deployment may already return the Server to **Ready** by then. **Cancel blocking
-Operations and Recover** on a failed Server works the same way.
+deployment may already return the Server to **Ready** by then. **Cancel and recover**
+on a failed Server works the same way.
 
 On the Server detail page, a **Releasing** Server shows a banner that links to
 the Workflow following the release (a Release, a Recover, or a Platform

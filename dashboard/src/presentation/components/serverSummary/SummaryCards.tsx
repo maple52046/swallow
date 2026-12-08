@@ -34,7 +34,7 @@ export function StatusCard({ server, deployedImageHref }: { server: Server; depl
         <Box>
           <Heading size="sm">Current state</Heading>
           <Text color="fg.muted" fontSize="sm" mt="1">
-            Independent operational signals from Swallow and the provisioner.
+            Power, deployment, and health.
           </Text>
         </Box>
         <HStack gap="2" wrap="wrap">
@@ -139,7 +139,7 @@ export function CapacityCard({ server, storageDeviceCount }: { server: Server; s
         <Box>
           <Heading size="sm">Capacity</Heading>
           <Text color="fg.muted" fontSize="sm" mt="1">
-            Reconciled compute, memory, storage, and accelerator inventory.
+            CPU, memory, storage, and GPUs.
           </Text>
         </Box>
         <Box as="dl" className="sw-server-capacity-grid">
@@ -184,7 +184,7 @@ export function DetailsCard({ server, pool, onEditPlacement, onEditTags }: {
         <HStack justify="space-between" gap="2">
           <Box>
             <Heading size="sm">Placement and labels</Heading>
-            <Text color="fg.muted" fontSize="sm" mt="1">Who may use the Server, where the provisioner keeps it, and its tags.</Text>
+            <Text color="fg.muted" fontSize="sm" mt="1">Pool access, Zone, and tags.</Text>
           </Box>
           <HStack gap="1">
             {onEditPlacement && (
@@ -312,15 +312,15 @@ export function ManagementControllerCard({ management, power, bootMedia, hasBMC 
             {hasBMC
               ? 'Out-of-band connection and power configuration for manual administration.'
               : bootMedia
-                ? 'This Server has no BMC: the provisioner powers it through its power driver, and Boot Media goes through its hypervisor.'
-                : 'This Server has no BMC: the provisioner powers it through its power driver, and Boot Media is not available.'}
+                ? 'No BMC. Boot Media uses the hypervisor.'
+                : 'No BMC. Boot Media is unavailable.'}
           </Text>
         </Box>
         {hasBMC && (items.length > 0 ? (
           <DescriptionList items={items} />
         ) : (
           <Text color="fg.muted" fontSize="sm">
-            No IPMI or Redfish controller details were reported by the provisioner.
+            No management controller details reported.
           </Text>
         ))}
         {power && (hasBMC ? (
@@ -389,7 +389,7 @@ export function ConnectionCard({ server, imageHref, loginUserAction }: { server:
           <CopyButton value={address} label="Copy address" />
         </HStack>
       ) : (
-        <Text as="span" color="fg.muted">Not reported by the provisioner yet</Text>
+        <Text as="span" color="fg.muted">No address reported</Text>
       ),
     },
   ]
@@ -418,7 +418,7 @@ export function ConnectionCard({ server, imageHref, loginUserAction }: { server:
               </HStack>
             )}
             <Text color="fg.muted" fontSize="sm">
-              Authenticate with one of your access keys (account menu → SSH keys).
+              Use an Access Key from account menu → SSH keys.
             </Text>
           </>
         ) : (
@@ -459,7 +459,6 @@ export function HardwareProfileCard({ server, system }: { server: Server; system
       <Card.Body gap="4">
         <Box>
           <Heading size="sm">Hardware profile</Heading>
-          <Text color="fg.muted" fontSize="sm" mt="1">Reconciled hardware identity and architecture.</Text>
         </Box>
         <DescriptionList items={items} />
       </Card.Body>
