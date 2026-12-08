@@ -82,7 +82,7 @@ export function isChangePlanUnfinished(plan: ChangePlan): boolean {
  */
 export function changePlanApprovalBlocker(plan: ChangePlan, now: number): string | null {
   if (plan.state !== 'pending_approval') return 'Only a plan waiting for approval can be approved.'
-  if (plan.blockers.length > 0) return 'Resolve the blockers first; a plan with blockers cannot be approved.'
+  if (plan.blockers.length > 0) return 'Resolve the blockers first.'
   if (Date.parse(plan.expiresAt) <= now) return 'This plan has expired; change the spec again for a new plan.'
   return null
 }

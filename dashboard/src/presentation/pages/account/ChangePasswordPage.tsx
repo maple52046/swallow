@@ -52,8 +52,8 @@ export function ChangePasswordPage() {
 
   return (
     <div className="console-page">
-      <PageHeader title="Change password" subtitle="The password you sign in to Swallow with. Servers accept your SSH keys, not this password." />
-      <SectionSurface title="Your password" description="Enter your current password, then the new one twice.">
+      <PageHeader title="Change password" subtitle="This changes your Swallow password, not your SSH keys." />
+      <SectionSurface title="Your password">
         <form onSubmit={(event) => void submit(event)} aria-label="Change password">
           <Stack gap="4" maxW="md">
             {error && (
@@ -99,7 +99,7 @@ export function ChangePasswordPage() {
               </Button>
             </HStack>
             <Text color="fg.muted" fontSize="sm">
-              Other browsers where you are signed in stay signed in. Sign out there if you changed the password because it leaked.
+              Other sessions stay signed in. Sign out there if your password was exposed.
             </Text>
           </Stack>
         </form>

@@ -25,7 +25,7 @@ test('A signed-out browser signs in and returns to the page it asked for', async
   await page.goto('/servers?site=site-a')
 
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
-  await expect(page.getByText('Your session ended')).toHaveCount(0)
+  await expect(page.getByText('Session ended')).toHaveCount(0)
   await signIn(page)
   await expect(page).toHaveURL('/servers?site=site-a')
   await expect(page.getByRole('heading', { name: 'Servers', exact: true })).toBeVisible()
@@ -75,7 +75,7 @@ test('A Session that ends mid-work returns to sign-in and then back to the same 
 
   await page.goto('/?site=site-a')
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
-  await expect(page.getByText('Your session ended')).toBeVisible()
+  await expect(page.getByText('Session ended')).toBeVisible()
 
   await signIn(page)
   await expect(page).toHaveURL('/?site=site-a')

@@ -6,10 +6,10 @@ import type { ProvisionerHttpProxyMode } from '@/domain/provisioning/types'
  * to the API; these strings are display only.
  */
 export const HTTP_PROXY_MODE_TEXT: Record<ProvisionerHttpProxyMode, { label: string; help: string }> = {
-  none: { label: "Don't use a proxy", help: 'Deployed machines reach package repositories directly.' },
-  builtin: { label: 'MAAS built-in', help: 'Deployed machines use the MAAS proxy (port 8000), which goes out directly.' },
-  external: { label: 'External', help: 'Deployed machines and MAAS use the proxy below directly.' },
-  peer: { label: 'Peer', help: 'Deployed machines use the MAAS proxy, which forwards to the proxy below.' },
+  none: { label: "Don't use a proxy", help: 'Servers reach package repositories directly.' },
+  builtin: { label: 'MAAS built-in', help: 'Servers use the built-in proxy on port 8000.' },
+  external: { label: 'External', help: 'Servers and the Provisioner use the proxy below directly.' },
+  peer: { label: 'Peer', help: 'The built-in proxy forwards Server requests to the proxy below.' },
 }
 
 /**
@@ -32,9 +32,9 @@ export function httpProxyUrlProblem(value: string): string | null {
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return 'Use http://host:port or https://host:port.'
   if (!url.hostname) return 'Name the proxy host.'
-  if (url.username || url.password) return 'Leave the user and password out; the URL is readable back.'
+  if (url.username || url.password) return 'Leave credentials out; the URL is visible after saving.'
   if (url.search || url.hash || (url.pathname !== '' && url.pathname !== '/')) {
-    return 'Use only the scheme, host, and port, without a path, query, or fragment.'
+    return 'Use a scheme, host, and port only.'
   }
   return null
 }

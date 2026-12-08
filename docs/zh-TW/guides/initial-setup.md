@@ -29,7 +29,7 @@ Credential 會使用 API credential key 加密，而且永遠不會回傳。建�
 `hasCredential` 與 integration sync status。Reconciliation 成功後，MAAS machines
 會投影成 Servers。
 
-在 Dashboard 中，**Infrastructure → Integrations → Create integration** 完成註冊後
+在 Dashboard 中，**Infrastructure → Integrations → Add integration** 完成註冊後
 會開啟該 Integration 的設定頁。每個 Integration 的設定頁（點列表中的名稱或
 **Edit**）都有 **General**（名稱、endpoint、啟用）、**Connection**（timeout、TLS、
 自動 inspection 與 provider 專屬設定）與 **Credential**（設定或更換 key）分頁。
@@ -39,8 +39,8 @@ MAAS provisioner 另有 **HTTP proxy** 與 **Subnet DNS**，會直接套用到 M
 請依 value 的 owner 使用各分頁：
 
 - **General** 與 **Connection** 更新 swallow 保存的 Integration。停用後會停止
-  provider read；connection settings 控制 swallow 如何連線。**Inspect newly enrolled
-  Servers automatically** 決定新發現且從未檢視的 Server 是否自動開始 inspection Workflow。
+  provider read；connection settings 控制 swallow 如何連線。**Inspect after enrollment**
+  決定新發現且從未檢視的 Server 是否自動開始 inspection Workflow。
 - **Credential** 會替換 write-only MAAS API key；保存其他分頁時不會重送或清除它。
 - **HTTP proxy** 直接讀寫 live MAAS，不屬於 Integration settings。**None** 不為
   deployed machine 提供 proxy；**Built-in** 直接使用 MAAS proxy；**External** 讓

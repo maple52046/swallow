@@ -65,7 +65,7 @@ export function EditUserDialog({ account, isSelf, onClose, onSaved }: EditUserDi
       onClose={close}
       closeOnInteractOutside={!submitting}
       title={`Edit ${account.username}`}
-      description="The username cannot change: it is the person's Linux login and owns their files on the Servers."
+      description="The username is also the Linux login and cannot change."
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -98,7 +98,7 @@ export function EditUserDialog({ account, isSelf, onClose, onSaved }: EditUserDi
             disabled={submitting}
           />
           {isSelf && roleChanged && (
-            <Field.HelperText>You will lose admin access as soon as you save.</Field.HelperText>
+            <Field.HelperText>Saving removes your admin access immediately.</Field.HelperText>
           )}
         </Field.Root>
         <Field.Root invalid={problem !== null}>
@@ -108,13 +108,13 @@ export function EditUserDialog({ account, isSelf, onClose, onSaved }: EditUserDi
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             autoComplete="new-password"
-            placeholder="Leave empty to keep the password"
+            placeholder="Blank keeps current password"
             disabled={submitting}
           />
           {problem ? <Field.ErrorText>{problem}</Field.ErrorText> : <Field.HelperText>At least 8 characters. Give it to the person privately.</Field.HelperText>}
         </Field.Root>
         <Text color="fg.muted" fontSize="sm">
-          Changes reach the Servers within a minute. Resetting the password does not sign the person out of browsers where they are signed in.
+          Changes reach Servers within a minute. A password reset does not end existing sessions.
         </Text>
       </Stack>
     </Modal>

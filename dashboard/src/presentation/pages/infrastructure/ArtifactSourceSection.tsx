@@ -16,17 +16,17 @@ const MODE_OPTIONS: ReadonlyArray<ChoiceCardOption<LocalRepositoryMode>> = [
   {
     value: 'upstream',
     label: 'Upstream sources',
-    description: 'Each artifact comes from the upstream source its module declares. Servers keep their own OS package sources, and this repository is not synchronized.',
+    description: 'Deployments use upstream sources; Servers keep their OS package sources and the Local Repository stops syncing.',
   },
   {
     value: 'cache',
     label: 'Cache',
-    description: 'What this repository already serves comes from it; the rest comes from the upstream sources. Deployments never wait for it to synchronize, so Servers must reach the upstreams.',
+    description: 'Deployments use the Local Repository when possible; Servers must still reach upstream sources.',
   },
   {
     value: 'offline',
     label: 'Offline',
-    description: 'Every artifact comes from this repository only, so Servers never reach the Internet. Deployments are accepted once it serves everything; the repository itself still fetches packages from the upstreams the first time they are asked for.',
+    description: 'Servers use only the Local Repository; deployments wait until it is ready.',
   },
 ]
 
@@ -41,28 +41,25 @@ interface SwitchText {
 
 const SWITCH_TEXT: Record<LocalRepositoryMode, SwitchText> = {
   upstream: {
-    title: 'Fetch deployment artifacts from the upstream sources?',
-    confirmLabel: 'Use the upstream sources',
-    consequence: 'Deployments accepted after this change fetch each artifact from the upstream source its module declares. '
-      + 'Swallow stops synchronizing this repository and keeps what it already holds.',
-    savedTitle: 'Deployments use the upstream sources',
-    savedText: 'Deployments accepted from now on fetch each artifact from the upstream source its module declares.',
+    title: 'Use upstream sources?',
+    confirmLabel: 'Use upstream sources',
+    consequence: 'New deployments fetch from upstream sources. The Local Repository stops syncing but keeps its content.',
+    savedTitle: 'Upstream sources selected',
+    savedText: 'New deployments no longer use the Local Repository.',
   },
   cache: {
-    title: 'Use this local repository as a cache?',
-    confirmLabel: 'Use it as a cache',
-    consequence: 'Deployments accepted after this change fetch from this local repository what it already serves, '
-      + 'and the rest from the upstream source its module declares. Swallow keeps synchronizing it, and deployments do not wait for it.',
-    savedTitle: 'Deployments use the local repository as a cache',
-    savedText: 'Deployments accepted from now on fetch what it serves from it and the rest from the upstream sources.',
+    title: 'Use Cache mode?',
+    confirmLabel: 'Use cache',
+    consequence: 'New deployments can start before content sync finishes if the repository is available. Servers fetch missing content from upstream sources.',
+    savedTitle: 'Cache mode selected',
+    savedText: 'Servers still need access to upstream sources.',
   },
   offline: {
-    title: 'Fetch every deployment artifact from this local repository?',
-    confirmLabel: 'Use only this local repository',
-    consequence: 'Deployments accepted after this change fetch every artifact from this local repository. '
-      + 'Swallow synchronizes it, and deployments are refused until it serves everything they may fetch.',
-    savedTitle: 'Deployments use only the local repository',
-    savedText: 'Deployments are accepted once it serves everything they may fetch.',
+    title: 'Use Offline mode?',
+    confirmLabel: 'Use Offline mode',
+    consequence: 'New deployments use only the Local Repository and are blocked until it is ready. The repository itself still needs upstream access to fetch uncached packages.',
+    savedTitle: 'Offline mode selected',
+    savedText: 'Check repository readiness before deploying.',
   },
 }
 
@@ -159,15 +156,15 @@ export function ArtifactSourceSection({ siteId, repository, onSaved, onConflict 
   return (
     <SectionSurface
       title="Artifact source for deployments"
-      description="Where this Site's deployments fetch the packages, images, and files they install."
+      description="Choose where this Site’s deployments get packages, images, and files."
       className="sw-local-repository-section"
     >
       <Stack gap="3">
         {conflict && (
-          <Alert status="warning" title="This Site's Local Repository changed since the page read it">
+          <Alert status="warning" title="Repository settings changed">
             {conflict.state === 'waiting'
-              ? 'Nothing was saved. Loading the current setting…'
-              : 'Nothing was saved. The choice below is the current one; change it again if you still want to.'}
+              ? 'No changes saved. Loading the current setting…'
+              : 'No changes saved. Review the current setting and try again.'}
           </Alert>
         )}
         <ChoiceCardGroup
@@ -195,10 +192,10 @@ export function ArtifactSourceSection({ siteId, repository, onSaved, onConflict 
         <Stack gap="3">
           <Text>{text?.consequence}</Text>
           <Text color="fg.muted" fontSize="sm">
-            Deployments already accepted keep the source they were accepted with. You can switch back at any time.
+            Accepted deployments keep their source. You can switch back anytime.
           </Text>
           {error && (
-            <Alert status="error" title="The setting could not be saved">
+            <Alert status="error" title="Setting not saved">
               <FailureMessage failure={error} />
             </Alert>
           )}

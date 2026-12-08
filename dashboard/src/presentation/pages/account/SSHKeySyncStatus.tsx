@@ -86,7 +86,7 @@ export function SSHKeySyncStatus({ sshKey, integrationName, variant, following =
           )}
           {entry.state === 'unsupported' && (
             <Text color="fg.muted" fontSize="sm">
-              This provisioner cannot hold SSH keys; authorize the key on its Servers another way.
+              This Provisioner cannot register SSH keys. Authorize the key directly on its Servers.
             </Text>
           )}
         </Stack>

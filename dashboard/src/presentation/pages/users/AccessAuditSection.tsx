@@ -26,7 +26,7 @@ export function AccessAuditSection({ reloadKey }: { reloadKey: number }) {
   return (
     <SectionSurface
       title="Recent access changes"
-      description={`The last ${AUDIT_LIMIT} changes to users, Pool members, and sudo rules, newest first.`}
+      description={`Last ${AUDIT_LIMIT} user, Pool membership, and sudo changes.`}
       flush={audit.status === 'ready' && audit.data.length > 0}
     >
       {audit.status === 'loading' && <LoadingState rows={3} />}

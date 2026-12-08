@@ -30,7 +30,7 @@ test('Change Plans lists each plan with destructive actions, effects, and blocke
   const blocked = page.getByRole('article', { name: 'Change Plan for Platform production-k0s' }).first()
   await expect(blocked.getByRole('group', { name: 'Blockers' })).toContainText('srv-1 is locked in the provisioner')
   await expect(blocked.getByRole('button', { name: 'Approve plan' })).toBeDisabled()
-  await expect(blocked).toContainText('a plan with blockers cannot be approved')
+  await expect(blocked).toContainText('Resolve the blockers first.')
 
   // An applied plan links the Workflow it produced and names who approved it.
   await expect(page.getByText('Recent plans')).toBeVisible()

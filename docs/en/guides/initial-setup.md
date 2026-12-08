@@ -31,7 +31,7 @@ The credential is encrypted with the API credential key and is never returned.
 After creation, check `hasCredential` and the integration sync status. A
 successful reconciliation projects MAAS machines into Servers.
 
-In the Dashboard, **Infrastructure → Integrations → Create integration** registers
+In the Dashboard, **Infrastructure → Integrations → Add integration** registers
 it and then opens the Integration's settings page. Every Integration's settings
 page (its name in the list, or **Edit**) has a tab each for **General** (name,
 endpoint, enabled), **Connection** (timeout, TLS, automatic inspection, and
@@ -43,7 +43,7 @@ Use the tabs according to who owns the value:
 
 - **General** and **Connection** update the Integration that swallow stores.
   Disabling it stops provider reads; connection settings control how swallow
-  reaches it. **Inspect newly enrolled Servers automatically** changes whether
+  reaches it. **Inspect after enrollment** changes whether
   a newly discovered, never-inspected Server starts an inspection Workflow.
 - **Credential** replaces the write-only MAAS API key. Saving another tab does
   not resend or clear it.

@@ -36,11 +36,11 @@ test('the Local repository tab shows the scoped Site\'s readiness, sources, file
 
   await expect(page).toHaveURL('/infrastructure/local-repository?site=site-a')
   await expect(page.getByRole('tab', { name: 'Local repository' })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByText('Deployments are accepted and fetch every artifact from the local repository.')).toBeVisible()
+  await expect(page.getByText('Deployments use only the Local Repository.')).toBeVisible()
   await expect(page.getByText('http://10.170.168.20:8080', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Copy content origin' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Pulp Taipei' })).toHaveAttribute('href', '/infrastructure/integrations/repo-a/general?site=site-a')
-  await expect(page.getByText('Generation 1, converged by the worker')).toBeVisible()
+  await expect(page.getByText('Up to date', { exact: true })).toBeVisible()
 
   // Who declared each source: a module by its id, the user's spec as "User".
   const sources = page.getByRole('table', { name: 'Repository sources' })
@@ -83,14 +83,14 @@ test('a syncing repository says why deployments wait and settles in place', asyn
   // The API's own explanation of what is in the way, not one the dashboard works out.
   await expect(page.getByText(/source grafana is syncing/)).toBeVisible()
   await expect(page.getByText(/image quay\.io\/k0sproject\/kube-proxy:v1\.36\.3-1 is syncing/)).toBeVisible()
-  await expect(page.getByText('Updating every 5 s while it converges')).toBeVisible()
+  await expect(page.getByText('Refreshing status…')).toBeVisible()
 
   // The next read, five seconds later, finds everything ready.
   await expect(sources.getByRole('row', { name: /^grafana/ })).toContainText('Ready', { timeout: 10_000 })
   await expect(kubeProxy).toContainText('Ready')
   await expect(kubeProxy).toContainText('29 MiB')
-  await expect(page.getByText('Deployments are accepted and fetch every artifact from the local repository.')).toBeVisible()
-  await expect(page.getByText('Updating every 5 s while it converges')).toHaveCount(0)
+  await expect(page.getByText('Deployments use only the Local Repository.')).toBeVisible()
+  await expect(page.getByText('Refreshing status…')).toHaveCount(0)
 })
 
 test('a failed source, file, and image show the provider\'s reason as text', async ({ page }) => {
@@ -114,9 +114,9 @@ test('a rejected credential sends the user to the Integration\'s Credential tab'
   await installApiFixtures(page, { localRepository: 'attention' })
   await page.goto('/infrastructure/local-repository?site=site-a')
 
-  await expect(page.getByText('The repository Integration needs attention')).toBeVisible()
+  await expect(page.getByText('Repository Integration needs attention')).toBeVisible()
   await expect(page.getByText(/Pulp refused the Integration's credential \(401 Unauthorized\)/).first()).toBeVisible()
-  await page.getByRole('link', { name: 'Open the Integration settings' }).click()
+  await page.getByRole('link', { name: 'Integration settings' }).click()
   await expect(page).toHaveURL('/infrastructure/integrations/repo-a/credential?site=site-a')
   await expect(page.getByText('Pulp admin password').first()).toBeVisible()
 })
@@ -142,7 +142,7 @@ test('a Site without a Local Repository explains why and registers one from Inte
   await page.goto('/infrastructure/local-repository?site=site-b')
 
   await expect(page.getByText('This Site has no Local Repository')).toBeVisible()
-  await expect(page.getByText(/This Site's deployments fetch each package, image, and file from the upstream source its module declares/)).toBeVisible()
+  await expect(page.getByText('Deployments use upstream sources. Register a Repository Integration to use local content.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Sync now' })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Register a repository' }).click()
@@ -156,7 +156,7 @@ test('a Site without a Local Repository explains why and registers one from Inte
   await dialog.getByLabel(/^Pulp admin password/).fill('fixture-password')
   const origin = dialog.getByRole('textbox', { name: /^Content origin/ })
   await origin.fill('http://10.9.0.5')
-  await expect(dialog.getByText('Use a scheme, host, and port without a path, for example http://10.0.0.5:8080.')).toBeVisible()
+  await expect(dialog.getByText('Use a scheme, host, and port only (e.g. http://10.0.0.5:8080).')).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Create integration' })).toBeDisabled()
   await origin.fill('http://10.9.0.5:8080')
   await dialog.getByRole('button', { name: 'Create integration' }).click()
@@ -171,7 +171,7 @@ test('without a scoped Site the page asks for one and keeps the choice in the UR
   await installApiFixtures(page, { localRepository: 'ready' })
   await page.goto('/infrastructure/local-repository')
 
-  await expect(page.getByText(/^Each Site has its own Local Repository/)).toBeVisible()
+  await expect(page.getByText('Select a Site to view its Local Repository.')).toBeVisible()
   await page.getByRole('combobox', { name: 'Site', exact: true }).click()
   await page.getByRole('option', { name: 'Taipei Lab', exact: true }).click()
   await expect(page).toHaveURL('/infrastructure/local-repository?site=site-a')
@@ -237,13 +237,13 @@ test('Manage user sources adds a deb source and saves the whole list with its ge
 
   const dialog = page.getByRole('dialog', { name: 'Manage user sources' })
   await expect(dialog.getByRole('list', { name: 'Your sources' })).toContainText('ubuntu')
-  await expect(dialog.getByText('Sources declared by modules (5), not editable here')).toBeVisible()
+  await expect(dialog.getByText('Module sources (5) · read-only')).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Save sources' })).toBeDisabled()
 
   // A module's source name with another URL would contradict the module, which the API refuses.
   const name = dialog.getByRole('textbox', { name: /^Name/ })
   await name.fill('docker-ce')
-  await expect(dialog.getByText('A module already declares docker-ce with another format or URL; choose another name.')).toBeVisible()
+  await expect(dialog.getByText('“docker-ce” uses a different format or URL. Choose another name.')).toBeVisible()
 
   await name.fill('ubuntu-ports')
   await dialog.getByRole('textbox', { name: /^URL/ }).fill('http://ports.ubuntu.com/ubuntu-ports')
@@ -267,7 +267,7 @@ test('Manage user sources adds a deb source and saves the whole list with its ge
   const row = page.getByRole('table', { name: 'Repository sources' }).getByRole('row', { name: /^ubuntu-ports/ })
   await expect(row).toContainText('Pending')
   await expect(row).toContainText('User')
-  await expect(page.getByText('Generation 2 saved, not converged by the worker yet')).toBeVisible()
+  await expect(page.getByText('Saved; awaiting sync')).toBeVisible()
   await expect(row).toContainText('Ready', { timeout: 10_000 })
 })
 
@@ -280,8 +280,8 @@ test('a stale generation reloads the sources and asks for the change again inste
 
   await dialog.getByRole('button', { name: 'Remove source ubuntu' }).click()
   await dialog.getByRole('button', { name: 'Save sources' }).click()
-  await expect(dialog.getByText("This Site's Local Repository changed since you opened this dialog")).toBeVisible()
-  await expect(dialog.getByText('Nothing was saved. The list now shows the current sources; make your change again.')).toBeVisible()
+  await expect(dialog.getByText('User sources changed')).toBeVisible()
+  await expect(dialog.getByText('No changes saved. Review the current sources and try again.')).toBeVisible()
   // Another admin's `ports` source arrived with the newer generation; the removal was not applied.
   const current = dialog.getByRole('list', { name: 'Your sources' })
   await expect(current).toContainText('ubuntu')
@@ -309,8 +309,8 @@ test('switching deployments to the upstream sources asks first and writes the wh
 
   // Cancelling leaves the stored choice and writes nothing.
   await setting.getByText('Upstream sources', { exact: true }).click()
-  const confirm = page.getByRole('alertdialog', { name: 'Fetch deployment artifacts from the upstream sources?' })
-  await expect(confirm).toContainText('Swallow stops synchronizing this repository and keeps what it already holds.')
+  const confirm = page.getByRole('alertdialog', { name: 'Use upstream sources?' })
+  await expect(confirm).toContainText('The Local Repository stops syncing but keeps its content.')
   await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused()
   await confirm.getByRole('button', { name: 'Cancel' }).click()
   await expect(confirm).toHaveCount(0)
@@ -318,15 +318,15 @@ test('switching deployments to the upstream sources asks first and writes the wh
   expect(writes).toEqual([])
 
   await setting.getByText('Upstream sources', { exact: true }).click()
-  await confirm.getByRole('button', { name: 'Use the upstream sources' }).click()
-  await expect(page.getByText('Deployments use the upstream sources', { exact: true })).toBeVisible()
+  await confirm.getByRole('button', { name: 'Use upstream sources' }).click()
+  await expect(page.getByText('Upstream sources selected', { exact: true })).toBeVisible()
   expect(writes).toEqual([{ generation: 1, mode: 'upstream', sources: [ubuntuSource] }])
 
   // The page now reads as a Site that fetches from the upstreams, not as a failed repository.
   await expect(upstream).toBeChecked()
-  await expect(page.getByText('Deployments fetch each artifact from the upstream source its module declares.')).toBeVisible()
+  await expect(page.getByText('Deployments bypass the Local Repository.')).toBeVisible()
   await expect(page.getByText('Not synchronizing', { exact: true })).toBeVisible()
-  await expect(page.getByText('Generation 2 saved, synchronized once deployments use this repository')).toBeVisible()
+  await expect(page.getByText('Saved; sync starts when deployments use this repository')).toBeVisible()
   await expect(page.getByText('Not ready', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Sync now' })).toHaveCount(0)
 })
@@ -336,13 +336,13 @@ test('a Site that fetches from the upstream sources reads the last observation w
   await page.goto('/infrastructure/local-repository?site=site-a')
 
   await expect(page.getByRole('radio', { name: /^Upstream sources/ })).toBeChecked()
-  await expect(page.getByText('Deployments fetch each artifact from the upstream source its module declares.')).toBeVisible()
-  await expect(page.getByText('The repository is not synchronized while deployments use the upstream sources; what it already holds is kept.')).toBeVisible()
+  await expect(page.getByText('Deployments bypass the Local Repository.')).toBeVisible()
+  await expect(page.getByText('Existing content stays available.')).toBeVisible()
   await expect(page.getByText('Not ready', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Sync failed', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Sync now' })).toHaveCount(0)
   // Nothing converges, so the page does not poll.
-  await expect(page.getByText('Updating every 5 s while it converges')).toHaveCount(0)
+  await expect(page.getByText('Refreshing status…')).toHaveCount(0)
 
   // Items keep their last observed state, as facts rather than as work in progress or failures.
   const sources = page.getByRole('table', { name: 'Repository sources' })
@@ -369,23 +369,23 @@ test('switching deployments to only the local repository starts its synchronizat
 
   const setting = page.getByRole('radiogroup', { name: 'Artifact source for deployments' })
   await setting.getByText('Offline', { exact: true }).click()
-  const confirm = page.getByRole('alertdialog', { name: 'Fetch every deployment artifact from this local repository?' })
-  await expect(confirm).toContainText('Swallow synchronizes it, and deployments are refused until it serves everything they may fetch.')
-  await expect(confirm).toContainText('Deployments already accepted keep the source they were accepted with.')
-  await confirm.getByRole('button', { name: 'Use only this local repository' }).click()
+  const confirm = page.getByRole('alertdialog', { name: 'Use Offline mode?' })
+  await expect(confirm).toContainText('New deployments use only the Local Repository and are blocked until it is ready.')
+  await expect(confirm).toContainText('Accepted deployments keep their source.')
+  await confirm.getByRole('button', { name: 'Use Offline mode' }).click()
 
-  await expect(page.getByText('Deployments use only the local repository', { exact: true })).toBeVisible()
+  await expect(page.getByText('Offline mode selected', { exact: true })).toBeVisible()
   expect(writes).toEqual([{ generation: 1, mode: 'offline', sources: [ubuntuSource] }])
   await expect(setting.getByRole('radio', { name: /^Offline/ })).toBeChecked()
   // Readiness reads as today again: not ready yet, the polling cue, and the items in progress.
   await expect(page.getByText('Not ready', { exact: true })).toBeVisible()
-  await expect(page.getByText('Updating every 5 s while it converges')).toBeVisible()
+  await expect(page.getByText('Refreshing status…')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Sync now' })).toBeVisible()
   const sources = page.getByRole('table', { name: 'Repository sources' })
   await expect(sources.getByRole('row', { name: /^grafana/ })).toContainText('Syncing')
   await expect(sources.getByRole('row', { name: /^docker-ce/ })).toContainText('Failed')
   // Until the worker judges the new generation, its earlier `not_serving` judgement reads as waiting.
-  await expect(page.getByText('The worker has not checked the repository since deployments started using it; it synchronizes it shortly.')).toBeVisible()
+  await expect(page.getByText('Waiting for the first check with the new settings.')).toBeVisible()
   await expect(page.getByText(/its mode is upstream/)).toHaveCount(0)
   // Then the API's own explanation of what is in the way.
   await expect(page.getByText(/source docker-ce failed: 404 Not Found; source docker\.io is pending/)).toBeVisible({ timeout: 10_000 })
@@ -398,16 +398,16 @@ test('the setting refuses to overwrite a spec someone else changed and shows the
 
   const setting = page.getByRole('radiogroup', { name: 'Artifact source for deployments' })
   await setting.getByText('Upstream sources', { exact: true }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Use the upstream sources' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Use upstream sources' }).click()
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
-  await expect(page.getByText("This Site's Local Repository changed since the page read it")).toBeVisible()
-  await expect(page.getByText('Nothing was saved. The choice below is the current one; change it again if you still want to.')).toBeVisible()
+  await expect(page.getByText('Repository settings changed')).toBeVisible()
+  await expect(page.getByText('No changes saved. Review the current setting and try again.')).toBeVisible()
   await expect(setting.getByRole('radio', { name: /^Offline/ })).toBeChecked()
 
   // The next attempt is made on the newer generation, with the other admin's sources kept.
   await setting.getByText('Upstream sources', { exact: true }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Use the upstream sources' }).click()
-  await expect(page.getByText('Deployments use the upstream sources', { exact: true })).toBeVisible()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Use upstream sources' }).click()
+  await expect(page.getByText('Upstream sources selected', { exact: true })).toBeVisible()
   expect(writes.map((body) => [body.generation, body.mode])).toEqual([[1, 'upstream'], [2, 'upstream']])
   expect(writes[1].sources).toEqual([
     ubuntuSource,
@@ -425,7 +425,7 @@ test('Manage user sources keeps where deployments fetch artifacts', async ({ pag
   await dialog.getByRole('button', { name: 'Remove source ubuntu' }).click()
   await dialog.getByRole('button', { name: 'Save sources' }).click()
   await expect(page.getByText('User sources saved')).toBeVisible()
-  await expect(page.getByText("The worker syncs new sources once this Site's deployments use the local repository.")).toBeVisible()
+  await expect(page.getByText('Sync starts when deployments use the Local Repository.', { exact: true })).toBeVisible()
   expect(writes).toEqual([{ generation: 1, mode: 'upstream', sources: [] }])
   await expect(page.getByRole('radio', { name: /^Upstream sources/ })).toBeChecked()
 })
@@ -437,11 +437,11 @@ test('switching deployments to the cache accepts them at once while the reposito
 
   const setting = page.getByRole('radiogroup', { name: 'Artifact source for deployments' })
   await setting.getByText('Cache', { exact: true }).click()
-  const confirm = page.getByRole('alertdialog', { name: 'Use this local repository as a cache?' })
-  await expect(confirm).toContainText('fetch from this local repository what it already serves, and the rest from the upstream source its module declares.')
-  await confirm.getByRole('button', { name: 'Use it as a cache' }).click()
+  const confirm = page.getByRole('alertdialog', { name: 'Use Cache mode?' })
+  await expect(confirm).toContainText('Servers fetch missing content from upstream sources.')
+  await confirm.getByRole('button', { name: 'Use cache' }).click()
 
-  await expect(page.getByText('Deployments use the local repository as a cache', { exact: true })).toBeVisible()
+  await expect(page.getByText('Cache mode selected', { exact: true })).toBeVisible()
   expect(writes).toEqual([{ generation: 1, mode: 'cache', sources: [ubuntuSource] }])
   await expect(setting.getByRole('radio', { name: /^Cache/ })).toBeChecked()
   // The repository converges again, but deployments do not wait for it.
@@ -449,9 +449,9 @@ test('switching deployments to the cache accepts them at once while the reposito
   await expect(page.getByText('Not ready', { exact: true })).toHaveCount(0)
   // The failed docker-ce archive, the pending docker.io cache, the syncing grafana archive, and the
   // pending k0s binary are not served yet.
-  await expect(page.getByText(/^Deployments are accepted\. 4 sources or files are not served yet/)).toBeVisible()
+  await expect(page.getByText('4 sources or files are still fetched from upstream.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Sync now' })).toBeVisible()
-  await expect(page.getByText('Updating every 5 s while it converges')).toBeVisible()
+  await expect(page.getByText('Refreshing status…')).toBeVisible()
 })
 
 test('in cache mode a source whose resync runs reads as still serving its last sync', async ({ page }) => {
@@ -459,7 +459,7 @@ test('in cache mode a source whose resync runs reads as still serving its last s
   await page.goto('/infrastructure/local-repository?site=site-a')
 
   await expect(page.getByRole('radio', { name: /^Cache/ })).toBeChecked()
-  await expect(page.getByText(/^Deployments are accepted\. 3 sources or files are not served yet/)).toBeVisible()
+  await expect(page.getByText('3 sources or files are still fetched from upstream.')).toBeVisible()
   const sources = page.getByRole('table', { name: 'Repository sources' })
   const dockerCe = sources.getByRole('row', { name: /^docker-ce/ })
   await expect(dockerCe).toContainText('Syncing')

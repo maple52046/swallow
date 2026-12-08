@@ -87,7 +87,7 @@ export function UsersPage() {
     <div className="console-page">
       <PageHeader
         title="Users"
-        subtitle="People who sign in to Swallow. A username is also the person's Linux login on the Servers of their Pools."
+        subtitle="Usernames also serve as Linux logins on Pool Servers."
         actions={createAction}
       />
 
@@ -96,13 +96,13 @@ export function UsersPage() {
       {state.status === 'ready' && (
         <SectionSurface
           title="Accounts"
-          description="Admins administer Swallow and have sudo on every Server. Users reach Servers only through the Pools an owner adds them to."
+          description="Admins have sudo on every Server. Users need Pool Memberships for Server access."
           flush={state.accounts.length > 0}
         >
           {state.accounts.length === 0 ? (
             <EmptyState
               title="No users"
-              message="Create a user for each person who should sign in."
+              message="Create an account to grant sign-in access."
               action={{ label: 'Create user', onClick: () => setDialog({ kind: 'create' }) }}
             />
           ) : (

@@ -526,8 +526,8 @@ test.describe('dashboard visual review', () => {
       }
       // The owner's add-member dialog opened from the Pools page, with the accounts it may pick.
       if (visualCase.name === 'pools-owner-add-member') {
-        await page.getByRole('button', { name: 'Add a member to research' }).first().click()
-        const dialog = page.getByRole('dialog', { name: 'Add a member to research' })
+        await page.getByRole('button', { name: 'Add member to research' }).first().click()
+        const dialog = page.getByRole('dialog', { name: 'Add member to research' })
         await expect(dialog.getByRole('group', { name: 'Matching accounts' })).toBeVisible()
         await capture(page, testInfo, `${visualCase.name}-dialog`, false)
       }
@@ -1417,13 +1417,13 @@ test.describe('Integration settings visual review', () => {
 
     await page.goto('/infrastructure/integrations/maas-a/http-proxy?site=site-a')
     const proxy = page.getByRole('region', { name: 'HTTP proxy' })
-    await expect(proxy.getByRole('status')).toContainText('MAAS reports: External (http://10.140.168.20:18080).')
+    await expect(proxy.getByRole('status')).toContainText('Current proxy: External (http://10.140.168.20:18080).')
     await prepareCapture(page, appearance)
     if (mobile) await expectNoHorizontalOverflow(page)
     await capture(page, testInfo, 'integration-settings-http-proxy', false)
     await chooseOption(page, 'Proxy mode', 'Peer')
     await proxy.getByRole('textbox', { name: /^Proxy URL/ }).fill('http://user:secret@squid.example:3128')
-    await expect(proxy.getByText('Leave the user and password out; the URL is readable back.')).toBeVisible()
+    await expect(proxy.getByText('Leave credentials out; the URL is visible after saving.')).toBeVisible()
     await capture(page, testInfo, 'integration-settings-http-proxy-invalid', false)
 
     await page.goto('/infrastructure/integrations/maas-a/subnet-dns?site=site-a')
@@ -1444,7 +1444,7 @@ test.describe('Integration settings visual review', () => {
     await installApiFixtures(page)
     await setAppearance(page, appearance)
     await page.goto('/infrastructure/integrations?site=site-a')
-    await page.locator('.sw-page-header').getByRole('button', { name: 'Create integration' }).click()
+    await page.locator('.sw-page-header').getByRole('button', { name: 'Add integration' }).click()
     await expect(page.getByRole('dialog', { name: 'Create integration' })).toBeVisible()
     await prepareCapture(page, appearance)
     await capture(page, testInfo, 'integration-create-dialog', false)
@@ -2390,7 +2390,7 @@ const localRepositoryVisualCases: readonly LocalRepositoryVisualCase[] = [
   // Every source and file ready, with the first page of OS packages in the content browser.
   { name: 'local-repository-ready', scenario: 'ready', path: '/infrastructure/local-repository?site=site-a', rendered: 'Showing 1–25 of 44 OS packages' },
   // Spinners on the syncing and pending rows, the API's not-ready message, and the polling cue.
-  { name: 'local-repository-syncing', scenario: 'syncing', path: '/infrastructure/local-repository?site=site-a', rendered: 'Updating every 5 s while it converges' },
+  { name: 'local-repository-syncing', scenario: 'syncing', path: '/infrastructure/local-repository?site=site-a', rendered: 'Refreshing status…' },
   // A failed archive and a checksum mismatch, each with the provider's reason as text.
   { name: 'local-repository-failed', scenario: 'failed', path: '/infrastructure/local-repository?site=site-a', rendered: /checksum mismatch/ },
   // Deployments fetch from the upstreams: the setting, a summary that is not a failure, and the
@@ -2398,7 +2398,7 @@ const localRepositoryVisualCases: readonly LocalRepositoryVisualCase[] = [
   { name: 'local-repository-upstream', scenario: 'upstream', path: '/infrastructure/local-repository?site=site-a', rendered: 'Not synchronizing' },
   // Cache mode: deployments accepted while items still sync, with the count of what is not served
   // yet and a resyncing source that still serves its last sync.
-  { name: 'local-repository-cache', scenario: 'cache', path: '/infrastructure/local-repository?site=site-a', rendered: /3 sources or files are not served yet/ },
+  { name: 'local-repository-cache', scenario: 'cache', path: '/infrastructure/local-repository?site=site-a', rendered: '3 sources or files are still fetched from upstream.' },
   // site-b has no repository Integration: the explanation and the way to register one.
   { name: 'local-repository-empty', scenario: 'ready', path: '/infrastructure/local-repository?site=site-b', rendered: 'This Site has no Local Repository' },
   // The content browser's last page, reached through the URL-owned page.
@@ -2448,13 +2448,13 @@ test.describe('Local repository visual review', () => {
     await page.goto('/infrastructure/local-repository?site=site-a')
     await page.getByRole('button', { name: 'Manage user sources' }).click()
     const dialog = page.getByRole('dialog', { name: 'Manage user sources' })
-    await dialog.getByText('Sources declared by modules (5), not editable here').click()
+    await dialog.getByText('Module sources (5) · read-only').click()
     await dialog.getByRole('textbox', { name: /^Name/ }).fill('ubuntu-ports')
     await dialog.getByRole('textbox', { name: /^URL/ }).fill('http://ports.ubuntu.com/ubuntu-ports')
     await dialog.getByRole('textbox', { name: /^Suites/ }).fill('noble noble')
     await expect(dialog.getByText('List each suite once.')).toBeVisible()
     await prepareCapture(page, appearance, async () => {
-      await expect(dialog.getByRole('list', { name: 'Sources declared by modules' })).toBeVisible()
+      await expect(dialog.getByRole('list', { name: 'Read-only module sources' })).toBeVisible()
     })
     await capture(page, testInfo, 'local-repository-user-sources-dialog', false)
   })
@@ -2465,9 +2465,9 @@ test.describe('Local repository visual review', () => {
     await setAppearance(page, appearance)
     await page.goto('/infrastructure/local-repository?site=site-a')
     await page.getByRole('radiogroup', { name: 'Artifact source for deployments' }).getByText('Cache', { exact: true }).click()
-    const dialog = page.getByRole('alertdialog', { name: 'Use this local repository as a cache?' })
+    const dialog = page.getByRole('alertdialog', { name: 'Use Cache mode?' })
     await prepareCapture(page, appearance, async () => {
-      await expect(dialog.getByRole('button', { name: 'Use it as a cache' })).toBeVisible()
+      await expect(dialog.getByRole('button', { name: 'Use cache' })).toBeVisible()
     })
     await capture(page, testInfo, 'local-repository-artifact-source-dialog', false)
   })

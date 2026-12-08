@@ -49,7 +49,7 @@ export function LocalRepositoryPage() {
       {!loading && sites.length === 0 && (
         <EmptyState
           title="No Sites yet"
-          message="A Local Repository belongs to a Site. Create a Site, then register its repository Integration."
+          message="Create a Site, then register its Repository Integration."
           action={{ label: 'Go to Sites', onClick: () => navigate(scopedHref('/infrastructure/sites')) }}
         />
       )}
@@ -68,7 +68,7 @@ export function LocalRepositoryPage() {
           </DataToolbar>
           <EmptyState
             title="Choose a Site"
-            message="Each Site has its own Local Repository. Choose a Site here or in the Site scope menu to see its sources, sync state, and content."
+            message="Select a Site to view its Local Repository."
           />
         </>
       )}
@@ -113,7 +113,7 @@ function LocalRepositoryWorkspace({ siteId }: { siteId: string }) {
       showToast({
         tone: 'success',
         title: 'Sync requested',
-        description: 'The worker converges the Local Repository now; the states here update as it observes them.',
+        description: 'Status updates here as the repository syncs.',
       })
     } catch (caught) {
       showToast({ tone: 'error', title: 'Sync could not be requested', description: failureText(failureOf(caught, 'The sync request failed.')) })
@@ -129,8 +129,8 @@ function LocalRepositoryWorkspace({ siteId }: { siteId: string }) {
       tone: 'success',
       title: 'User sources saved',
       description: modeConverges(saved.spec.mode)
-        ? 'New sources read Pending until the worker syncs them.'
-        : "The worker syncs new sources once this Site's deployments use the local repository.",
+        ? 'New sources stay Pending until synced.'
+        : 'Sync starts when deployments use the Local Repository.',
     })
   }
 
@@ -156,7 +156,7 @@ function LocalRepositoryWorkspace({ siteId }: { siteId: string }) {
         <EmptyState
           icon={<DatabaseZap />}
           title="This Site has no Local Repository"
-          message="This Site's deployments fetch each package, image, and file from the upstream source its module declares. Register a Repository integration (Pulp) for this Site on the Integrations page to give it one."
+          message="Deployments use upstream sources. Register a Repository Integration to use local content."
           action={{ label: 'Register a repository', onClick: registerRepository }}
         />
       )}

@@ -56,7 +56,7 @@ export function DirectorySection() {
   return (
     <SectionSurface
       title="Directory"
-      description="Accounts, groups, SSH keys, and sudo rules the Servers read through their directory client."
+      description="Accounts, groups, SSH keys, and sudo rules available to Servers."
       actions={action}
     >
       {directory.status === 'loading' && <LoadingState rows={3} />}
@@ -74,7 +74,7 @@ export function DirectorySection() {
             <DirectoryDetails status={directory.data} />
           ) : (
             <Text color="fg.muted">
-              This installation has no Directory. Users can sign in to Swallow, but only admins&apos; SSH keys reach the Servers.
+              Users can sign in to Swallow, but only admins&apos; SSH keys reach Servers.
             </Text>
           )}
         </Stack>
@@ -89,7 +89,7 @@ function DirectoryDetails({ status }: { status: DirectoryStatus }) {
     <DescriptionList
       items={[
         { label: 'Status', value: <ConvergenceStatus conditions={status.conditions} generation={0} /> },
-        { label: 'Servers connect to', value: <Text as="span" className="sw-mono">{status.hostUrl}</Text> },
+        { label: 'Directory URL', value: <Text as="span" className="sw-mono">{status.hostUrl}</Text> },
         { label: 'Base DN', value: <Text as="span" className="sw-mono">{status.baseDn}</Text> },
         { label: 'Last applied', value: status.lastAppliedAt ? formatDateTime(status.lastAppliedAt) : 'Not applied yet' },
         { label: 'Contents', value: `${status.users} users, ${status.groups} groups, ${status.sudoRules} sudo rules, ${status.hosts} hosts` },

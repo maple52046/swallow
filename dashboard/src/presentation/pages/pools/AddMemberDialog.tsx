@@ -118,8 +118,8 @@ export function AddMemberDialog({ poolId, poolName, policy, onClose, onAdded }: 
       open
       onClose={close}
       closeOnInteractOutside={!submitting}
-      title={`Add a member to ${poolName}`}
-      description="Add a person who already has a Swallow account. An admin creates accounts."
+      title={`Add member to ${poolName}`}
+      description="Choose an existing account or ask an admin to create one."
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -157,7 +157,7 @@ export function AddMemberDialog({ poolId, poolName, policy, onClose, onAdded }: 
           />
           {candidates && candidates.items.length === 0 && (
             <Field.HelperText>
-              {candidates.query ? `No account that is not already a member matches “${candidates.query}”.` : 'Every account is already a member of this Pool.'}
+              {candidates.query ? `No eligible accounts match “${candidates.query}”.` : 'All accounts are already members.'}
             </Field.HelperText>
           )}
         </Field.Root>
@@ -217,7 +217,7 @@ export function AddMemberDialog({ poolId, poolName, policy, onClose, onAdded }: 
           />
         </Field.Root>
         <Text color="fg.muted" fontSize="sm">
-          The person can log in to this Pool&apos;s Servers with their SSH keys within a minute.
+          SSH access to the Pool&apos;s Servers starts within a minute.
         </Text>
       </Stack>
     </Modal>

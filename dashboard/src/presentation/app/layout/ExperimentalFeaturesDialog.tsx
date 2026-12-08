@@ -10,15 +10,15 @@ import { useExperimentalFeatures } from '@/presentation/contexts/ExperimentalFea
 const FEATURE_COPY: Readonly<Record<ExperimentalFeature, { label: string; description: string }>> = {
   alerts: {
     label: 'Alerts',
-    description: 'Alertmanager alerts and acknowledging them on Monitoring, and the Alerts card and alert items on Overview.',
+    description: 'View alerts on Overview and manage them in Monitoring.',
   },
   osImageUpload: {
     label: 'OS image upload',
-    description: 'Uploading a custom OS image from OS images.',
+    description: 'Upload a custom OS Image.',
   },
   virtualMachines: {
     label: 'Virtual machines',
-    description: 'Enrolling libvirt virtual machines by name from Add servers, and Boot Media through a virtual machine’s hypervisor.',
+    description: 'Enroll libvirt VMs by name and manage their Boot Media.',
   },
 }
 
@@ -45,10 +45,10 @@ export function ExperimentalFeaturesDialog({ open, onClose }: ExperimentalFeatur
       open={open}
       onClose={onClose}
       title="Experimental features"
-      description="Development builds only. Release builds hide these features and offer no switches."
+      description="Available only in development builds."
       footer={
         <>
-          <Button variant="ghost" onClick={reset}>Reset to defaults</Button>
+          <Button variant="ghost" onClick={reset}>Restore defaults</Button>
           <Button colorPalette="brand" onClick={onClose}>Done</Button>
         </>
       }

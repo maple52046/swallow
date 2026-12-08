@@ -52,17 +52,17 @@ function requestedCreateRole(state: unknown): CreatableIntegrationRole | null {
 }
 
 /**
- * One-line explanation of an Integration's credential status, naming the provider-specific secret
- * and what its absence means, so the "Configured / Missing" badge is never an unexplained state.
+ * Adds the replacement or access rule to the "Configured / Missing" badge. A required
+ * credential is named so an admin knows what to supply.
  */
 function credentialHint(integration: Integration): string {
   const guidance = credentialGuidance(integration.providerKind)
   if (integration.hasCredential) {
-    return `${guidance.term} is stored. It is write-only — Swallow never shows it again.`
+    return 'Replaceable; hidden after saving'
   }
   return guidance.optional
-    ? `No ${guidance.term} set. Optional for this provider — leave empty for anonymous access.`
-    : `No ${guidance.term} set. This integration cannot be used until you set one.`
+    ? 'Anonymous access allowed'
+    : `${guidance.term} required to connect`
 }
 
 /**
@@ -164,7 +164,7 @@ export function IntegrationsPage() {
         actions={
           <Button colorPalette="brand" onClick={() => setCreating({})} disabled={sites.length === 0}>
             <Plus size={16} />
-            Create integration
+            Add integration
           </Button>
         }
       />
@@ -192,7 +192,7 @@ export function IntegrationsPage() {
         <EmptyState
           title="No integrations"
           message={query || kind ? 'No results match these filters.' : 'Connect a provider to a site.'}
-          action={!query && !kind && sites.length > 0 ? { label: 'Create integration', onClick: () => setCreating({}) } : undefined}
+          action={!query && !kind && sites.length > 0 ? { label: 'Add integration', onClick: () => setCreating({}) } : undefined}
         />
       )}
       {state.status === 'ready' && filtered.length > 0 && (

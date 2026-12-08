@@ -38,7 +38,7 @@ test('a MAAS provisioner opens on General with its five tabs, and each tab has i
 
   await page.getByRole('tab', { name: 'Connection' }).click()
   await expect(page).toHaveURL('/infrastructure/integrations/maas-a/connection?site=site-a')
-  await expect(page.getByText('Inspect newly enrolled Servers automatically')).toBeVisible()
+  await expect(page.getByText('Inspect after enrollment')).toBeVisible()
 
   // The breadcrumb returns to the list with the Site scope kept.
   await page.getByRole('link', { name: 'Integrations' }).click()
@@ -95,7 +95,7 @@ test('other Integrations have no MAAS tabs, and an unknown id says so', async ({
   await expect(page.getByRole('tablist', { name: 'Integration settings' }).getByRole('tab')).toHaveText(['General', 'Connection', 'Credential'])
   await page.getByRole('tab', { name: 'Connection' }).click()
   await expect(page.getByRole('textbox', { name: 'Alertmanager URL' })).toBeVisible()
-  await expect(page.getByText('Inspect newly enrolled Servers automatically')).toHaveCount(0)
+  await expect(page.getByText('Inspect after enrollment')).toHaveCount(0)
 
   await page.goto('/infrastructure/integrations/missing/general?site=site-a')
   await expect(page.getByText('Integration not found')).toBeVisible()

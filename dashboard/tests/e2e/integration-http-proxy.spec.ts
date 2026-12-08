@@ -27,7 +27,7 @@ test('an External proxy is saved from the Integration and settles once MAAS hold
   await expect(page).toHaveURL('/infrastructure/integrations/maas-a/http-proxy?site=site-a')
   const proxy = page.getByRole('region', { name: 'HTTP proxy' })
   await expect(proxy.getByRole('status')).toContainText('In sync')
-  await expect(proxy.getByRole('status')).toContainText('MAAS reports: MAAS built-in.')
+  await expect(proxy.getByRole('status')).toContainText('Current proxy: MAAS built-in.')
 
   await proxy.getByRole('combobox', { name: 'Proxy mode' }).click()
   await page.getByRole('option', { name: 'External', exact: true }).click()
@@ -49,7 +49,7 @@ test('an External proxy is saved from the Integration and settles once MAAS hold
   await expect(proxy.getByRole('status')).toContainText('Applying')
   await expect(urlField).toHaveValue('http://10.140.168.20:18080')
   await expect(proxy.getByRole('status')).toContainText('In sync', { timeout: 10_000 })
-  await expect(proxy.getByRole('status')).toContainText('MAAS reports: External (http://10.140.168.20:18080).')
+  await expect(proxy.getByRole('status')).toContainText('Current proxy: External (http://10.140.168.20:18080).')
   expect(writes).toEqual([{ integrationId: 'maas-a', body: { mode: 'external', httpProxy: 'http://10.140.168.20:18080/' } }])
 
   // Reopening the tab reads the stored setting rather than remembering the form.
@@ -78,7 +78,7 @@ test('turning the proxy off sends no URL and shows why MAAS refused to apply it'
 
   const proxy = page.getByRole('region', { name: 'HTTP proxy' })
   await expect(proxy.getByRole('combobox', { name: 'Proxy mode' })).toHaveText('Peer')
-  await expect(proxy.getByRole('status')).toContainText('MAAS reports: Peer (http://squid.example:3128).')
+  await expect(proxy.getByRole('status')).toContainText('Current proxy: Peer (http://squid.example:3128).')
 
   await proxy.getByRole('combobox', { name: 'Proxy mode' }).click()
   await page.getByRole('option', { name: "Don't use a proxy", exact: true }).click()
@@ -89,6 +89,6 @@ test('turning the proxy off sends no URL and shows why MAAS refused to apply it'
   await expect(page.getByText('HTTP proxy saved')).toBeVisible()
   await expect(proxy.getByRole('status')).toContainText('Needs attention', { timeout: 10_000 })
   await expect(proxy.getByText(/its MAAS account must be an administrator/)).toBeVisible()
-  await expect(proxy.getByRole('status')).toContainText('MAAS reports: Peer (http://squid.example:3128).')
+  await expect(proxy.getByRole('status')).toContainText('Current proxy: Peer (http://squid.example:3128).')
   expect(writes).toEqual([{ mode: 'none', httpProxy: '' }])
 })

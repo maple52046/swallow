@@ -82,7 +82,7 @@ export function ApiKeysPage() {
     <div className="console-page">
       <PageHeader
         title="API keys"
-        subtitle="Keys that let scripts, CI, and the CLI call Swallow as you without a password."
+        subtitle="Access Swallow from scripts, CI, or the CLI."
         actions={createAction}
       />
 
@@ -91,13 +91,13 @@ export function ApiKeysPage() {
       {state.status === 'ready' && (
         <SectionSurface
           title="Your API keys"
-          description="A key acts with your permissions until it expires or you delete it. Its secret was shown once, at creation."
+          description="Keys use your permissions until they expire or you delete them."
           flush={state.keys.length > 0}
         >
           {state.keys.length === 0 ? (
             <EmptyState
               title="No API keys"
-              message="Create a key for the CLI or a CI job. Signing in with your password keeps working too."
+              message="Create a key for password-free access."
               action={{ label: 'Create API key', onClick: () => setDialog({ kind: 'create' }) }}
             />
           ) : (

@@ -38,8 +38,8 @@ export function ProvisionerSubnetDnsSection({ integration }: ProvisionerSubnetDn
       integration={integration}
       id="integration-subnet-dns"
       title="Subnet DNS"
-      description="The DNS servers MAAS gives machines deployed with an Automatic or Static address on each subnet; DHCP deployments use the DHCP server's. swallow keeps them and applies them to MAAS; they are not saved with this Integration's connection."
-      credentialNeededFor="reads and applies subnet DNS"
+      description="DNS for Automatic and Static deployments; DHCP deployments use DNS from DHCP."
+      credentialNeededFor="view or change subnet DNS"
     >
       <LiveSubnets integrationId={integration.id} />
     </ProvisionerLiveSettingSection>
@@ -63,12 +63,12 @@ function LiveSubnets({ integrationId }: { integrationId: string }) {
     <AsyncSection
       state={subnets}
       loadingRows={3}
-      unavailableTitle="Subnet DNS settings are unavailable"
-      unavailableHint="Return to the Integrations list and refresh it."
+      unavailableTitle="Subnet DNS unavailable"
+      unavailableHint="Refresh the Integrations list."
     >
       {(list) => {
         if (list.length === 0) {
-          return <EmptyState title="No subnets" message="MAAS reports no subnets for this provisioner yet." />
+          return <EmptyState title="No subnets" message="Check the Provisioner’s network settings." />
         }
         const configured = (subnet: ProvisionerSubnet) => subnet.spec.dnsServers.length > 0 || subnet.status.dnsServers.length > 0
         const primary = list.filter((subnet) => subnet.attached || configured(subnet))
@@ -83,16 +83,14 @@ function LiveSubnets({ integrationId }: { integrationId: string }) {
               </ul>
             ) : (
               <Text fontSize="sm" color="fg.muted">
-                No MAAS controller, MAAS DHCP, boot interface, or hardware NIC is on any subnet yet.
+                No subnets are attached to deployment infrastructure yet.
               </Text>
             )}
             {other.length > 0 && (
               <details className="sw-subnet-dns-other">
                 <summary>Other subnets ({other.length})</summary>
                 <Text fontSize="sm" color="fg.muted">
-                  Networks MAAS recorded from the hosts it knows — container, Kubernetes, or VM bridges, or
-                  networks nothing is on any more. No MAAS controller, MAAS DHCP, boot interface, or hardware NIC
-                  is on them, so deployments do not use them.
+                  Deployments do not use these subnets.
                 </Text>
                 <ul className="sw-subnet-dns-list" aria-label="Other subnets">
                   {other.map((subnet) => (
@@ -148,7 +146,7 @@ function SubnetDnsRow({ integrationId, subnet }: { integrationId: string; subnet
       showToast({
         tone: 'success',
         title: `DNS saved for ${result.cidr}`,
-        description: 'swallow applies it to MAAS shortly; Automatic and Static deployments MAAS starts afterwards use it.',
+        description: 'New Automatic and Static deployments use these DNS servers once applied.',
       })
     } catch (caught) {
       setError(failureOf(caught, 'The DNS servers could not be saved.'))
@@ -157,7 +155,7 @@ function SubnetDnsRow({ integrationId, subnet }: { integrationId: string; subnet
     }
   }
 
-  const observedSummary = saved.status.dnsServers.length > 0 ? formatDnsServerList(saved.status.dnsServers) : 'its own DNS (none set)'
+  const observedSummary = saved.status.dnsServers.length > 0 ? formatDnsServerList(saved.status.dnsServers) : 'Provisioner default'
 
   return (
     <li className="sw-subnet-dns-row">
@@ -167,7 +165,7 @@ function SubnetDnsRow({ integrationId, subnet }: { integrationId: string; subnet
         </Text>
         {name && <Text fontSize="sm">{name}</Text>}
         <Text fontSize="sm" color="fg.muted">
-          {subnet.provisionerDhcp ? 'DHCP: MAAS' : 'DHCP: not MAAS (site DHCP, if any)'}
+          {subnet.provisionerDhcp ? 'DHCP: Provisioner' : 'DHCP: Site, if configured'}
           {subnet.gatewayAddress ? ` · Gateway ${subnet.gatewayAddress}` : ''}
         </Text>
       </Stack>
@@ -182,12 +180,12 @@ function SubnetDnsRow({ integrationId, subnet }: { integrationId: string; subnet
           {/* The rule sits above the field so an error below it never hides the instructions; as a
               helper text it is still announced with the input. */}
           <Field.HelperText mt="0" mb="1">
-            IP addresses in order, separated by commas or spaces; at most 8. Empty uses the MAAS DNS.
+            Up to 8 IP addresses, comma- or space-separated; blank uses the Provisioner default.
           </Field.HelperText>
           <Input
             id={inputId}
             value={text}
-            placeholder="MAAS DNS"
+            placeholder="Provisioner default"
             disabled={applying}
             autoComplete="off"
             spellCheck={false}
@@ -210,7 +208,7 @@ function SubnetDnsRow({ integrationId, subnet }: { integrationId: string; subnet
               <ConvergenceStatus conditions={saved.status.conditions} generation={saved.generation} />
             )}
             <Text fontSize="sm" color="fg.muted">
-              MAAS reports: {observedSummary}.
+              Current DNS: {observedSummary}.
             </Text>
           </Stack>
           <Button type="button" size="sm" colorPalette="brand" variant="outline" loading={applying} disabled={!canApply} onClick={() => void apply()}>

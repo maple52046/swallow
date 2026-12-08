@@ -51,7 +51,7 @@ test('Creating an API key shows its secret once and blocks dismissal until it is
   await page.keyboard.press('Escape')
   await expect(page.getByRole('heading', { name: 'Save your API key' })).toBeVisible()
 
-  await page.getByText('I have saved the API key').click()
+  await page.getByText('API key saved').click()
   await done.click()
   await expect(page.getByText('API key created')).toBeVisible()
   await expect(page.getByRole('table', { name: 'API keys' })).toContainText('ci-runner')
@@ -85,7 +85,7 @@ test('Deleting an API key states the consequence and removes it', async ({ page 
   await page.getByRole('button', { name: 'Delete old-ci' }).click()
 
   const dialog = page.getByRole('alertdialog', { name: 'Delete old-ci' })
-  await expect(dialog).toContainText('stop working immediately')
+  await expect(dialog).toContainText('lose access immediately')
   await dialog.getByRole('button', { name: 'Delete key' }).click()
   await expect(page.getByText('API key deleted')).toBeVisible()
   await expect(page.getByRole('table', { name: 'API keys' })).not.toContainText('old-ci')

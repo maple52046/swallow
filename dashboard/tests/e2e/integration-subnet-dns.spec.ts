@@ -31,9 +31,9 @@ test('DNS servers are saved for one subnet and settle once MAAS holds them', asy
   await expect(other.getByRole('textbox', { name: 'DNS servers for 172.17.0.0/16' })).toBeVisible()
   const site = subnets.filter({ hasText: '10.140.168.0/23' })
   // Who runs DHCP is stated in words, because it decides whether the setting matters.
-  await expect(site.getByText('DHCP: not MAAS (site DHCP, if any) · Gateway 10.140.169.254')).toBeVisible()
-  await expect(subnets.filter({ hasText: '192.168.40.0/24' }).getByText(/^DHCP: MAAS/)).toBeVisible()
-  await expect(site.getByRole('status')).toContainText('MAAS reports: its own DNS (none set).')
+  await expect(site.getByText('DHCP: Site, if configured · Gateway 10.140.169.254')).toBeVisible()
+  await expect(subnets.filter({ hasText: '192.168.40.0/24' }).getByText(/^DHCP: Provisioner/)).toBeVisible()
+  await expect(site.getByRole('status')).toContainText('Current DNS: Provisioner default.')
 
   // A hostname is flagged before anything reaches MAAS.
   const field = site.getByRole('textbox', { name: 'DNS servers for 10.140.168.0/23' })
@@ -49,7 +49,7 @@ test('DNS servers are saved for one subnet and settle once MAAS holds them', asy
   await expect(page.getByText('DNS saved for 10.140.168.0/23')).toBeVisible()
   await expect(site.getByRole('status')).toContainText('Applying')
   await expect(field).toHaveValue('198.51.100.53, 198.51.100.54')
-  await expect(site.getByRole('status')).toContainText('MAAS reports: 198.51.100.53, 198.51.100.54.', { timeout: 10_000 })
+  await expect(site.getByRole('status')).toContainText('Current DNS: 198.51.100.53, 198.51.100.54.', { timeout: 10_000 })
   await expect(site.getByRole('status')).toContainText('In sync')
   expect(writes).toEqual([{ integrationId: 'maas-a', subnetId: '7', body: { dnsServers: ['198.51.100.53', '198.51.100.54'] } }])
 
@@ -60,6 +60,6 @@ test('DNS servers are saved for one subnet and settle once MAAS holds them', asy
   await expect(reopenedField).toHaveValue('198.51.100.53, 198.51.100.54')
   await reopenedField.fill('')
   await reopened.getByRole('button', { name: 'Save DNS' }).click()
-  await expect(reopened.getByRole('status')).toContainText('MAAS reports: its own DNS (none set).', { timeout: 10_000 })
+  await expect(reopened.getByRole('status')).toContainText('Current DNS: Provisioner default.', { timeout: 10_000 })
   expect(writes.at(-1)).toEqual({ integrationId: 'maas-a', subnetId: '7', body: { dnsServers: [] } })
 })

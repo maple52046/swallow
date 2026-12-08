@@ -106,7 +106,7 @@ export function SitesPage() {
       {state.status === 'ready' && visibleSites.length === 0 && (
         <EmptyState
           title="No sites"
-          message={query ? 'No results match this search.' : 'Create a site before adding integrations.'}
+          message={query ? 'Try another search.' : 'Create a Site before adding Integrations.'}
           action={!query ? { label: 'Create site', onClick: () => setEditor('create') } : undefined}
         />
       )}

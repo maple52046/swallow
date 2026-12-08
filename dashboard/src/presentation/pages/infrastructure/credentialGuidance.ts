@@ -26,55 +26,51 @@ export function credentialGuidance(providerKind: string): CredentialGuidance {
     case 'maas':
       return {
         term: 'MAAS API key',
-        purpose: "Swallow uses it to call this site's MAAS API on your behalf.",
+        purpose: 'Required for provisioning.',
         whatItIs:
-          'A MAAS API key in the form consumer:token:secret, generated in the MAAS web UI under your user menu → API keys.',
+          'In MAAS, open your user menu → API keys and copy consumer:token:secret.',
         impact:
-          'Drives every provisioner feature for this site: discovering machines as Servers, deploying and releasing operating systems, power and hardware actions, network configuration, and zone/pool management and server placement. If it is missing or wrong, all of these stop working for this site.',
+          'Without a valid key, provisioning tasks such as OS deployment and power control stop.',
         optional: false,
       }
     case 'prometheus':
       return {
         term: 'Prometheus access token',
-        purpose: "Swallow uses it to query this site's metrics and, if configured, Alertmanager.",
-        whatItIs: 'A bearer token. Only needed when your Prometheus or Alertmanager requires authentication.',
-        impact:
-          'Affects metric readings and alerts for this site. Many central stores allow anonymous access, so this can be left empty.',
+        purpose: 'For Sites that require authenticated monitoring.',
+        whatItIs: 'Use a bearer token accepted by Prometheus or Alertmanager.',
+        impact: 'Metrics and alerts that require authentication.',
         optional: true,
       }
     case 'kubernetes':
       return {
         term: 'Kubernetes access token',
-        purpose: "Swallow uses it to read this Kubernetes cluster's membership and live state.",
-        whatItIs: 'A token for the Kubernetes API, such as a service-account token.',
-        impact:
-          'Affects platform membership sync and live status for this platform. Without it, Swallow cannot read the cluster.',
+        purpose: 'Required to read the cluster.',
+        whatItIs: 'Use a Kubernetes API token, such as a service-account token.',
+        impact: 'Platform membership and live status.',
         optional: false,
       }
     case 'pulp':
       return {
         term: 'Pulp admin password',
-        purpose: "Swallow uses it to call this site's Pulp API and keep the Local Repository's content as declared.",
-        whatItIs: "The password of Pulp's admin user, set when Pulp was installed.",
-        impact:
-          'Drives the Local Repository of this site: syncing its sources and files and browsing its content. Without it the repository cannot converge, and deployments that fetch from it are refused.',
+        purpose: 'Required to sync and browse the Local Repository.',
+        whatItIs: 'Use the Pulp admin password set at installation.',
+        impact: 'Deployments that need this repository are blocked without a valid password.',
         optional: false,
       }
     case 'slurm':
       return {
         term: 'Slurm REST token',
-        purpose: 'Swallow uses it to read this Slurm cluster through slurmrestd.',
-        whatItIs: 'A slurmrestd JWT token.',
-        impact:
-          'Affects Slurm cluster status reads for this platform. Without it, Swallow cannot read the cluster.',
+        purpose: 'Required to read the cluster.',
+        whatItIs: 'Use a JWT for the Slurm REST API.',
+        impact: 'Live Slurm cluster status.',
         optional: false,
       }
     default:
       return {
         term: 'Access credential',
-        purpose: 'Swallow uses it to authenticate to this external system.',
-        whatItIs: 'The access secret this system requires.',
-        impact: "Affects Swallow's integration features for this system.",
+        purpose: 'Required to connect.',
+        whatItIs: 'Use the credential issued by the external system.',
+        impact: 'Features that use this Integration.',
         optional: false,
       }
   }

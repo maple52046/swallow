@@ -4,8 +4,8 @@ import type { SelectOption } from '@/presentation/components/ui/select'
 
 /** The Pool Roles an owner may give, with what each one means in words, for the add dialog. */
 export const POOL_ROLE_CHOICES: readonly SelectOption[] = [
-  { value: 'member', label: 'Member — reads the Pool, logs in to its Servers' },
-  { value: 'owner', label: 'Owner — operates the Pool and manages its members' },
+  { value: 'member', label: 'Member — Pool and SSH access' },
+  { value: 'owner', label: 'Owner — manage Pool and members' },
 ]
 
 /** The same roles with short labels, for the selector in each member row where space is narrow. */

@@ -20,14 +20,14 @@ export function RepositoryImagesSection({ images, synchronizing }: { images: rea
   return (
     <SectionSurface
       title="Declared images"
-      description="Fetched in advance through their registry's pull-through source; ready once every layer is stored."
+      description="Images are ready once all layers are available locally."
       className="sw-local-repository-section"
       flush
     >
       {images.length === 0 ? (
         <div className="sw-section-empty">
           <strong>No images</strong>
-          <span>No module of this build declares a container image.</span>
+          <span>No images are scheduled for prefetch.</span>
         </div>
       ) : (
         <ResponsiveDataView

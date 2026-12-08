@@ -53,7 +53,7 @@ export function PoolSudoDefaultsSection({ poolId, policy, canManage, onSaved }: 
   return (
     <SectionSurface
       title="Sudo defaults"
-      description="What every member gets unless their membership overrides it. Owners always have sudo."
+      description="Membership can override these defaults; owners always have sudo."
     >
       <Stack gap="4">
         {error && (
@@ -64,12 +64,12 @@ export function PoolSudoDefaultsSection({ poolId, policy, canManage, onSaved }: 
         <Switch.Root checked={memberSudo} onCheckedChange={(details) => setMemberSudo(details.checked === true)} disabled={!canManage || saving}>
           <Switch.HiddenInput />
           <Switch.Control><Switch.Thumb /></Switch.Control>
-          <Switch.Label>Members have sudo: {memberSudo ? 'yes' : 'no'}</Switch.Label>
+          <Switch.Label>Member sudo: {memberSudo ? 'yes' : 'no'}</Switch.Label>
         </Switch.Root>
         <Switch.Root checked={sudoPasswordless} onCheckedChange={(details) => setSudoPasswordless(details.checked === true)} disabled={!canManage || saving}>
           <Switch.HiddenInput />
           <Switch.Control><Switch.Thumb /></Switch.Control>
-          <Switch.Label>Sudo without a password: {sudoPasswordless ? 'yes' : 'no'}</Switch.Label>
+          <Switch.Label>Passwordless sudo: {sudoPasswordless ? 'yes' : 'no'}</Switch.Label>
         </Switch.Root>
         {canManage ? (
           <HStack>
@@ -83,7 +83,7 @@ export function PoolSudoDefaultsSection({ poolId, policy, canManage, onSaved }: 
             )}
           </HStack>
         ) : (
-          <Text color="fg.muted" fontSize="sm">Only the Pool&apos;s owners and admins can change these.</Text>
+          <Text color="fg.muted" fontSize="sm">Only owners and admins can edit defaults.</Text>
         )}
       </Stack>
     </SectionSurface>

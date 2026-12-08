@@ -12,7 +12,6 @@ import { useSiteScope } from '@/presentation/contexts/SiteScopeContext'
 import { formatDateTime, formatRelative } from '@/shared/utils/time'
 import { attentionTab, notReadyText, readyDeploymentsText, realizedPresentation } from './localRepositoryPresentation'
 import { useIntegration } from './useIntegrationSettings'
-import { LOCAL_REPOSITORY_POLL_MS } from './useLocalRepository'
 
 /** A time shown relative, with the exact time as its title and the ISO value machine-readable. */
 function ObservedTime({ at }: { at: string }) {
@@ -39,7 +38,7 @@ function StatusValue({ status, label, children }: { status: string; label: strin
  *   cache mode a ready repository also says how many sources and files it does not serve yet
  *   (`unservedCount`), which deployments fetch from the upstream sources meanwhile.
  * - Provider: the `realized` condition (whether every source, file, and image is ready) with its
- *   message, and the spec generation it was judged for when the latest spec is not judged yet.
+ *   message and a note if that status predates the latest settings.
  * - A `requires_attention` condition puts an alert first that links to the Integration tab where the
  *   reason is fixed.
  *
@@ -80,11 +79,11 @@ export function LocalRepositorySummary({ repository, refreshError }: { repositor
   return (
     <SectionSurface
       title="Local repository"
-      description="This Site's own copy of the packages, images, and files its deployments install."
+      description="Packages, images, and files available locally for this Site."
       actions={
         isConverging(repository) ? (
           <Text color="fg.muted" fontSize="sm" role="status">
-            Updating every {LOCAL_REPOSITORY_POLL_MS / 1000} s while it converges
+            Refreshing status…
           </Text>
         ) : undefined
       }
@@ -92,14 +91,14 @@ export function LocalRepositorySummary({ repository, refreshError }: { repositor
     >
       <Stack gap="4">
         {serving && attention?.status === 'true' && (
-          <Alert status="error" title="The repository Integration needs attention">
-            {attention.message || 'The worker cannot converge the Local Repository until the Integration is fixed.'}{' '}
-            <Link to={settingsHref(attentionTab(attention.reason))}>Open the Integration settings</Link>
+          <Alert status="error" title="Repository Integration needs attention">
+            {attention.message || 'Fix the Integration to resume sync.'}{' '}
+            <Link to={settingsHref(attentionTab(attention.reason))}>Integration settings</Link>
           </Alert>
         )}
         {refreshError && (
           <Alert status="warning" title="Updates interrupted">
-            {refreshError} Showing the last successful read and retrying.
+            {refreshError} Showing the last known status while retrying.
           </Alert>
         )}
         <DescriptionList
@@ -108,7 +107,7 @@ export function LocalRepositorySummary({ repository, refreshError }: { repositor
               label: 'Deployments',
               value: !serving ? (
                 <StatusValue status="info" label="Upstream sources">
-                  <Text fontSize="sm" color="fg.muted">Deployments fetch each artifact from the upstream source its module declares.</Text>
+                  <Text fontSize="sm" color="fg.muted">Deployments bypass the Local Repository.</Text>
                 </StatusValue>
               ) : (
                 <StatusValue status={repository.ready ? 'ready' : 'warning'} label={repository.ready ? 'Ready' : 'Not ready'}>
@@ -125,14 +124,14 @@ export function LocalRepositorySummary({ repository, refreshError }: { repositor
               value: !serving ? (
                 <StatusValue status="offline" label="Not synchronizing">
                   <Text fontSize="sm" color="fg.muted">
-                    The repository is not synchronized while deployments use the upstream sources; what it already holds is kept.
+                    Existing content stays available.
                   </Text>
                 </StatusValue>
               ) : (
                 <StatusValue status={realizedState.badgeStatus} label={realizedState.label}>
                   {realized?.message && <Text fontSize="sm" color="fg.muted">{realized.message}</Text>}
                   {realized && realized.observedGeneration < specGeneration && (
-                    <Text fontSize="xs" color="fg.muted">Judged for spec generation {realized.observedGeneration}; generation {specGeneration} is not checked yet.</Text>
+                    <Text fontSize="xs" color="fg.muted">Status reflects the previous settings.</Text>
                   )}
                 </StatusValue>
               ),
@@ -140,10 +139,10 @@ export function LocalRepositorySummary({ repository, refreshError }: { repositor
             {
               label: 'User sources',
               value: specConverged
-                ? `Generation ${specGeneration}, converged by the worker`
+                ? 'Up to date'
                 : serving
-                  ? `Generation ${specGeneration} saved, not converged by the worker yet`
-                  : `Generation ${specGeneration} saved, synchronized once deployments use this repository`,
+                  ? 'Saved; awaiting sync'
+                  : 'Saved; sync starts when deployments use this repository',
             },
             {
               label: 'Content origin',
@@ -154,7 +153,7 @@ export function LocalRepositorySummary({ repository, refreshError }: { repositor
                 </HStack>
               ) : (
                 <Text>
-                  Not set. <Link to={settingsHref('connection')}>Set it on the Integration</Link>.
+                  Not set. <Link to={settingsHref('connection')}>Set content origin</Link>.
                 </Text>
               ),
             },

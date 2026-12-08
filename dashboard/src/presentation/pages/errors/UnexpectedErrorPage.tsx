@@ -38,7 +38,7 @@ export function UnexpectedErrorPage() {
  * diagnostics; it never serializes arbitrary thrown objects into the page. */
 function routeErrorMessage(error: unknown): string {
   if (isRouteErrorResponse(error)) {
-    return error.statusText || `The route failed with status ${error.status}.`
+    return error.statusText || `Request failed (${error.status}).`
   }
   if (error instanceof Error && error.message.trim()) {
     return error.message
