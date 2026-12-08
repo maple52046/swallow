@@ -279,8 +279,8 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
   const invalidFeature = features.find((feature) => !feature.valid)
   const featuresValid = form.features.valid && !invalidFeature
   const timeSyncReview = timeSyncEnforced
-    ? 'Required: an unsynchronized node fails the deployment'
-    : 'Warning only: an unsynchronized node is reported and the deployment continues'
+    ? 'Required: stop if clocks are out of sync'
+    : 'Warning only: continue if clocks are out of sync'
 
   const selectedServerIds = form.selectedServerIds
   const selectedServers = selectedServerIds.flatMap((serverId) => {
@@ -307,23 +307,23 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
     ? null
     : readyFromOtherSite || readySources.size !== 1 || !readySource
       ? {
-          title: 'Inconsistent deployment source',
-          message: 'The selected Servers that need an OS belong to different provisioners. Deploy each provisioner\'s Servers separately.',
+          title: 'Servers cannot be deployed together',
+          message: 'Servers needing an OS have different deployment sources. Deploy each group separately.',
         }
       : !siteProvisionersRead
         ? {
-            title: 'Resolving Site provisioner',
-            message: 'Checking the Site configuration before OS preparation.',
+            title: 'Checking OS deployment',
+            message: 'Wait for the Site check to finish.',
           }
         : siteProvisioners?.length === 0
           ? {
               title: 'Connect a provisioner',
-              message: 'This Site has no provisioner Integration.',
+              message: 'This Site cannot install an OS until a provisioner is connected.',
             }
           : siteProvisioners && !sourceIntegration
             ? {
-                title: 'Inconsistent deployment source',
-                message: 'A selected ready Server does not belong to a provisioner of this Site.',
+                title: 'Server cannot get an OS',
+                message: 'A selected Ready Server has no deployment source in this Site.',
               }
             : sourceIntegration && !sourceIntegration.enabled
               ? {
@@ -515,7 +515,7 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
       }
       showToast({
         title: 'Platform install started',
-        description: `Swallow is building ${name.trim()}. Its page shows the deployment as it runs.`,
+        description: `Follow progress on the ${name.trim()} page.`,
         tone: 'success',
       })
       navigate(scopedHref(`/platforms/${encodeURIComponent(created.platformId)}/overview`), { state: { platformTransition: 'install' } })
@@ -554,7 +554,7 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
                 onChange={(value) => {
                   if (value === effectiveSiteId) return
                   if (selectedServerIds.length > 0 &&
-                    !window.confirm('Changing Site clears the selected Servers and Site-specific deployment settings. Continue?')) {
+                    !window.confirm('Change Site and discard selected Servers and Site-specific settings?')) {
                     return
                   }
                   setSiteId(value)
@@ -625,9 +625,9 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
             </Alert>
           )}
           {state.data.servers.length === 0 ? (
-            <EmptyState title="No deployable Servers" message="This Site has no Ready or Deployed Servers to build a Platform from." />
+            <EmptyState title="No deployable Servers" message="Choose a Site with Ready or Deployed Servers." />
           ) : visibleServers.length === 0 ? (
-            <EmptyState title="No matching Servers" message="No deployable Server matches this search." />
+            <EmptyState title="No matching Servers" message="Try a different search." />
           ) : (
             <ResponsiveDataView
               desktop={(
@@ -758,14 +758,13 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
 
     if (needsProvisioning) {
       const preparationScopeTitle =
-        'Preparing ' + readySelectedServers.length +
-        (readySelectedServers.length === 1 ? ' Server that still needs' : ' Servers that still need') +
-        ' an operating system'
+        'Install an OS on ' + readySelectedServers.length +
+        (readySelectedServers.length === 1 ? ' Server' : ' Servers')
       const preparationScopeMessage = deployedSelectedServers.length > 0
-        ? deployedSelectedServers.length + ' already-deployed Server' +
+        ? deployedSelectedServers.length + ' deployed Server' +
           (deployedSelectedServers.length === 1 ? '' : 's') +
-          ' in this deployment are used as-is and skip these settings.'
-        : 'These settings apply to every selected Server.'
+          ' keep their current OS and settings.'
+        : 'These settings apply to all selected Servers.'
       const preparationScope = (
         <Alert status="info" title={preparationScopeTitle}>
           {preparationScopeMessage}
@@ -776,7 +775,7 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
         id: 'deploy-os-image',
         name: 'OS image',
         canProceed: osImageValid,
-        blockedReason: provisioningErrorText || (provisioningLoading ? 'Wait for the OS image catalog to load.' : 'Choose an OS image for the Servers that need provisioning.'),
+        blockedReason: provisioningErrorText || (provisioningLoading ? 'Wait for OS Images to load.' : 'Choose an OS Image.'),
         content: (
           <OSImageSelectionStep
             images={images}
@@ -820,7 +819,7 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
         id: 'deploy-os-installation',
         name: 'Installation',
         canProceed: osInstallationValid,
-        blockedReason: 'Choose an OS image before configuring its installation mode.',
+        blockedReason: 'Choose an OS Image first.',
         content: (
           <WizardSection title="OS installation">
             <div className="sw-form-grid">
@@ -829,7 +828,7 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
                 disabled={Boolean(selectedTemplate)}
                 onChange={setDeployTarget}
                 helperText={selectedTemplate
-                  ? 'The selected template owns the install location.'
+                  ? 'The template sets the install location.'
                   : undefined}
               />
               {form.deployModeNotice(effectiveEphemeral)}
@@ -845,7 +844,7 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
                         autoComplete="off"
                         placeholder="#cloud-config"
                       />
-                      <Field.HelperText>Cloud-init stays in memory and is submitted only with this deployment.</Field.HelperText>
+                      <Field.HelperText>Cloud-init applies only to this deployment.</Field.HelperText>
                     </Field.Root>
                   </AdvancedSettings>
                 </div>
@@ -859,7 +858,7 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
             )}
             {selectedTemplate && (
               <Alert status="info" title="Template settings are locked">
-                The selected template owns the install location, cloud-init, and addressing intent.
+                To change the install location, cloud-init, or addressing, choose Custom configuration.
               </Alert>
             )}
           </WizardSection>
@@ -870,7 +869,7 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
         id: 'deploy-os-networking',
         name: 'OS networking',
         canProceed: osNetworkingValid,
-        blockedReason: provisioningErrorText || 'Complete the network interface and addressing assignment for every Server being provisioned.',
+        blockedReason: provisioningErrorText || 'Complete networking for each Server getting an OS.',
         content: (
           <WizardSection title="OS networking">
             {provisioningError && (
@@ -886,7 +885,7 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
                     value={effectiveNetworkMode}
                     disabled={Boolean(selectedTemplate)}
                     helperText={selectedTemplate
-                      ? 'The selected template owns the addressing intent for machine preparation.'
+                      ? 'The template sets the addressing mode.'
                       : undefined}
                     onChange={(mode) => {
                       setNetworkMode(mode)
@@ -901,17 +900,17 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
                         disabled={Boolean(selectedTemplate)}
                         onCheckedChange={(checked) => setDefaultGateway(checked)}
                       >
-                        Use the selected subnet for the default route
+                        Set default route
                       </Checkbox>
-                      <Field.HelperText>The provider uses each selected subnet's configured gateway for this static link.</Field.HelperText>
+                      <Field.HelperText>Use each subnet&apos;s gateway.</Field.HelperText>
                     </Field.Root>
                   )}
                 </div>
                 {siteDhcpSubnets.length > 0 && <SiteDhcpAddressingWarning subnets={siteDhcpSubnets} />}
-                {!networkInspection && !provisioningLoading && <Alert status="warning" title="Select machines to inspect their network interfaces" />}
+                {!networkInspection && !provisioningLoading && <Alert status="warning" title="Select Servers to see their interfaces" />}
                 {networkInspection && !networkAssignmentsValid && (
                   <Alert status="warning" title="Complete every network assignment">
-                    Select one compatible interface and subnet for every Server. Static mode also requires an IPv4 address per target.
+                    Choose an interface and subnet for each Server. Static addressing also needs an IPv4 address.
                   </Alert>
                 )}
               </div>
@@ -945,8 +944,8 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
         name: 'Operating system',
         canProceed: osConfigurationValid,
         blockedReason: provisioningErrorText || (effectiveImageId
-          ? 'Complete the addressing assignment for every Server being provisioned.'
-          : 'Choose an OS image for the Servers that need provisioning.'),
+          ? 'Complete networking for each Server getting an OS.'
+          : 'Choose an OS Image.'),
         content: (
           <div className="sw-platform-preparation-stack">
             {preparationScope}
@@ -1002,7 +1001,7 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
       // Submitting is not a reason to block: the Wizard disables Finish through `finishing` and
       // hides this reason meanwhile, so it only ever names an incomplete step.
       canProceed: basicsValid && machinesValid && featuresValid && osConfigurationValid && extraStepsValid,
-      blockedReason: 'Return to the incomplete deployment step before submitting.',
+      blockedReason: 'Finish the incomplete step first.',
       content: (
         <WizardSection title="Review deployment">
           <div className="sw-platform-review-grid">
@@ -1015,8 +1014,8 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
               />
             ))}
           </div>
-          <Alert status="info" title="Submitting starts the Platform's install">
-            Swallow records the Platform and its install as a Change Plan approved by you, then starts building it on the Servers above. When the Change Plan policy requires a separate approval, the install waits on the Change Plans page instead.
+          <Alert status="info" title="Submitting confirms installation">
+            Installation starts unless separate approval is required in Change Plans.
           </Alert>
           {needsProvisioning && form.deployModeNotice(effectiveEphemeral)}
         </WizardSection>
@@ -1031,7 +1030,7 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
     <div className="console-page">
       <PageHeader
         title={`Deploy ${platformLabel} Platform`}
-        subtitle={`Configure a ${platformLabel} runtime with its own topology, features, and preparation workflow.`}
+        subtitle="Choose Servers, features, and deployment settings."
         breadcrumbs={[
           { label: 'Platforms', href: scopedHref('/platforms') },
           { label: 'Deploy', href: scopedHref('/platforms/deploy') },
@@ -1042,7 +1041,7 @@ function DeployPlatformWizardPage({ platformType, module }: DeployPlatformWizard
         <div className="sw-platform-deploy-hero__identity">
           <span className="sw-platform-deploy-hero__icon" aria-hidden="true"><PlatformIcon size={25} /></span>
           <div>
-            <Text className="sw-platform-deploy-eyebrow">Managed runtime</Text>
+            <Text className="sw-platform-deploy-eyebrow">Platform</Text>
             <Heading as="h2" size="md">{platformLabel} deployment</Heading>
           </div>
         </div>

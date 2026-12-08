@@ -148,8 +148,7 @@ export function AddNodesDialog({ group, candidates, networkMode, onSubmit, ...ba
       onSubmit={() => onSubmit(chosen, networks)}
     >
       <Text>
-        Each new node is installed from the group&rsquo;s Deployment Template (a node that is already deployed keeps its OS), joins the cluster, and is
-        validated on its own. Nodes already in the cluster keep running their jobs.
+        New nodes use the group&rsquo;s Deployment Template or keep their deployed OS. Each node is validated; existing jobs keep running.
       </Text>
       {group.expectedGpusPerNode ? (
         <Text color="fg.muted" fontSize="sm">The group expects {group.expectedGpusPerNode} GPUs per node; a node with fewer is scheduled last and marked degraded.</Text>
@@ -173,9 +172,9 @@ export function AddNodesDialog({ group, candidates, networkMode, onSubmit, ...ba
           <Text color="fg.muted" fontSize="sm">
             {override
               ? networkMode === 'static'
-                ? 'The template deploys static addresses: choose each node’s interface, subnet, and address. Everything else comes from the template.'
-                : 'Choose each node’s interface and subnet; the template’s network mode assigns the address. Everything else comes from the template.'
-              : 'The new nodes use the network the template describes on their boot interface.'}
+                ? 'Choose each node’s interface, subnet, and static IP; other settings come from the template.'
+                : 'Choose each node’s interface and subnet; the template assigns the address.'
+              : 'The template sets the network on each node’s boot interface.'}
           </Text>
           {override && inspection.status === 'loading' && <Text fontSize="sm" role="status">Reading the Servers&rsquo; interfaces…</Text>}
           {override && inspection.status === 'error' && (
@@ -238,25 +237,24 @@ export function RemoveNodesDialog({ servers, onSubmit, ...base }: TopologyDialog
       })))}
     >
       <Text>
-        {names} {servers.length > 1 ? 'leave' : 'leaves'} the Platform. Swallow drains {servers.length > 1 ? 'them' : 'it'} so no new job starts there, waits for
-        the running jobs, reconfigures the cluster without {servers.length > 1 ? 'them' : 'it'}, and removes Slurm, the shared filesystem mount, and the GPU and
-        monitoring configuration it installed. This cannot be undone; add the {servers.length > 1 ? 'Servers' : 'Server'} again to bring {servers.length > 1 ? 'them' : 'it'} back.
+        Drain {names}: block new jobs and wait for running jobs.
+        Removal permanently uninstalls Slurm and clears shared mounts, GPU settings, and monitoring. Re-add the {servers.length > 1 ? 'Servers' : 'Server'} to rejoin.
       </Text>
       <Field.Root invalid={!timeoutValid}>
         <Field.Label>Drain timeout (minutes)</Field.Label>
         <Input value={timeoutMinutes} inputMode="numeric" onChange={(event) => setTimeoutMinutes(event.target.value)} disabled={base.busy} />
-        <Field.HelperText>How long running jobs are waited for, up to 1440 minutes; 0 uses the default of 10 minutes.</Field.HelperText>
+        <Field.HelperText>Wait up to 1440 minutes for running jobs; 0 uses the 10-minute default.</Field.HelperText>
         {!timeoutValid && <Field.ErrorText>Enter a whole number of minutes from 0 to 1440.</Field.ErrorText>}
       </Field.Root>
       <Checkbox checked={force} onCheckedChange={setForce} disabled={base.busy}>Cancel jobs still running at the timeout</Checkbox>
       <Text color="fg.muted" fontSize="sm">
         {force
-          ? 'Jobs still running when the timeout passes are cancelled and the removal continues. A node whose machine failed is set DOWN if its jobs cannot end, and its cleanup is skipped if it cannot be reached.'
-          : 'If jobs are still running when the timeout passes, or the node cannot be reached, the removal stops with the node drained; retry it later or force it.'}
+          ? 'Removal cancels jobs past the timeout and skips cleanup on unreachable nodes. Failed nodes are set DOWN if their jobs cannot end.'
+          : 'Removal stops with the node drained if jobs time out or it is unreachable. Retry or force removal.'}
       </Text>
       <Checkbox checked={release} onCheckedChange={setRelease} disabled={base.busy}>Release the {servers.length > 1 ? 'Servers' : 'Server'} afterwards</Checkbox>
       <Text color="fg.muted" fontSize="sm">
-        {release ? 'The provisioner takes the Server back and its OS is removed.' : 'The Server keeps its OS and returns to the Site as an unused Server.'}
+        {release ? 'Release permanently removes the Server’s OS.' : 'The Server keeps its OS and becomes available in the Site.'}
       </Text>
       {release && <ReleaseOptionsFields idPrefix="slurm-remove" value={releaseOptions} onChange={setReleaseOptions} disabled={base.busy} />}
     </TopologyForm>
@@ -310,12 +308,12 @@ export function NodeGroupDialog({ group, templates, partitions, existingNames, o
       <Field.Root>
         <Field.Label>Deployment Template</Field.Label>
         <Select value={templateId} onChange={setTemplateId} aria-label="Deployment Template" options={templateOptions(templates, 'The Platform’s default template')} disabled={base.busy} />
-        <Field.HelperText>New nodes of this group are installed from it. Nodes already in the group are not reinstalled.</Field.HelperText>
+        <Field.HelperText>The template applies only to new nodes.</Field.HelperText>
       </Field.Root>
       <Field.Root invalid={!expectedValid}>
         <Field.Label>Expected GPUs per node</Field.Label>
         <Input value={expected} inputMode="numeric" onChange={(event) => setExpected(event.target.value)} placeholder="Not set" disabled={base.busy} />
-        <Field.HelperText>A node with fewer GPUs is marked gpu_degraded and scheduled last. Leave empty for none.</Field.HelperText>
+        <Field.HelperText>Nodes with fewer GPUs get gpu_degraded and schedule last; leave blank to disable.</Field.HelperText>
         {!expectedValid && <Field.ErrorText>Enter a whole number greater than 0, or leave it empty.</Field.ErrorText>}
       </Field.Root>
       {adding && (
@@ -404,7 +402,7 @@ export function PartitionDialog({ partition, computeGroups, existingNames, omnis
       </Stack>
       <Checkbox checked={isDefault} onCheckedChange={setDefault} disabled={base.busy || partition?.default}>Default partition</Checkbox>
       <Text color="fg.muted" fontSize="sm">
-        {partition?.default ? 'This is the default partition; make another partition the default to change it.' : 'Jobs that name no partition run in the default one. Making this the default replaces the current default.'}
+        {partition?.default ? 'Set another partition as default to change this.' : 'Use this partition for jobs that don’t name one.'}
       </Text>
       <Field.Root invalid={!timeValid}>
         <Field.Label>Time limit</Field.Label>
@@ -420,7 +418,7 @@ export function PartitionDialog({ partition, computeGroups, existingNames, omnis
       <Field.Root>
         <Field.Label>Node sharing</Field.Label>
         <Select value={omnistat ? 'EXCLUSIVE' : overSubscribe} onChange={setOverSubscribe} aria-label="Node sharing" options={OVER_SUBSCRIBE_OPTIONS} disabled={base.busy || omnistat} />
-        {omnistat && <Field.HelperText>Omnistat attributes a whole node to one job, so every partition hands out whole nodes.</Field.HelperText>}
+        {omnistat && <Field.HelperText>With Omnistat, one job uses the entire node.</Field.HelperText>}
       </Field.Root>
       <Field.Root>
         <Field.Label>Allowed Unix groups</Field.Label>

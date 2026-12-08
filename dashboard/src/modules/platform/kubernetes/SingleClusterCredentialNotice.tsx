@@ -23,17 +23,14 @@ export function SingleClusterCredentialNotice({ platform, integration }: { platf
     <Alert status="info" title="Cluster credentials are not separated yet">
       <Stack gap="1">
         <Text>
-          This Platform was deployed before Swallow separated read and write cluster credentials, so Swallow still uses its one
-          cluster-admin token for both: membership sync, the cluster explorer&apos;s reads, and the changes an admin makes there.
+          Cluster reads and changes still share one admin credential.
         </Text>
         <Text>
-          The next deployment Workflow on this Platform that succeeds narrows that token to read-only and records a separate
-          cluster-admin token used only for changes.
+          The next successful deployment separates read and change access.
         </Text>
         {platform.lifecycleState === 'deploy_failed' && (
           <Text>
-            The latest deployment failed. If it failed after narrowing the token, cluster changes are refused until a deployment
-            succeeds; reads keep working.
+            Reads still work, but the failed deployment may block changes until a deployment succeeds.
           </Text>
         )}
       </Stack>

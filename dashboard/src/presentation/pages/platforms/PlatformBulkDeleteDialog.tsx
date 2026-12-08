@@ -54,7 +54,7 @@ export function PlatformBulkDeleteDialog({ platforms, onClose, onDone }: Platfor
       closeOnInteractOutside={!running}
       dismissDisabled={running}
       title="Delete selected platform records"
-      description="Permanently delete every selected Swallow record. Hosts will not be changed."
+      description="Delete only the selected Platform records."
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -65,7 +65,7 @@ export function PlatformBulkDeleteDialog({ platforms, onClose, onDone }: Platfor
             Cancel
           </Button>
           <Button type="submit" colorPalette="red" loading={running} disabled={!canSubmit}>
-            {`Delete ${count} Swallow ${plural(count, 'record')}`}
+            {`Delete ${count} ${plural(count, 'record')}`}
           </Button>
         </>
       }

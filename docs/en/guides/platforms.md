@@ -106,7 +106,7 @@ deployment succeeds; reads keep working.
 
 The Kubernetes workspace's **Features** step can install the AMD GPU Operator with the
 Platform. When a selected workload node has an AMD GPU, **AMD GPU Operator** starts on,
-with its **Device Metrics Exporter** on as the Platform's GPU monitoring. Turn it off to
+with **GPU monitoring** on. Turn the operator off to
 deploy without it. Once you change the switch or any option, your choice stays when you
 change the selected Servers later; until then it follows them, and turns off when no workload
 node has an AMD GPU. While it is on, it shows its options:
@@ -116,7 +116,7 @@ node has an AMD GPU. While it is on, it shows its options:
 - **GPU Operator version** and, for DRA, the **DRA driver version**, from the
   releases swallow has verified.
 - **Resource naming** for the Device Plugin, **Node Labeller** (on), and
-  **Device Metrics Exporter** (on).
+  **GPU monitoring** (on).
 
 The **Review** step lists the operator's version and allocation mode, its resource naming
 (or DRA driver), whether the Node Labeller is on, and its **GPU monitoring**.
@@ -136,7 +136,7 @@ when no selected workload node has an AMD GPU.
 
 After deployment, the **AMD GPU Operator** section of the Platform Overview shows
 its state and settings and offers **Install**, **Configure**, and **Uninstall**.
-**Install** starts from the same options as the workspace, Device Metrics Exporter on;
+**Install** starts from the same options as the workspace, with **GPU monitoring** on;
 **Configure** starts from the operator's current settings. Installing starts at once. Configuring or uninstalling a running operator restarts GPU
 workloads, so it is a Change Plan; confirming the dialog approves it and the change starts,
 unless the safety switch makes it wait on **Change Plans**. Switching between Device
@@ -144,7 +144,7 @@ Plugin and DRA, or uninstalling, is refused while a Pod still uses an AMD GPU; s
 work first. Uninstalling the operator keeps the Platform running. swallow does not take over an operator
 that was installed by hand.
 
-With **Device Metrics Exporter** on, the operator runs AMD's exporter on each GPU
+With **GPU monitoring** on, the operator runs AMD's exporter on each GPU
 node's host network at port 5001, the same port and metric names as every other
 Device Metrics Exporter swallow manages. The Site Prometheus collects it, and the
 Platform Grafana adds its GPU dashboards. A GPU node that already runs AMD's
@@ -174,8 +174,8 @@ that already reports a problem does not fail it: the
 the condition, its status, reason, and message. Node conditions do not change a
 Server's health in swallow, and the Site Prometheus does not collect the detector.
 
-When the Platform's [AMD GPU Operator](#amd-gpu-operator) runs its **Device Metrics
-Exporter**, the detector also checks the AMD GPUs of the nodes the operator manages.
+When the Platform's [AMD GPU Operator](#amd-gpu-operator) has **GPU monitoring**
+on, the detector also checks the AMD GPUs of the nodes the operator manages.
 Those nodes report four more conditions: `AMDGPUHardwareAssertionHwa` and
 `AMDGPUDeviceInternalError` for fatal in-band RAS errors and
 `AMDGPUUncorrectableEccError` for uncorrectable ECC errors, all three read from the
@@ -225,7 +225,7 @@ cluster is replaced.
 
 ### Auto Node Remediation
 
-With the detector and the GPU Operator's **Device Metrics Exporter** both on, the
+With the detector and the GPU Operator's **GPU monitoring** both on, the
 AMD GPU Operator repairs a node on its own when one of the node's AMD GPU conditions
 turns `True`: it taints the node, drains its workloads, reboots it, runs AMD's RVS
 `gst_single` test on its GPUs, and returns it to service once the test passes and
@@ -244,7 +244,7 @@ exporter, the detector, or the operator on or off. The dialog that makes the cha
 says so, and confirming it approves the plan; the CLI's `--approve` does the same.
 
 - On a Platform whose nodes run from RAM, the repair skips the reboot, which would
-  lose the node's OS; the section says **without the reboot step**.
+  lose the node's OS; the section says **(no reboot)**.
 - A node that reaches its AMD GPUs through an SR-IOV virtual function cannot be
   repaired. Only the operator's Workflow can tell which nodes do, so it leaves
   remediation off when it finds one, and the section then shows **Off** with the
@@ -264,7 +264,7 @@ says so, and confirming it approves the plan; the CLI's `--approve` does the sam
 Below the settings, **Remediation mappings** changes how the operator repairs the
 nodes a condition reports, or makes another condition, such as a custom rule's,
 start a repair. **Add mapping** asks for the **Node condition** and offers **Skip
-the reboot**, **Wait for a person** (after the drain, the repair waits until someone
+reboot**, **Require manual repair** (after the drain, the repair waits until someone
 labels the node `operator.amd.com/gpu-force-resume-workflow=true`), a **Notification
 message** for the node event recorded when the repair starts, how many runs are
 allowed per window, and the **RVS test recipe**, its iterations, and its timeout. A

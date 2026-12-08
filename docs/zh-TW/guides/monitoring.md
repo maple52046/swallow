@@ -55,7 +55,7 @@ swallow 使用固定 port，因此 Server 的 scrape target 不會因為 exporte
 | Exporter | Port | 安裝對象 |
 | --- | --- | --- |
 | node-exporter | 9100 | 每台由 swallow 自動化的已佈署 Server（CPU、memory、disk、network），安裝 OS 套件：Debian 與 Ubuntu 為 `prometheus-node-exporter`，RHEL 家族為 `node_exporter`（來自 EPEL） |
-| AMD Device Metrics Exporter | 5001 | 有 AMD GPU 的 Server：單台以 Managed Software 安裝、Slurm Platform 的 GPU compute node，或 Kubernetes Platform 開啟 Device Metrics Exporter 時由 AMD GPU Operator 裝在 GPU 節點上；三者的指標名稱相同 |
+| AMD Device Metrics Exporter | 5001 | 有 AMD GPU 的 Server：單台以 Managed Software 安裝、Slurm Platform 的 GPU compute node，或 Kubernetes Platform 開啟 **GPU monitoring** 時由 AMD GPU Operator 裝在 GPU 節點上；三者的指標名稱相同 |
 | Omnistat | 8001 | 作業監控選 Omnistat 的 Slurm Platform 的 compute node |
 | [rdc-exporter](https://github.com/maple52046/rdc-exporter) | 5000 | swallow 不在主機上安裝，也不收集：Site 的 Prometheus 只收集 swallow 安裝的 exporter |
 

@@ -36,11 +36,11 @@ for (const include of [true, false]) {
 
     const detector = page.getByRole('switch', { name: 'Enable Node Problem Detector' })
     await expect(detector).not.toBeChecked()
-    await expect(page.getByText(/reports kernel and filesystem problems/)).toBeVisible()
+    await expect(page.getByText(/Reports kernel and filesystem problems/)).toBeVisible()
     if (include) {
       await detector.locator('xpath=following-sibling::*[1]').click()
       await expect(detector).toBeChecked()
-      await expect(page.getByText(/Turning it off after deployment goes through a Change Plan/)).toBeVisible()
+      await expect(page.getByText(/turning it off requires a Change Plan/)).toBeVisible()
     }
 
     await page.getByRole('button', { name: 'Next' }).click()
@@ -67,8 +67,8 @@ test('a deployed Kubernetes Platform turns the Node Problem Detector on from Con
   await expect(section).toContainText('Not installed.')
 
   await toggle.locator('..').click()
-  const dialog = page.getByRole('alertdialog', { name: 'Turn on the Node Problem Detector' })
-  await expect(dialog).toContainText('Swallow deploys production-k0s again to install the Node Problem Detector on every node.')
+  const dialog = page.getByRole('alertdialog', { name: 'Turn on Node Problem Detector' })
+  await expect(dialog).toContainText('Install the detector on every node in production-k0s; workloads keep running.')
   await dialog.getByRole('button', { name: 'Turn on' }).click()
 
   await expect(dialog).toHaveCount(0)
@@ -94,9 +94,9 @@ test('the Node Problem Detector switch names the Auto Node Remediation that come
 
   const section = page.getByRole('region', { name: 'Node Problem Detector' })
   await section.getByRole('switch', { name: 'Run the Node Problem Detector' }).locator('..').click()
-  const dialog = page.getByRole('alertdialog', { name: 'Turn on the Node Problem Detector' })
-  await expect(dialog).toContainText('this also turns on Auto Node Remediation')
-  await expect(dialog).toContainText('reboots it unless it runs from RAM')
+  const dialog = page.getByRole('alertdialog', { name: 'Turn on Node Problem Detector' })
+  await expect(dialog).toContainText('This enables Auto Node Remediation')
+  await expect(dialog).toContainText('rebooted unless running from RAM')
   await dialog.getByRole('button', { name: 'Turn on' }).click()
 
   await expect(dialog).toHaveCount(0)
@@ -114,10 +114,10 @@ for (const remediationOff of [false, true]) {
     await page.goto('/platforms/platform-a/configuration?site=site-a')
     const section = page.getByRole('region', { name: 'Node Problem Detector' })
     await section.getByRole('switch', { name: 'Run the Node Problem Detector' }).locator('..').click()
-    const dialog = page.getByRole('alertdialog', { name: 'Turn off the Node Problem Detector' })
-    await expect(dialog).toContainText('Whatever acts on node conditions then no longer sees node problems.')
+    const dialog = page.getByRole('alertdialog', { name: 'Turn off Node Problem Detector' })
+    await expect(dialog).toContainText('Remove the detector and its reported conditions')
     if (remediationOff) await expect(dialog).not.toContainText('Auto Node Remediation')
-    else await expect(dialog).toContainText('Auto Node Remediation stops with it')
+    else await expect(dialog).toContainText('This also stops Auto Node Remediation for AMD GPU faults.')
   })
 }
 
@@ -134,12 +134,12 @@ test('turning the Node Problem Detector off asks first and approves its Change P
   const section = page.getByRole('region', { name: 'Node Problem Detector' })
   const toggle = section.getByRole('switch', { name: 'Run the Node Problem Detector' })
   await expect(toggle).toBeChecked()
-  await expect(section).toContainText('Installed on every node of the cluster.')
+  await expect(section).toContainText('Installed on every node.')
 
   await toggle.locator('..').click()
-  const dialog = page.getByRole('alertdialog', { name: 'Turn off the Node Problem Detector' })
-  await expect(dialog).toContainText('Whatever acts on node conditions then no longer sees node problems.')
-  await expect(dialog).toContainText('Once the change starts it cannot be undone')
+  const dialog = page.getByRole('alertdialog', { name: 'Turn off Node Problem Detector' })
+  await expect(dialog).toContainText('Remove the detector and its reported conditions')
+  await expect(dialog).toContainText("Removal can't be undone once it starts")
   await dialog.getByRole('button', { name: 'Turn off' }).click()
 
   await expect(dialog).toHaveCount(0)
@@ -158,13 +158,13 @@ test('a Node Problem Detector removal that waits for approval goes to Change Pla
 
   const section = page.getByRole('region', { name: 'Node Problem Detector' })
   await section.getByRole('switch', { name: 'Run the Node Problem Detector' }).locator('..').click()
-  await page.getByRole('alertdialog', { name: 'Turn off the Node Problem Detector' }).getByRole('button', { name: 'Turn off' }).click()
+  await page.getByRole('alertdialog', { name: 'Turn off Node Problem Detector' }).getByRole('button', { name: 'Turn off' }).click()
 
   await expect(page.getByText('The Node Problem Detector change waits for approval')).toBeVisible()
   await expect(page).toHaveURL(/\/change-plans\?site=site-a$/)
   await page.goto('/platforms/platform-a/configuration?site=site-a')
   await expect(section).toContainText('Not applied')
-  await expect(section).toContainText('The spec turns it off, but the cluster still runs it.')
+  await expect(section).toContainText('Configured off; still on.')
 })
 
 const NIC_RULE = {
@@ -195,12 +195,12 @@ test('a custom rule added while the detector runs redeploys it with the rule', a
   })
   await page.goto('/platforms/platform-a/configuration?site=site-a')
   const section = page.getByRole('region', { name: 'Node Problem Detector' })
-  await expect(section.getByText('No custom rules. The detector runs only its built-in checks.')).toBeVisible()
+  await expect(section.getByText('No custom rules.')).toBeVisible()
 
   await section.getByRole('button', { name: 'Add rule' }).click()
   const dialog = page.getByRole('dialog', { name: 'Add a custom rule' })
   await expect(dialog.getByText('Scripts run as root on the nodes')).toBeVisible()
-  await expect(dialog.getByText(/Saving deploys the detector again with this rule/)).toBeVisible()
+  await expect(dialog.getByText('Saving restarts the detector without a Change Plan. Nodes and workloads keep running.')).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Add rule' })).toBeDisabled()
   await dialog.getByLabel(/^Name/).fill('nic-link')
   await expect(dialog.getByText(/It sets the node conditions NicLinkDown\./)).toBeVisible()
@@ -238,7 +238,7 @@ test('custom rules are changed and removed in place while the detector is off', 
 
   await section.getByRole('button', { name: 'Change custom rule disk-io' }).click()
   const dialog = page.getByRole('dialog', { name: 'Change custom rule disk-io' })
-  await expect(dialog.getByText(/The detector is off, so the rule is only kept in the spec/)).toBeVisible()
+  await expect(dialog.getByText('The rule takes effect when the detector is turned on.')).toBeVisible()
   await page.getByRole('combobox', { name: 'Runs on', exact: true }).click()
   await page.getByRole('option', { name: 'GPU nodes', exact: true }).click()
   await dialog.getByRole('button', { name: 'Save rule' }).click()
@@ -248,7 +248,7 @@ test('custom rules are changed and removed in place while the detector is off', 
 
   await section.getByRole('button', { name: 'Remove custom rule nic-link' }).click()
   const confirm = page.getByRole('alertdialog', { name: 'Remove custom rule nic-link' })
-  await expect(confirm).toContainText('the detector is off, so nothing changes on the nodes')
+  await expect(confirm).toContainText('Nothing changes on the nodes while the detector is off.')
   await confirm.getByRole('button', { name: 'Remove' }).click()
   await expect(confirm).toHaveCount(0)
   expect(writes[1]).toEqual([{ ...DISK_RULE, target: 'gpu' }])
@@ -268,16 +268,16 @@ test('the custom rule dialog checks the configuration and shows the API refusal'
   await section.getByRole('button', { name: 'Add rule' }).click()
   const dialog = page.getByRole('dialog', { name: 'Add a custom rule' })
   await dialog.getByLabel(/^Name/).fill('Bad_Name')
-  await expect(dialog.getByText(/Name the rule with lowercase letters/)).toBeVisible()
+  await expect(dialog.getByText(/Use 1–40 lowercase letters, digits, or hyphens/)).toBeVisible()
   await dialog.getByLabel(/^Name/).fill('kernel')
   const config = dialog.getByLabel('Configuration (JSON)')
   await config.fill('{ "plugin": "custom", ')
-  await expect(dialog.getByText(/The configuration is not valid JSON/)).toBeVisible()
+  await expect(dialog.getByText(/Invalid JSON/)).toBeVisible()
   await config.fill(JSON.stringify({ plugin: 'kmsg', source: 'kernel' }))
-  await expect(dialog.getByText(/configuration sets "plugin" to "custom"/)).toBeVisible()
+  await expect(dialog.getByText('For a script rule, set "plugin" to "custom".')).toBeVisible()
   await config.fill(JSON.stringify({ plugin: 'custom', source: 'kernel', conditions: [{ type: 'KernelDeadlock' }] }))
   await dialog.getByLabel('Content').fill('exit 0')
-  await expect(dialog.getByText(/must start with an interpreter line/)).toBeVisible()
+  await expect(dialog.getByText(/Start .+ with an interpreter line/)).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Add rule' })).toBeDisabled()
   await dialog.getByLabel('Content').fill('#!/bin/sh\nexit 0\n')
   await dialog.getByRole('button', { name: 'Add rule' }).click()
@@ -299,7 +299,7 @@ test('turning the Node Problem Detector off keeps its custom rules', async ({ pa
   await page.goto('/platforms/platform-a/configuration?site=site-a')
   const section = page.getByRole('region', { name: 'Node Problem Detector' })
   await section.getByRole('switch', { name: 'Run the Node Problem Detector' }).locator('..').click()
-  await page.getByRole('alertdialog', { name: 'Turn off the Node Problem Detector' }).getByRole('button', { name: 'Turn off' }).click()
+  await page.getByRole('alertdialog', { name: 'Turn off Node Problem Detector' }).getByRole('button', { name: 'Turn off' }).click()
   await expect(page.getByText('Turning off the Node Problem Detector')).toBeVisible()
   expect(writes.map((settings) => settings.nodeProblemDetector)).toEqual([{ enabled: false, customMonitors: [NIC_RULE] }])
 })
@@ -315,9 +315,9 @@ test('the Cluster tab shows each node\'s conditions and lists them on request', 
   await expect(row('gpu-node-02')).toContainText('1 problem')
   await expect(row('gpu-node-02')).toContainText('AMDGPUUnhealthy')
   await expect(row('gpu-node-03')).toContainText('None reported')
-  await expect(row('gpu-node-03').getByRole('button', { name: 'Show the conditions of gpu-node-03' })).toHaveCount(0)
+  await expect(row('gpu-node-03').getByRole('button', { name: 'Show conditions for gpu-node-03' })).toHaveCount(0)
 
-  await row('gpu-node-02').getByRole('button', { name: 'Show the conditions of gpu-node-02' }).click()
+  await row('gpu-node-02').getByRole('button', { name: 'Show conditions for gpu-node-02' }).click()
   const dialog = page.getByRole('dialog', { name: 'Conditions of gpu-node-02' })
   await expect(dialog).toContainText('GPU 3 reports uncorrectable ECC errors')
   await expect(dialog.getByText('FrequentKubeletRestart', { exact: true })).toBeVisible()
@@ -336,5 +336,5 @@ test('a member of the Pool reads the custom rules without their actions', async 
   await expect(section.getByRole('table', { name: 'Custom rules' }).getByRole('row', { name: /nic-link/ })).toContainText('check-nic.sh')
   await expect(section.getByRole('button', { name: 'Add rule' })).toHaveCount(0)
   await expect(section.getByRole('button', { name: 'Change custom rule nic-link' })).toHaveCount(0)
-  await expect(section.getByText('Only an owner of the Platform’s Pool or an admin can change this.')).toBeVisible()
+  await expect(section.getByText('Only Pool owners and admins can change this.')).toBeVisible()
 })

@@ -1,11 +1,11 @@
 /**
  * User-facing copy for the Platform removal actions (decision 010, 2026-10-29 amendment),
  * shared by the detail dialogs (`PlatformLifecycleActions`), the bulk dialogs, and the bulk toast
- * summary (`usePlatformBulkActions`) so they never describe the same choice differently. Every piece
- * of Uninstall copy follows the release choice, from the dialog title to the toast.
+ * summary (`usePlatformBulkActions`) so they never describe the same choice differently. Uninstall
+ * copy that describes effects follows the release choice, from the dialog title to the toast.
  *
- * The wording keeps the glossary distinction visible: Uninstall changes the original deployment
- * targets through a Change Plan, which the confirmed dialog approves with its request unless the
+ * The wording keeps the glossary distinction visible: Uninstall changes the affected Servers
+ * through a Change Plan, which the confirmed dialog approves with its request unless the
  * Change Plan policy requires a separate approval, after which the record is deleted; "Delete only"
  * removes only the swallow record. "Forget" is a deprecated term and is never used.
  */
@@ -34,18 +34,18 @@ export interface PlatformRemovalConsequence {
  */
 export function platformUninstallConsequence(releaseServers: boolean, scope: 'single' | 'bulk'): PlatformRemovalConsequence {
   const bulk = scope === 'bulk'
-  const targets = bulk ? 'each selected platform’s original deployment targets' : 'the original deployment targets'
-  const releasedTargets = bulk ? 'every original deployment target of each selected platform' : 'every original deployment target'
+  const targets = bulk ? 'each eligible Platform’s Servers' : 'the Platform’s Servers'
+  const releasedTargets = bulk ? 'all Servers of each eligible Platform' : 'all Platform Servers'
   return releaseServers
     ? {
         status: 'error',
         title: 'Servers will be released',
-        body: `Swallow will release ${releasedTargets} directly to its provider instead of uninstalling platform software. Releasing removes each deployed operating system. Disk erasure and static IP effects depend on the options below. This cannot be undone.`,
+        body: `Release permanently removes the OS from ${releasedTargets} and skips software uninstall. The options below control disk erasure and static IPs.`,
       }
     : {
         status: 'warning',
         title: 'Platform software will be removed',
-        body: `Swallow will remove platform services, configuration, credentials, and managed state from ${targets}. The operating system, user data, and other installed packages remain. Hosts are not rebooted. This uninstall cannot be undone.`,
+        body: `Uninstall permanently removes Platform services, settings, credentials, and state from ${targets}. The OS, user data, and other packages stay; Servers do not reboot.`,
       }
 }
 
@@ -57,8 +57,8 @@ export function platformUninstallConsequence(releaseServers: boolean, scope: 'si
 export function platformUninstallDeleteHint(releaseServers: boolean, scope: 'single' | 'bulk'): string {
   const step = releaseServers ? 'release' : 'uninstall'
   return scope === 'bulk'
-    ? `Confirming approves each platform’s ${step} and starts it, unless the Change Plan policy requires a separate approval in Change Plans. Each Swallow record is deleted once that platform’s ${step} succeeds; a failed ${step} keeps it.`
-    : `Confirming approves the ${step} and starts it, unless the Change Plan policy requires a separate approval in Change Plans. The Swallow record is deleted once the ${step} succeeds; a failed ${step} keeps it.`
+    ? `Each ${step} starts on confirmation unless separate approval is required in Change Plans. Only successful ${step}s delete their Platform records.`
+    : `The ${step} starts on confirmation unless separate approval is required in Change Plans. The Platform record is deleted only on success.`
 }
 
 /** Heading and introduction of an Uninstall dialog. */
@@ -74,19 +74,18 @@ export interface PlatformBulkUninstallDialogCopy extends PlatformUninstallDialog
 
 /**
  * Title and intro of the single-Platform Uninstall dialog for `platformName`. Checking "Release all
- * servers instead of uninstalling platform software" makes the proposed action a release of every
- * original deployment target (platforms.md "Delete A Platform": the software removal is skipped), so
- * the heading and intro then describe a release rather than a software uninstall.
+ * Servers" releases the Platform's Servers and skips software removal (platforms.md "Delete A
+ * Platform"), so the heading and intro then describe a release rather than a software uninstall.
  */
 export function platformUninstallDialogCopy(choice: PlatformUninstallChoice, platformName: string): PlatformUninstallDialogCopy {
   return choice.releaseServers
     ? {
         title: 'Release platform servers',
-        description: `Release every server of “${platformName}” to its provisioner instead of uninstalling platform software. The original deployment targets are released, and the Swallow record is deleted after the release succeeds.`,
+        description: `Release the Servers of “${platformName}”.`,
       }
     : {
         title: 'Uninstall platform',
-        description: `Remove Swallow-managed platform software from “${platformName}”. The uninstall acts on the original deployment targets, and the Swallow record is deleted after it succeeds.`,
+        description: `Uninstall Platform software from the Servers of “${platformName}”.`,
       }
 }
 
@@ -97,13 +96,13 @@ export function platformUninstallDialogCopy(choice: PlatformUninstallChoice, pla
 export function platformBulkUninstallDialogCopy(choice: PlatformUninstallChoice): PlatformBulkUninstallDialogCopy {
   return choice.releaseServers
     ? {
-        title: 'Release servers of selected platforms',
-        description: 'Release the servers of selected Platforms that are currently eligible to their provisioner instead of uninstalling platform software; each gets its own Change Plan. Ineligible selections will be skipped.',
-        listLabel: 'Platforms whose servers are released',
+        title: 'Release selected Platforms’ Servers',
+        description: 'Each eligible Platform gets its own Change Plan; the rest are skipped.',
+        listLabel: 'Platforms whose Servers will be released',
       }
     : {
         title: 'Uninstall selected platforms',
-        description: 'Uninstall platform software from selected Platforms that are currently eligible; each gets its own Change Plan. Ineligible selections will be skipped.',
+        description: 'Each eligible Platform gets its own Change Plan; the rest are skipped.',
         listLabel: 'Platforms to uninstall',
       }
 }
@@ -123,9 +122,9 @@ export function platformBulkUninstallConfirmLabel(choice: PlatformUninstallChoic
 export function platformBlockingWorkflowsLabel(releaseServers: boolean, scope: 'single' | 'bulk'): string {
   const bulk = scope === 'bulk'
   const action = releaseServers
-    ? bulk ? 'release the selected platforms’ servers' : 'release the servers'
-    : bulk ? 'uninstall the selected platforms' : 'uninstall'
-  return `Cancel these workflows, then ${action}`
+    ? bulk ? 'bulk release' : 'release'
+    : bulk ? 'bulk uninstall' : 'uninstall'
+  return `Cancel Workflows before ${action}`
 }
 
 /**
@@ -140,12 +139,12 @@ export function platformUninstallAcceptedToast(
 ): { tone: 'success' | 'warning'; title: string; description: string } {
   if (result.awaitingApproval) {
     return choice.releaseServers
-      ? { tone: 'warning', title: 'Server release waits for approval', description: changePlanWaitDescription(result, `release ${targets} to the provider`) }
+      ? { tone: 'warning', title: 'Server release waits for approval', description: changePlanWaitDescription(result, `release ${targets}`) }
       : { tone: 'warning', title: 'Uninstall waits for approval', description: changePlanWaitDescription(result, `remove platform software from ${targets}`) }
   }
   return choice.releaseServers
-    ? { tone: 'success', title: 'Server release started', description: `Swallow is releasing ${targets} directly to the provider. The Swallow record is deleted after every release succeeds.` }
-    : { tone: 'success', title: 'Uninstall started', description: `Swallow is removing platform software from ${targets}. The Swallow record is deleted after the uninstall succeeds.` }
+    ? { tone: 'success', title: 'Server release started', description: `The Platform record is deleted only after release succeeds on ${targets}.` }
+    : { tone: 'success', title: 'Uninstall started', description: `The Platform record is deleted only after uninstall succeeds on ${targets}.` }
 }
 
 /**
@@ -165,35 +164,35 @@ export function platformRecordDeleteConsequence(context: PlatformRecordDeleteCon
     return {
       status: 'warning',
       title: 'Nothing was installed',
-      body: 'This Platform’s install has not started. Swallow will withdraw its Change Plan, release the Servers it claimed, and delete the record. Hosts were never changed.',
+      body: 'Permanently delete the record and withdraw its Change Plan. Its Servers become available without any changes to their OS or software.',
     }
   }
   if (context === 'uninstalled') {
     return {
       status: 'error',
       title: 'Delete the remaining record',
-      body: 'Platform software has already been removed from the original deployment targets. Swallow will permanently delete this record and its owned projections. Hosts will not be changed. This cannot be undone.',
+      body: 'Permanently delete the record. No Servers are changed.',
     }
   }
   if (context === 'external') {
     return {
       status: 'error',
-      title: 'Hosts will not be changed',
-      body: 'This Platform was not deployed by Swallow, so Swallow cannot uninstall it. Swallow will cancel its in-flight workflows, then permanently delete the record and owned projections. Any Platform still running on the hosts keeps running. This cannot be undone.',
+      title: 'Servers will not be changed',
+      body: 'Swallow did not deploy this Platform and cannot uninstall it. Deletion cancels unfinished Workflows and permanently removes the record; installed software stays.',
     }
   }
   return {
     status: 'error',
-    title: 'Hosts will not be cleaned up',
-    body: 'Swallow will cancel this Platform’s in-flight workflows, then permanently delete the record and owned projections. It will not uninstall platform software or release servers; any software still running on the hosts keeps running. If you want host cleanup, cancel this dialog and use Uninstall instead; if an uninstall is already running, let it finish. This cannot be undone.',
+    title: 'Servers will not be cleaned up',
+    body: 'Deletion cancels unfinished Workflows and permanently removes the record; installed software stays and Servers are not released. To clean up Servers, use Uninstall or let the current uninstall finish.',
   }
 }
 
 /** Consequence of the bulk record-only Delete, which targets every selected Platform. */
 export const PLATFORM_BULK_RECORD_DELETE_CONSEQUENCE: PlatformRemovalConsequence = {
   status: 'error',
-  title: 'Hosts will not be changed',
-  body: 'Swallow will cancel each selected Platform’s in-flight workflows, then permanently delete its record and owned projections. Any Platform software still running on hosts keeps running. This cannot be undone.',
+  title: 'Servers will not be changed',
+  body: 'Deletion cancels unfinished Workflows and permanently removes the selected Platform records. Installed software stays.',
 }
 
 /** How a bulk uninstall's accepted Platforms went, counted from their outcomes. */
@@ -225,10 +224,10 @@ export function platformBulkUninstallToast(
     started > 0 ? `${started} ${plural(started, step)} started; each record is deleted after its ${step} succeeds.` : '',
     waiting > 0 ? `${waiting} ${plural(waiting, step)} ${waiting === 1 ? 'waits' : 'wait'} for approval in Change Plans.` : '',
     deletedAtOnce > 0
-      ? `${deletedAtOnce} ${plural(deletedAtOnce, 'Platform')} whose install never started ${deletedAtOnce === 1 ? 'was' : 'were'} deleted at once; no host was changed.`
+      ? `${deletedAtOnce} ${plural(deletedAtOnce, 'Platform')} deleted before installation; no Servers changed.`
       : '',
     alreadyRunning > 0
-      ? `${alreadyRunning} ${plural(alreadyRunning, 'Platform')} ${alreadyRunning === 1 ? 'was' : 'were'} already being uninstalled; nothing changed for ${alreadyRunning === 1 ? 'it' : 'them'}.`
+      ? `${alreadyRunning} ${plural(alreadyRunning, 'Platform')} already uninstalling; no new action.`
       : '',
   ].filter(Boolean)
   const description = notes.join(' ')
@@ -253,6 +252,6 @@ export function platformBulkDeleteToast(accepted: number): { title: string; part
   return {
     title: 'Platform records deleted',
     partialTitle: 'Platform records partially deleted',
-    description: `${accepted} Swallow ${plural(accepted, 'record')} and owned projections were removed. Hosts were not changed.`,
+    description: `${accepted} ${plural(accepted, 'record')} removed. Servers were not changed.`,
   }
 }

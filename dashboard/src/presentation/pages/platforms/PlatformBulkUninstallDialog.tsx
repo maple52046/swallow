@@ -34,12 +34,12 @@ interface PlatformBulkUninstallDialogProps {
  * Confirms and fans out Uninstall across the eligible Platforms of a bulk selection, listing the
  * skipped ones with their reason (not deployed by swallow, already uninstalling or uninstalled, a
  * locked or unreadable target). It offers the same choices as the single dialog: release the
- * servers instead, and, through the variant behind the submit chevron, delete each record after its
- * own operation succeeds (`deleteRecord`). With the release choice checked the title, intro, and
+ * servers instead, and delete each record only after its own operation succeeds.
+ * With the release choice checked the title and
  * target list describe a release of the servers, not a software uninstall.
  *
  * Bulk destructive actions cannot ask a user to type every platform name, so the gate is
- * typing `uninstall`; the record choice is then the explicit submit variant. The dialog lists the
+ * typing `uninstall`. The dialog lists the
  * unfinished Workflows holding any targeted platform's servers and requires confirming that the
  * backend cancels them first (`cancelActiveWorkflows`, decision 061). It stays open with each
  * failure listed when every request failed; otherwise it hands control back to the page.
@@ -125,7 +125,7 @@ export function PlatformBulkUninstallDialog({ eligibility, onClose, onDone }: Pl
         {skipped.length > 0 && (
           <Alert status="info" title={`${skipped.length} selected ${plural(skipped.length, 'platform')} skipped`}>
             <Stack gap="1">
-              <Text>These selected platforms cannot be uninstalled and will remain unchanged by this action.</Text>
+              <Text>These Platforms won&apos;t change.</Text>
               <List.Root aria-label="Platforms skipped by uninstall" className="sw-dialog-name-list" ps="4">
                 {skipped.map((entry) => (
                   <List.Item key={entry.platform.id}>{entry.platform.name} — {entry.reason}</List.Item>

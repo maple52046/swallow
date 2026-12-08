@@ -28,7 +28,7 @@ export function MemberConditionsDialog({ subject, onClose }: { subject: MemberCo
       onClose={onClose}
       size="lg"
       title={`Conditions of ${subject?.nodeName ?? ''}`}
-      description="Reported by the cluster for this node at the last membership sync. True means the check found its problem. They do not change the member's state or the Server's health."
+      description="From the last sync. True flags a problem without changing member state or Server health."
     >
       <Stack gap="3">
         {subject?.conditions.map((condition) => (

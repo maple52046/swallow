@@ -67,7 +67,7 @@ exporters were installed:
 | Exporter | Port | Installed on |
 | --- | --- | --- |
 | node-exporter | 9100 | every deployed Server swallow automates (CPU, memory, disk, network), from the OS package: `prometheus-node-exporter` on Debian and Ubuntu, `node_exporter` on the RHEL family (from EPEL) |
-| AMD Device Metrics Exporter | 5001 | AMD GPU Servers: as Managed Software on a single Server, on a Slurm Platform's GPU compute nodes, or by the AMD GPU Operator on a Kubernetes Platform's GPU nodes when its Device Metrics Exporter is on; the same metric names everywhere |
+| AMD Device Metrics Exporter | 5001 | AMD GPU Servers: as Managed Software on a single Server, on a Slurm Platform's GPU compute nodes, or by the AMD GPU Operator on a Kubernetes Platform's GPU nodes when **GPU monitoring** is on; the same metric names everywhere |
 | Omnistat | 8001 | a Slurm Platform's compute nodes when Omnistat is its job monitoring |
 | [rdc-exporter](https://github.com/maple52046/rdc-exporter) | 5000 | swallow neither installs it on hosts nor collects it: the Site's Prometheus collects only the exporters swallow installed |
 

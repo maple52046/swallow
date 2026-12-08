@@ -45,7 +45,7 @@ async function reviewFeatures(page: Page): Promise<Record<string, string>> {
   return Object.fromEntries(labels.map((label, index) => [label, values[index]]))
 }
 
-const CLOCK_CHECK_REVIEW = { 'Clock check': 'Required: an unsynchronized node fails the deployment' }
+const CLOCK_CHECK_REVIEW = { 'Clock check': 'Required: stop if clocks are out of sync' }
 
 // The GPU Operator is a deploy feature (decision 062) the wizard proposes, with its Device Metrics
 // Exporter as the Platform's GPU monitoring (monitoring.md §4.2), whenever a selected workload
@@ -62,11 +62,11 @@ test('the deploy wizard proposes the AMD GPU Operator with GPU monitoring for AM
   await expect(page.getByRole('combobox', { name: 'GPU allocation mode' })).toContainText('Device Plugin')
   await expect(page.getByRole('combobox', { name: 'DRA driver version' })).toHaveCount(0)
   await expect(page.getByRole('switch', { name: 'Node Labeller' })).toBeChecked()
-  await expect(page.getByRole('switch', { name: 'Device Metrics Exporter' })).toBeChecked()
+  await expect(page.getByRole('switch', { name: 'GPU monitoring' })).toBeChecked()
 
   await expect(page.getByRole('group', { name: 'Managed GPU nodes' })).toHaveCount(0)
   await expect(page.getByRole('checkbox', { name: 'gpu-node-02' })).toHaveCount(0)
-  await expect(page.getByText(/manages every node its Node Feature Discovery finds/)).toBeVisible()
+  await expect(page.getByText(/Covers supported AMD GPUs, including SR-IOV virtual functions/)).toBeVisible()
 
   await chooseOption(page, 'GPU allocation mode', 'DRA')
   await expect(page.getByRole('combobox', { name: 'DRA driver version' })).toContainText('v1.0.1')
@@ -76,8 +76,8 @@ test('the deploy wizard proposes the AMD GPU Operator with GPU monitoring for AM
     'AMD GPU Operator': 'v1.5.1 · DRA',
     'DRA driver': 'v1.0.1',
     'Node Labeller': 'On',
-    'GPU monitoring': 'Device Metrics Exporter, collected by the Site Prometheus',
-    'Auto Node Remediation': 'On while the Node Problem Detector runs',
+    'GPU monitoring': 'On',
+    'Auto Node Remediation': 'On with Node Problem Detector',
     ...CLOCK_CHECK_REVIEW,
   })
   await page.getByRole('button', { name: 'Deploy Kubernetes Platform' }).click()
@@ -100,7 +100,7 @@ test('a click turns off the GPU Operator metrics exporter and its node labeller'
   await installApiFixtures(page, { freePlatformCandidates: true, onPlatformDeploymentRequest: (body) => { submitted = body } })
   await startKubernetesDeploy(page, ['gpu-node-02', 'gpu-node-03'])
 
-  const exporter = page.getByRole('switch', { name: 'Device Metrics Exporter' })
+  const exporter = page.getByRole('switch', { name: 'GPU monitoring' })
   const labeller = page.getByRole('switch', { name: 'Node Labeller' })
   await exporter.locator('xpath=following-sibling::*[1]').click()
   await labeller.locator('xpath=following-sibling::*[1]').click()
@@ -132,8 +132,8 @@ test('Auto Node Remediation is proposed with the exporter and is sent only when 
 
   const remediation = page.getByRole('switch', { name: 'Auto Node Remediation' })
   await expect(remediation).toBeChecked()
-  await expect(page.getByText(/outside Swallow's workflows\. It stays off when a node uses an SR-IOV virtual function\. On a Platform that runs from RAM the reboot is skipped\./)).toBeVisible()
-  const exporter = page.getByRole('switch', { name: 'Device Metrics Exporter' })
+  await expect(page.getByText(/Not available with SR-IOV virtual functions\. RAM-booted nodes skip reboot\./)).toBeVisible()
+  const exporter = page.getByRole('switch', { name: 'GPU monitoring' })
   await exporter.locator('xpath=following-sibling::*[1]').click()
   await expect(remediation).toHaveCount(0)
   await exporter.locator('xpath=following-sibling::*[1]').click()
@@ -168,7 +168,7 @@ test('a Platform shows Auto Node Remediation from its spec and turns it back on 
   const dialog = page.getByRole('dialog', { name: 'Configure AMD GPU Operator' })
   const remediation = dialog.getByRole('switch', { name: 'Auto Node Remediation' })
   await expect(remediation).not.toBeChecked()
-  await expect(dialog.getByText(/This Platform runs from RAM, so the reboot is skipped\./)).toBeVisible()
+  await expect(dialog.getByText(/These RAM-booted nodes won’t reboot\./)).toBeVisible()
   await remediation.locator('xpath=following-sibling::*[1]').click()
   await expect(remediation).toBeChecked()
   await dialog.getByRole('button', { name: 'Apply changes' }).click()
@@ -178,7 +178,7 @@ test('a Platform shows Auto Node Remediation from its spec and turns it back on 
     enabled: true, version: 'v1.5.1', allocationMode: 'device-plugin', resourceNaming: 'single',
     nodeLabeller: true, metricsExporter: true,
   }])
-  await expect(section.getByRole('definition').filter({ hasText: 'On while the Node Problem Detector runs, without the reboot step' })).toBeVisible()
+  await expect(section.getByRole('definition').filter({ hasText: 'On with Node Problem Detector (no reboot)' })).toBeVisible()
 })
 
 // platforms.md "Auto Node Remediation": only the run finds the nodes that use an SR-IOV virtual
@@ -190,7 +190,7 @@ test('the GPU Operator section names the Servers whose virtual functions left Au
   await page.goto('/platforms/platform-a/configuration?site=site-a')
   const section = page.getByRole('region', { name: 'AMD GPU Operator' })
   await expect(section.getByRole('definition').filter({ hasText: 'Off: gpu-node-02, gpu-node-03 use SR-IOV virtual functions' })).toBeVisible()
-  await expect(section).not.toContainText('On while the Node Problem Detector runs')
+  await expect(section).not.toContainText('On with Node Problem Detector')
 })
 
 test('the GPU Operator is not proposed and cannot be chosen without an AMD workload node', async ({ page }) => {
@@ -201,7 +201,7 @@ test('the GPU Operator is not proposed and cannot be chosen without an AMD workl
   const install = page.getByRole('switch', { name: 'Enable AMD GPU Operator' })
   await expect(install).not.toBeChecked()
   await expect(install).toBeDisabled()
-  await expect(page.getByText('None of the selected workload Servers has an AMD compute GPU.')).toBeVisible()
+  await expect(page.getByText('Select a workload Server with an AMD compute GPU.')).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'GPU allocation mode' })).toHaveCount(0)
   expect(await reviewFeatures(page)).toEqual({ 'AMD GPU Operator': 'Not installed', ...CLOCK_CHECK_REVIEW })
   await page.getByRole('button', { name: 'Deploy Kubernetes Platform' }).click()
@@ -220,7 +220,7 @@ test('the untouched GPU Operator proposal follows the workload Servers', async (
 
   await changeRoles(page, { 'gpu-node-02': 'Worker' })
   await expect(install).toBeChecked()
-  await expect(page.getByRole('switch', { name: 'Device Metrics Exporter' })).toBeChecked()
+  await expect(page.getByRole('switch', { name: 'GPU monitoring' })).toBeChecked()
 
   await changeRoles(page, { 'gpu-node-02': 'Not included' })
   await expect(install).not.toBeChecked()
@@ -256,7 +256,7 @@ test('an explicit GPU Operator off survives changing the workload Servers', asyn
 test('a touched GPU Operator stays on without AMD workers and blocks the Features step', async ({ page }) => {
   await installApiFixtures(page, { freePlatformCandidates: true })
   await startKubernetesDeploy(page, ['gpu-node-02'])
-  const exporter = page.getByRole('switch', { name: 'Device Metrics Exporter' })
+  const exporter = page.getByRole('switch', { name: 'GPU monitoring' })
   await exporter.locator('xpath=following-sibling::*[1]').click()
   await expect(exporter).not.toBeChecked()
 
@@ -265,7 +265,7 @@ test('a touched GPU Operator stays on without AMD workers and blocks the Feature
   await expect(install).toBeChecked()
   await expect(exporter).not.toBeChecked()
   await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled()
-  await expect(page.getByRole('status').filter({ hasText: 'No workload Server in this Platform has an AMD compute GPU.' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'No workload Server has an AMD compute GPU.' })).toBeVisible()
 
   await install.locator('xpath=following-sibling::*[1]').click()
   await expect(install).not.toBeChecked()
@@ -340,7 +340,7 @@ test('uninstalling the GPU Operator asks first, then sends enabled false and sta
   const section = page.getByRole('region', { name: 'AMD GPU Operator' })
   await section.getByRole('button', { name: 'Uninstall' }).click()
   const confirm = page.getByRole('alertdialog', { name: 'Uninstall AMD GPU Operator' })
-  await expect(confirm).toContainText('the Platform itself keeps running')
+  await expect(confirm).toContainText('prevents Pods from requesting AMD GPUs')
   await confirm.getByRole('button', { name: 'Uninstall GPU Operator' }).click()
   await expect.poll(() => requests).toEqual([{ enabled: false }])
   await expect(page).toHaveURL('/platforms/platform-a/configuration?site=site-a')
@@ -353,13 +353,13 @@ test('a Platform without a GPU Operator offers to install it', async ({ page }) 
   await installApiFixtures(page, { withoutPlatformGPUOperator: true, onGPUOperatorRequest: (_, body) => { requests.push(body) } })
   await page.goto('/platforms/platform-a/configuration?site=site-a')
   const section = page.getByRole('region', { name: 'AMD GPU Operator' })
-  await expect(section).toContainText('Not installed. Install it to schedule workloads on the AMD GPUs of this Platform.')
+  await expect(section).toContainText('Install to schedule workloads on AMD GPUs.')
   await section.getByRole('button', { name: 'Install' }).click()
   const dialog = page.getByRole('dialog', { name: 'Install AMD GPU Operator' })
   await expect(dialog.getByRole('group', { name: 'Managed GPU nodes' })).toHaveCount(0)
   // A new operator proposes the same defaults as the deploy wizard, GPU monitoring included.
   await expect(dialog.getByRole('switch', { name: 'Node Labeller' })).toBeChecked()
-  await expect(dialog.getByRole('switch', { name: 'Device Metrics Exporter' })).toBeChecked()
+  await expect(dialog.getByRole('switch', { name: 'GPU monitoring' })).toBeChecked()
   await dialog.getByRole('button', { name: 'Install GPU Operator' }).click()
   await expect(dialog).toBeHidden()
   // Turning the operator on converges without approval.
@@ -398,16 +398,16 @@ test('a remediation mapping added while Auto Node Remediation runs is approved w
   })
   await page.goto('/platforms/platform-a/configuration?site=site-a')
   const section = page.getByRole('region', { name: 'AMD GPU Operator' })
-  await expect(section.getByText(/Built-in mappings cover AMDGPUHardwareAssertionHwa, AMDGPUDeviceInternalError, AMDGPUUncorrectableEccError, AMDGPUKernelCrash/)).toBeVisible()
-  await expect(section.getByText('No mappings of this Platform’s own. Only the built-in mappings apply.')).toBeVisible()
+  await expect(section.getByText(/Defaults for AMDGPUHardwareAssertionHwa, AMDGPUDeviceInternalError, AMDGPUUncorrectableEccError, AMDGPUKernelCrash/)).toBeVisible()
+  await expect(section.getByText('No custom mappings.')).toBeVisible()
 
   await section.getByRole('button', { name: 'Add mapping' }).click()
   const dialog = page.getByRole('dialog', { name: 'Add a remediation mapping' })
-  await expect(dialog.getByText(/saving is a Change Plan, and saving approves it/)).toBeVisible()
+  await expect(dialog.getByText(/Saving approves a Change Plan for future repairs/)).toBeVisible()
   await dialog.getByLabel(/^Node condition/).fill('NicLinkDown')
-  await dialog.getByRole('switch', { name: 'Skip the reboot' }).locator('xpath=following-sibling::*[1]').click()
+  await dialog.getByRole('switch', { name: 'Skip reboot' }).locator('xpath=following-sibling::*[1]').click()
   await dialog.getByLabel('Notification message').fill('Check the cable of {nic}')
-  await expect(dialog.getByText(/none of them a single quote, a brace, or a control character/)).toBeVisible()
+  await expect(dialog.getByText(/without single quotes, braces, or control characters/)).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Add mapping' })).toBeDisabled()
   await dialog.getByLabel('Notification message').fill('Check the NIC cable.')
   await dialog.getByLabel('Window', { exact: true }).fill('2h')
@@ -437,8 +437,8 @@ test('remediation mappings are changed and removed while Auto Node Remediation i
   })
   await page.goto('/platforms/platform-a/configuration?site=site-a')
   const section = page.getByRole('region', { name: 'AMD GPU Operator' })
-  await expect(section.getByText(/Built-in mappings cover AMDGPUHardwareAssertionHwa, AMDGPUDeviceInternalError, AMDGPUKernelCrash:/)).toBeVisible()
-  await expect(section.getByText(/Auto Node Remediation is off, so these take effect once it is turned on\./)).toBeVisible()
+  await expect(section.getByText(/Defaults for AMDGPUHardwareAssertionHwa, AMDGPUDeviceInternalError, AMDGPUKernelCrash:/)).toBeVisible()
+  await expect(section.getByText(/Applies when Auto Node Remediation is on\./)).toBeVisible()
   const row = section.getByRole('table', { name: 'Remediation mappings' }).getByRole('row', { name: /AMDGPUUncorrectableEccError/ })
   await expect(row).toContainText('Skipped (nodes run from RAM)')
   await expect(row).toContainText('Waits for a person')
@@ -447,21 +447,21 @@ test('remediation mappings are changed and removed while Auto Node Remediation i
   await section.getByRole('button', { name: 'Change the mapping of AMDGPUUncorrectableEccError' }).click()
   const dialog = page.getByRole('dialog', { name: 'Change the mapping of AMDGPUUncorrectableEccError' })
   await expect(dialog.getByLabel(/^Node condition/)).toBeDisabled()
-  await expect(dialog.getByText(/nodes run from RAM, so the operator never reboots them/)).toBeVisible()
-  await expect(dialog.getByText(/Auto Node Remediation is off, so the mapping is only kept/)).toBeVisible()
+  await expect(dialog.getByText('RAM-booted nodes never reboot during repair.')).toBeVisible()
+  await expect(dialog.getByText('The mapping takes effect when Auto Node Remediation is turned on.')).toBeVisible()
   await dialog.getByLabel('Iterations').fill('3')
   await dialog.getByRole('button', { name: 'Save mapping' }).click()
   await expect(dialog).toHaveCount(0)
   expect(writes).toEqual([[{ ...ECC_MAPPING, validationTestsProfile: { recipe: 'gst_stress', iterations: 3, timeoutSeconds: 3600 } }]])
-  await expect(page.getByText(/The mappings are kept in the spec and take effect once Auto Node Remediation runs\./)).toBeVisible()
+  await expect(page.getByText('The mappings take effect when Auto Node Remediation starts.')).toBeVisible()
 
   await section.getByRole('button', { name: 'Remove the mapping of AMDGPUUncorrectableEccError' }).click()
   const confirm = page.getByRole('alertdialog', { name: 'Remove the mapping of AMDGPUUncorrectableEccError' })
-  await expect(confirm).toContainText('AMDGPUUncorrectableEccError goes back to its built-in mapping. Auto Node Remediation is off, so only the spec changes.')
+  await expect(confirm).toContainText('AMDGPUUncorrectableEccError returns to its default mapping. Auto Node Remediation is off; nodes are unaffected.')
   await confirm.getByRole('button', { name: 'Remove' }).click()
   await expect(confirm).toHaveCount(0)
   expect(writes[1]).toBeNull()
-  await expect(section.getByText('No mappings of this Platform’s own. Only the built-in mappings apply.')).toBeVisible()
+  await expect(section.getByText('No custom mappings.')).toBeVisible()
 })
 
 // Configure and Uninstall write the whole gpuOperator setting, so they carry the stored mappings.
@@ -496,6 +496,6 @@ test('the GPU Operator section lists no remediation mappings without the exporte
   await installApiFixtures(page, { platformGPUOperatorSettings: { metricsExporter: false } })
   await page.goto('/platforms/platform-a/configuration?site=site-a')
   const section = page.getByRole('region', { name: 'AMD GPU Operator' })
-  await expect(section.getByRole('term').filter({ hasText: 'Device Metrics Exporter' })).toBeVisible()
+  await expect(section.getByRole('term').filter({ hasText: 'GPU monitoring' })).toBeVisible()
   await expect(section.getByRole('heading', { name: 'Remediation mappings' })).toHaveCount(0)
 })

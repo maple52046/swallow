@@ -182,17 +182,17 @@ export function useSlurmDeployForm({ platformName, siteId, servers, heldBy }: Pl
             <Field.Root>
               <Field.Label>Cluster name</Field.Label>
               <Input value={clusterName} onChange={(event) => setClusterName(event.target.value)} placeholder={platformName.trim() || 'lab-slurm'} />
-              <Field.HelperText>Slurm ClusterName; defaults to a sanitized Platform name.</Field.HelperText>
+              <Field.HelperText>Defaults to the Platform name, adjusted for Slurm.</Field.HelperText>
             </Field.Root>
             <Field.Root>
               <Field.Label>slurmrestd API version</Field.Label>
               <Input value={apiVersion} onChange={(event) => setAPIVersion(event.target.value)} placeholder="Auto-detect (for example, v0.0.42)" />
-              <Field.HelperText>Leave blank to detect the endpoint version during deployment.</Field.HelperText>
+              <Field.HelperText>Leave blank to detect the version automatically.</Field.HelperText>
             </Field.Root>
           </div>
         </AdvancedSettings>
         {requirementState.status === 'loading' && (
-          <Alert status="info" title="Loading Slurm deployment requirement">Node selection remains unavailable until the current policy is known.</Alert>
+          <Alert status="info" title="Loading Slurm requirements">Wait for requirements before selecting nodes.</Alert>
         )}
         {requirementState.status === 'error' && (
           <Alert status="error" title="Slurm deployment requirement is unavailable">
@@ -203,18 +203,17 @@ export function useSlurmDeployForm({ platformName, siteId, servers, heldBy }: Pl
       </>
     ),
     basicsValid: requirementState.status === 'ready',
-    basicsBlockedReason: 'Wait for the Slurm deployment policy to load.',
+    basicsBlockedReason: 'Wait for Slurm requirements to load.',
     machines: {
       name: 'Nodes & Roles',
-      title: 'Nodes and daemons',
+      title: 'Nodes and roles',
       intro: (
         <>
           <Alert status="info" title={'Minimum resources: ' + formatMinimumResources(minimumResources)}>
-            The same observed-hardware floor applies to controller, compute, and login roles. Ineligible Servers remain visible with their shortfalls.
+            All roles have the same minimums; the Server list shows any shortfalls.
           </Alert>
-          <Alert status="info" title="Assign Slurm roles per node">
-            A node may run the controller daemon (slurmctld), the compute daemon (slurmd), both, or be a login (submission) host. At least one controller
-            and one compute node are required. A login node also hosts the shared storage for HA and self-hosted workload storage.
+          <Alert status="info" title="Controller and compute required">
+            Choose at least one of each; a Server can do both. A login node accepts job submissions and can host shared storage.
           </Alert>
           <HStack gap="2" wrap="wrap">
             <Badge colorPalette={controllerIds.length > 0 ? 'green' : 'orange'} variant="subtle">{controllerIds.length} controller</Badge>
@@ -223,9 +222,8 @@ export function useSlurmDeployForm({ platformName, siteId, servers, heldBy }: Pl
             <Badge colorPalette={selectedIds.length > 0 ? 'blue' : 'gray'} variant="subtle">{selectedIds.length} selected</Badge>
           </HStack>
           {highlyAvailable && (
-            <Alert status="info" title="Shared controller state is provisioned automatically">
-              Multiple controllers require one shared StateSaveLocation. Swallow sets it up for you — a managed NFS export on a selected node, mounted on
-              every controller — so there is nothing to enter here. (Lab-grade: the export host is a single storage failure domain.)
+            <Alert status="info" title="Controllers share storage">
+              No setup is needed, but a single storage host can affect all controllers if it fails.
             </Alert>
           )}
         </>
@@ -289,7 +287,7 @@ export function useSlurmDeployForm({ platformName, siteId, servers, heldBy }: Pl
       blockedReason: !workloadValid
         ? 'Complete the enabled shared-storage settings.'
         : !monitoringValid
-          ? 'The Device Metrics Exporter needs a compute node with AMD GPUs.'
+          ? 'Select an AMD GPU compute node or choose Omnistat.'
           : containersEmpty
             ? 'Choose native OCI containers or a container engine, or turn Container runtime off.'
             : 'Correct the advanced GPU settings.',
@@ -373,7 +371,7 @@ export function useSlurmDeployForm({ platformName, siteId, servers, heldBy }: Pl
             label: 'Job monitoring',
             value: monitoring === 'none'
               ? 'Not included'
-              : `${monitoring === 'omnistat' ? 'Omnistat' : 'AMD Device Metrics Exporter'}, collected by the Site Prometheus`,
+              : monitoring === 'omnistat' ? 'Omnistat' : 'AMD Device Metrics Exporter',
           },
           ...(monitoring === 'omnistat' ? [{
             label: 'GPU hardware counters',

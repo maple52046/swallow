@@ -184,12 +184,12 @@ test('the clock check is required by default and can be relaxed to a warning', a
     if (relax) {
       await clocks.locator('xpath=following-sibling::*[1]').click()
       await expect(clocks).not.toBeChecked()
-      await expect(page.getByText(/only reported as a warning/)).toBeVisible()
+      await expect(page.getByText(/Deployment continues with a warning/)).toBeVisible()
     }
     await next.click()
     await expect(page.getByRole('heading', { name: 'Node groups and partitions' })).toBeVisible()
     await next.click()
-    await expect(page.getByText(relax ? /^Warning only/ : /^Required: an unsynchronized node/)).toBeVisible()
+    await expect(page.getByText(relax ? /^Warning only/ : /^Required: stop if clocks are out of sync/)).toBeVisible()
     await page.getByRole('button', { name: 'Deploy Slurm Platform' }).click()
     await expectPlatformInstallStarted(page)
   }

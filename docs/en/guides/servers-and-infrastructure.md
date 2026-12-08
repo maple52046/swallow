@@ -463,7 +463,7 @@ projection, preventing reconcile from immediately recreating it.
 A Server that a Platform was deployed onto belongs to that Platform until the
 Platform is uninstalled or its record is deleted. While it does, **Take action**
 says which Platform it belongs to and disables **Release** and **Delete only**;
-release its Servers by uninstalling the Platform with **Release all servers**.
+release its Servers by uninstalling the Platform with **Release all Servers**.
 
 To delete several Servers, select them and choose **Delete only** from
 **Take action**. The dialog lists them and names any that belong to a Platform or

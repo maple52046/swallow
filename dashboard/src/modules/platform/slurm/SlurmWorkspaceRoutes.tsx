@@ -41,13 +41,12 @@ export function SlurmPartitionsRoute({ platform, members, canOperate, onChanged,
 function LivePartitions({ platform }: { platform: PlatformTabProps['platform'] }) {
   const state = useSlurmCluster(platform.id, platform.integrationId)
   if (state.status === 'loading') {
-    return <EmptyState title="Loading partitions" message="Reading live scheduler state from slurmrestd." />
+    return <EmptyState title="Loading partitions" message="Waiting for Slurm." />
   }
   if (state.status === 'unavailable') {
     return (
       <Alert status="info" title="Live partitions are unavailable">
-        A reachable slurmrestd Integration is required. This does not change the Platform lifecycle
-        or the recorded node-role assignments.
+        No live connection to Slurm. Configured node roles are still shown.
       </Alert>
     )
   }
@@ -75,11 +74,11 @@ function LivePartitions({ platform }: { platform: PlatformTabProps['platform'] }
 
 function PartitionTable({ partitions }: { partitions: Array<{ name: string; state: string; nodeSpec: string; totalNodes: number }> }) {
   if (partitions.length === 0) {
-    return <EmptyState title="No partitions" message="slurmrestd reported no scheduling partitions." />
+    return <EmptyState title="No partitions" message="Slurm reported no partitions." />
   }
   return (
     <section className="sw-section">
-      <SectionHeader title="Live partitions" description="The scheduling partitions slurmrestd reports now." />
+      <SectionHeader title="Live partitions" />
       <StickyTableFrame>
         <Table.Root size="sm" aria-label="Slurm partitions">
           <Table.Header>

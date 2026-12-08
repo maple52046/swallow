@@ -39,10 +39,10 @@ export function KubernetesAccess({ platform, canOperate }: PlatformAccessProps) 
     <SectionSurface
       title="Cluster access"
       description={!canOperate
-        ? 'Use the Kubernetes API endpoint for clients. Live cluster management is for the Pool’s owners and admins.'
+        ? 'Only Pool owners and admins can manage the live cluster.'
         : managementAvailable
-          ? 'Use the Kubernetes API endpoint for clients, or open live cluster management.'
-          : 'The recorded API endpoint remains visible; live management requires a deployed Platform Integration.'}
+          ? 'Connect a client or open live cluster management.'
+          : 'Live management requires a connection to the deployed cluster.'}
       actions={managementAvailable && canOperate ? (
         <Button asChild variant="outline" size="sm">
           <Link to={scopedHref(`/platforms/${encodeURIComponent(platform.id)}/cluster`, platform.siteId)}>Open cluster</Link>

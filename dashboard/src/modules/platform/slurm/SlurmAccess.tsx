@@ -20,7 +20,7 @@ export function SlurmAccess({ platform, loginNodes }: PlatformAccessProps) {
       }
     >
       {loginNodes.length === 0 ? (
-        <Text color="fg.muted">No login node is recorded. Controllers remain available on the Nodes route.</Text>
+        <Text color="fg.muted">No login node. See Nodes for controllers.</Text>
       ) : (
         <Stack gap="2">
           {loginNodes.map((server) => {

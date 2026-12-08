@@ -20,10 +20,10 @@ export function TimeSyncCheckToggle({ enforced, onEnforcedChange }: TimeSyncChec
     <FeatureToggleCard
       title="Require synchronized clocks"
       description={
-        'Before installing, every node must report a synchronized clock within 1 second of the swallow NTP server. ' +
+        'Installation checks that node clocks are within 1 second of the Site time source. ' +
         (enforced
-          ? 'A node that does not fails the deployment.'
-          : 'A node that does not is only reported as a warning; runtimes such as MUNGE or etcd may then fail.')
+          ? 'A clock out of sync stops deployment.'
+          : 'Deployment continues with a warning, but the Platform may not work.')
       }
       checked={enforced}
       onCheckedChange={onEnforcedChange}

@@ -142,14 +142,14 @@ export function PlatformWorkspacePage() {
 function runtimeSummary(platform: Platform, moduleLabel: string): string {
   const counts = platformMemberCounts(platform)
   if (platform.lifecycleState === 'active') {
-    return `${moduleLabel} runtime · ${counts.matched} of ${counts.total} members matched`
+    return `${moduleLabel} · ${counts.matched} of ${counts.total} members matched`
   }
-  if (platform.lifecycleState === 'deploying') return `${moduleLabel} runtime deployment is in progress`
-  if (platform.lifecycleState === 'uninstalling') return `${moduleLabel} runtime is being removed`
+  if (platform.lifecycleState === 'deploying') return `${moduleLabel} · Deployment in progress`
+  if (platform.lifecycleState === 'uninstalling') return `${moduleLabel} · Uninstall in progress`
   if (platform.lifecycleState === 'deploy_failed' || platform.lifecycleState === 'uninstall_failed') {
-    return `${moduleLabel} runtime needs operational review`
+    return `${moduleLabel} · Needs attention`
   }
-  return `${moduleLabel} runtime control plane`
+  return moduleLabel
 }
 
 /**
@@ -227,10 +227,10 @@ function WorkspaceActions({
 function LifecycleNotice({ platform, transition }: { platform: Platform; transition?: PlatformTransition }) {
   const { scopedHref } = useSiteScope()
   if (transition === 'install') {
-    return <Alert className="sw-platform-lifecycle-notice" status="info" title="Install is starting">The confirmed Platform deployment is waiting for the controller to observe its new generation.</Alert>
+    return <Alert className="sw-platform-lifecycle-notice" status="info" title="Install is starting">This page updates when installation begins.</Alert>
   }
   if (transition === 'uninstall') {
-    return <Alert className="sw-platform-lifecycle-notice" status="info" title="Uninstall is starting">The confirmed uninstall is waiting for the controller to observe its new generation.</Alert>
+    return <Alert className="sw-platform-lifecycle-notice" status="info" title="Uninstall is starting">This page updates when removal begins.</Alert>
   }
 
   const pending = pendingUninstallNotice(platform) ?? (platform.lifecycleState === 'planned' ? plannedInstallNotice(platform) : null)
@@ -242,19 +242,19 @@ function LifecycleNotice({ platform, transition }: { platform: Platform; transit
     )
   }
   if (platform.lifecycleState === 'deploying') {
-    return <Alert className="sw-platform-lifecycle-notice" status="info" title="Platform deployment is running">The runtime and membership update automatically as its Workflow advances.</Alert>
+    return <Alert className="sw-platform-lifecycle-notice" status="info" title="Platform deployment is running">Follow progress in Activity.</Alert>
   }
   if (platform.lifecycleState === 'uninstalling') {
-    return <Alert className="sw-platform-lifecycle-notice" status="warning" title="Platform uninstall is running">The record remains available while original targets are cleaned.</Alert>
+    return <Alert className="sw-platform-lifecycle-notice" status="warning" title="Platform uninstall is running">The record stays until removal succeeds.</Alert>
   }
   if (platform.lifecycleState === 'deploy_failed' || platform.lifecycleState === 'uninstall_failed') {
-    return <Alert className="sw-platform-lifecycle-notice" status="error" title="Platform lifecycle needs review">Open the lifecycle Workflow for the failed Task and its diagnostic output.</Alert>
+    return <Alert className="sw-platform-lifecycle-notice" status="error" title="Platform lifecycle needs review">Check Activity to see what failed.</Alert>
   }
   if (platform.lifecycleState === 'uninstalled') {
-    return <Alert className="sw-platform-lifecycle-notice" status="info" title="Platform is uninstalled">Platform software was removed; this retained record can be deleted without changing hosts.</Alert>
+    return <Alert className="sw-platform-lifecycle-notice" status="info" title="Platform is uninstalled">Deleting this record won&apos;t change any Servers.</Alert>
   }
   if (!platform.integrationId) {
-    return <Alert className="sw-platform-lifecycle-notice" status="warning" title="Platform is unreachable">No Platform Integration is attached, so runtime membership cannot be read.</Alert>
+    return <Alert className="sw-platform-lifecycle-notice" status="warning" title="Platform is unreachable">There&apos;s no connection to read members.</Alert>
   }
   return null
 }

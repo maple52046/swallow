@@ -23,13 +23,13 @@ export function platformGrafanaContainerCopy(
   if (engine) {
     const label = slurmContainerRuntimeLabel(engine)
     return {
-      option: `Run Grafana in a container on ${primaryControllerName}, installing ${label} there, the container engine chosen above.`,
-      review: `In a container on ${primaryControllerName}, which gets ${label} to run it`,
+      option: `Install ${label} on ${primaryControllerName} to run Grafana.`,
+      review: `Container on ${primaryControllerName} using ${label}`,
     }
   }
   return {
-    option: `Run Grafana in a container on ${primaryControllerName}, installing Docker CE there unless it already has a container engine.`,
-    review: `In a container on ${primaryControllerName}, which gets Docker CE to run it unless it already has a container engine`,
+    option: `Install Docker CE on ${primaryControllerName} if no container engine is present.`,
+    review: `Container on ${primaryControllerName}: existing engine or Docker CE`,
   }
 }
 
@@ -42,6 +42,6 @@ export function platformGrafanaContainerCopy(
  */
 export function platformGrafanaContainerHostFact(engine: SlurmContainerRuntime | null): string {
   return engine
-    ? `${slurmContainerRuntimeLabel(engine)} on the primary controller for the Platform Grafana`
-    : 'Docker CE on the primary controller for the Platform Grafana, unless it already had a container engine'
+    ? `Grafana: ${slurmContainerRuntimeLabel(engine)} on the primary controller`
+    : 'Grafana: existing engine or Docker CE on the primary controller'
 }

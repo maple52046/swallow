@@ -87,8 +87,8 @@ export function RemediationMappingsManager({ platform, runsFromRAM, remediationA
       tone: 'success',
       title: done,
       description: written.planId
-        ? 'The GPU Operator is configured again with the mappings; this section shows the result when the workflow finishes.'
-        : 'The mappings are kept in the spec and take effect once Auto Node Remediation runs.',
+        ? 'Follow the mapping update here.'
+        : 'The mappings take effect when Auto Node Remediation starts.',
     })
     onChanged()
   }
@@ -128,15 +128,15 @@ export function RemediationMappingsManager({ platform, runsFromRAM, remediationA
         <Stack gap="1" flex="1" minW="16rem">
           <Heading as="h3" size="sm">Remediation mappings</Heading>
           <Text color="fg.muted" fontSize="sm">
-            How Auto Node Remediation repairs a node for each condition.
-            {builtIns.length > 0 ? ` Built-in mappings cover ${builtIns.join(', ')}: reboot, at most 3 runs per 15m, and an RVS gst_single test.` : ''}
-            {remediationAllowed ? '' : ' Auto Node Remediation is off, so these take effect once it is turned on.'}
+            Repair settings by node condition.
+            {builtIns.length > 0 ? ` Defaults for ${builtIns.join(', ')}: reboot, RVS gst_single, 3 runs per 15m.` : ''}
+            {remediationAllowed ? '' : ' Applies when Auto Node Remediation is on.'}
           </Text>
         </Stack>
         {editable && <Button size="sm" variant="outline" onClick={() => open({ kind: 'add' })}><Plus size={14} />Add mapping</Button>}
       </HStack>
       {mappings.length === 0 ? (
-        <Text color="fg.muted" fontSize="sm">No mappings of this Platform’s own. Only the built-in mappings apply.</Text>
+        <Text color="fg.muted" fontSize="sm">No custom mappings.</Text>
       ) : (
         <ResponsiveDataView
           desktop={
@@ -213,11 +213,11 @@ export function RemediationMappingsManager({ platform, runsFromRAM, remediationA
         <Stack gap="3">
           <Text>
             {builtInRemoval
-              ? `${removal} goes back to its built-in mapping.`
-              : `The operator no longer repairs nodes on which ${removal} turns True.`}
+              ? `${removal} returns to its default mapping.`
+              : `${removal} no longer triggers automatic repair.`}
             {remediationAllowed
-              ? ' While Auto Node Remediation runs, this is a Change Plan that removing approves, and the GPU Operator is configured again.'
-              : ' Auto Node Remediation is off, so only the spec changes.'}
+              ? ' Removing approves a Change Plan for future repairs.'
+              : ' Auto Node Remediation is off; nodes are unaffected.'}
           </Text>
           {removeError && <Alert status="error" title="The mapping was not removed"><FailureMessage failure={removeError} /></Alert>}
         </Stack>

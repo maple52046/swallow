@@ -81,8 +81,8 @@ export function NodeProblemDetectorCustomRules({ platform, blockedReason, onChan
       tone: 'success',
       title: done,
       description: detectorWanted
-        ? 'The Node Problem Detector is deployed again with the rules; this section shows the result when the workflow finishes.'
-        : 'The rules are kept in the spec and run once the Node Problem Detector is turned on.',
+        ? 'The detector is restarting with the updated rules.'
+        : 'The rules take effect when the detector is turned on.',
     })
     onChanged()
   }
@@ -125,14 +125,13 @@ export function NodeProblemDetectorCustomRules({ platform, blockedReason, onChan
         <Stack gap="1" flex="1" minW="16rem">
           <Heading as="h3" size="sm">Custom rules</Heading>
           <Text color="fg.muted" fontSize="sm">
-            Checks written for this Platform that the detector runs next to its built-in ones, each setting node conditions of its own. Rules changed outside Swallow are
-            replaced by the next deploy.
+            The next deployment overwrites rules edited outside Swallow.
           </Text>
         </Stack>
         {editable && <Button size="sm" variant="outline" onClick={() => open({ kind: 'add' })}><Plus size={14} />Add rule</Button>}
       </HStack>
       {monitors.length === 0 ? (
-        <Text color="fg.muted" fontSize="sm">No custom rules. The detector runs only its built-in checks.</Text>
+        <Text color="fg.muted" fontSize="sm">No custom rules.</Text>
       ) : (
         <ResponsiveDataView
           desktop={
@@ -205,8 +204,8 @@ export function NodeProblemDetectorCustomRules({ platform, blockedReason, onChan
         <Stack gap="3">
           <Text>
             {detectorWanted
-              ? `Swallow deploys the Node Problem Detector of ${platform.name} again without this rule and removes the node conditions it set${removedTypes.length > 0 ? ` (${removedTypes.join(', ')})` : ''}. Whatever acted on them no longer sees them. Nodes and workloads keep running.`
-              : 'The rule is removed from the spec; the detector is off, so nothing changes on the nodes.'}
+              ? `Remove the rule and its node conditions${removedTypes.length > 0 ? ` (${removedTypes.join(', ')})` : ''} from ${platform.name}. Workloads keep running.`
+              : 'The rule is deleted. Nothing changes on the nodes while the detector is off.'}
           </Text>
           {removeError && <Alert status="error" title="The rule was not removed"><FailureMessage failure={removeError} /></Alert>}
         </Stack>

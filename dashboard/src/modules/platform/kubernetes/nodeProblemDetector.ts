@@ -4,14 +4,14 @@ import type { Platform, PlatformSpec } from '@/domain/platform/types'
 /**
  * What the Node Problem Detector does, shared by the deploy wizard's feature card and the
  * Configuration section so both describe the setting the same way (platforms.md "Node Problem
- * Detector"). The condition names are the detector's own, which a user sees on the nodes.
+ * Detector"). These problems appear as conditions on each node.
  */
 export const NODE_PROBLEM_DETECTOR_DESCRIPTION =
-  'Runs on every node and reports kernel and filesystem problems, such as a kernel deadlock or a read-only filesystem, as node conditions that anything acting on node conditions can see. It needs no GPU.'
+  'Reports kernel and filesystem problems on every node, with or without GPUs.'
 
 /** How the setting changes after deployment (platforms.md "Change A Platform"). */
 export const NODE_PROBLEM_DETECTOR_LIFECYCLE =
-  'It can be turned on later. Turning it off after deployment goes through a Change Plan, because whatever acts on node conditions then no longer sees node problems.'
+  'You can turn it on later; turning it off requires a Change Plan.'
 
 /**
  * Whether a Kubernetes spec asks for the Node Problem Detector (`settings.nodeProblemDetector`,
@@ -70,26 +70,26 @@ export function nodeProblemDetectorSwitch(platform: Platform): NodeProblemDetect
   let summary: string
   if (inProgress && wanted && platform.status.applied === null) {
     status = { value: 'running', label: 'Installing' }
-    summary = 'The deployment installs it on every node once the cluster is up.'
+    summary = 'Installs on every node once the cluster is up.'
   } else if (inProgress && wanted !== running) {
     status = { value: 'running', label: wanted ? 'Turning on' : 'Turning off' }
     summary = wanted
-      ? 'The Platform is being deployed again to install it on every node.'
-      : 'The Platform is being deployed again to remove it and the node conditions it set.'
+      ? 'Installing on every node.'
+      : 'Removing the detector and its node conditions.'
   } else if (wanted !== running) {
     status = { value: 'warning', label: 'Not applied' }
-    summary = `The spec turns it ${wanted ? 'on' : 'off'}, but the cluster still runs ${running ? 'it' : 'without it'}. The Platform's spec state says why.`
+    summary = `Configured ${wanted ? 'on' : 'off'}; still ${running ? 'on' : 'off'}. See Platform details for why.`
   } else if (running) {
     status = { value: 'active', label: 'On' }
-    summary = 'Installed on every node of the cluster.'
+    summary = 'Installed on every node.'
   } else {
     status = { value: 'offline', label: 'Off' }
     summary = 'Not installed.'
   }
   const blockedReason = platform.origin !== 'deployed'
-    ? 'Only a Platform Swallow deployed can run a Swallow-managed Node Problem Detector.'
+    ? 'Only Platforms deployed by Swallow support this setting.'
     : platform.lifecycleState !== 'active'
-      ? 'The Node Problem Detector can be changed once the Platform is active.'
+      ? 'The Platform must be active.'
       : inProgress
         ? 'Wait for the running change to finish.'
         : null

@@ -140,10 +140,10 @@ function parseConfig(text: string): { config: Record<string, unknown> } | { prob
   try {
     parsed = JSON.parse(text)
   } catch (caught) {
-    return { problem: `The configuration is not valid JSON: ${caught instanceof Error ? caught.message : String(caught)}` }
+    return { problem: `Invalid JSON: ${caught instanceof Error ? caught.message : String(caught)}` }
   }
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { problem: 'The configuration must be a JSON object, the detector’s monitor configuration.' }
+    return { problem: 'Enter a JSON object.' }
   }
   return { config: parsed as Record<string, unknown> }
 }
@@ -164,7 +164,7 @@ function monitorBytes(monitor: NodeProblemDetectorCustomMonitor): number {
  */
 export function customMonitorFormProblem(form: CustomMonitorForm, others: readonly NodeProblemDetectorCustomMonitor[]): string | null {
   if (!MONITOR_NAME.test(form.name)) {
-    return 'Name the rule with lowercase letters, digits, and hyphens, starting and ending with a letter or digit, at most 40 characters.'
+    return 'Use 1–40 lowercase letters, digits, or hyphens; start and end with a letter or digit.'
   }
   if (others.some((monitor) => monitor.name === form.name)) return `Another custom rule is named ${form.name}.`
   if (others.length + 1 > MAX_MONITORS) return `A Platform can have at most ${MAX_MONITORS} custom rules.`
@@ -172,30 +172,30 @@ export function customMonitorFormProblem(form: CustomMonitorForm, others: readon
   if ('problem' in parsed) return parsed.problem
   const plugins = KIND_PLUGINS[form.kind]
   if (typeof parsed.config.plugin !== 'string' || !plugins.includes(parsed.config.plugin)) {
-    return `A ${CUSTOM_MONITOR_KIND_LABELS[form.kind].toLowerCase()} rule’s configuration sets "plugin" to ${plugins.map((plugin) => `"${plugin}"`).join(' or ')}.`
+    return `For a ${CUSTOM_MONITOR_KIND_LABELS[form.kind].toLowerCase()} rule, set "plugin" to ${plugins.map((plugin) => `"${plugin}"`).join(' or ')}.`
   }
   if (typeof parsed.config.source !== 'string' || parsed.config.source.trim() === '') {
-    return 'The configuration needs a "source", the name its events and conditions report.'
+    return 'Set "source" to the name shown on events and conditions.'
   }
   const monitor = customMonitorFromForm(form)
   const taken = new Set(others.flatMap(customMonitorConditionTypes))
   const repeated = customMonitorConditionTypes(monitor).find((type) => taken.has(type))
   if (repeated) return `Another custom rule already sets the condition type ${repeated}.`
-  if (form.kind === 'system-log' && form.scripts.length > 0) return 'Only a script rule has scripts. Remove them, or change the kind.'
+  if (form.kind === 'system-log' && form.scripts.length > 0) return 'Remove the scripts or switch to a script rule.'
   if (form.scripts.length > MAX_SCRIPTS) return `A rule can have at most ${MAX_SCRIPTS} scripts.`
   const scriptNames = new Set(others.flatMap((other) => (other.scripts ?? []).map((script) => script.name)))
   for (const script of form.scripts) {
     if (!SCRIPT_NAME.test(script.name) || script.name.endsWith('.json')) {
-      return 'Name each script with letters, digits, ".", "_", and "-", at most 63 characters, not ending in .json.'
+      return 'Use 1–63 letters, digits, dots, underscores, or hyphens; start with a letter or digit and avoid a .json ending.'
     }
-    if (scriptNames.has(script.name)) return `Another script is named ${script.name}; scripts of every rule share one directory.`
+    if (scriptNames.has(script.name)) return `Rename ${script.name}; script names must be unique across rules.`
     scriptNames.add(script.name)
-    if (!script.content.startsWith('#!')) return `The script ${script.name} must start with an interpreter line such as #!/bin/sh.`
+    if (!script.content.startsWith('#!')) return `Start ${script.name} with an interpreter line, such as #!/bin/sh.`
   }
   const bytes = monitorBytes(monitor)
-  if (bytes > MAX_MONITOR_BYTES) return 'The configuration and scripts of one rule hold more than 64 KiB.'
+  if (bytes > MAX_MONITOR_BYTES) return 'A rule’s configuration and scripts must fit within 64 KiB.'
   if (others.reduce((sum, other) => sum + monitorBytes(other), bytes) > MAX_MONITORS_BYTES) {
-    return 'All custom rules together hold more than 256 KiB.'
+    return 'All custom rules together must fit within 256 KiB.'
   }
   return null
 }

@@ -117,16 +117,16 @@ function windowValid(text: string): boolean {
  * Mappings" states, so most refusals show before a round trip; the API checks them again.
  */
 export function remediationMappingFormProblem(form: RemediationMappingForm, others: readonly GPUOperatorRemediationMapping[]): string | null {
-  if (!CONDITION_TYPE.test(form.nodeCondition)) return 'Enter the node condition type: a letter followed by at most 62 letters and digits.'
-  if (KUBELET_CONDITIONS.includes(form.nodeCondition)) return `${form.nodeCondition} is a condition type Kubernetes sets; map a problem condition instead.`
+  if (!CONDITION_TYPE.test(form.nodeCondition)) return 'Use 1–63 letters or digits for the node condition; start with a letter.'
+  if (KUBELET_CONDITIONS.includes(form.nodeCondition)) return `Kubernetes reserves ${form.nodeCondition}. Choose a problem condition.`
   if (others.some((mapping) => mapping.nodeCondition === form.nodeCondition)) return `${form.nodeCondition} already has a mapping.`
   if (others.length + 1 > MAX_MAPPINGS) return `A Platform can have at most ${MAX_MAPPINGS} remediation mappings.`
   if (form.notifyRemediationMessage.length > MAX_MESSAGE || MESSAGE_FORBIDDEN.test(form.notifyRemediationMessage)) {
-    return `The message must be at most ${MAX_MESSAGE} characters, none of them a single quote, a brace, or a control character.`
+    return `Use up to ${MAX_MESSAGE} characters, without single quotes, braces, or control characters.`
   }
   if (boundedInteger(form.maxAllowedRunsPerWindow, 1, 100) === undefined) return 'Runs per window must be a whole number from 1 to 100.'
-  if (form.windowSize.trim() !== '' && !windowValid(form.windowSize)) return 'The window must be a duration from 1m to 168h, such as 90m or 2h.'
-  if (form.recipe.trim() !== '' && !RECIPE.test(form.recipe.trim())) return 'The test recipe must be letters, digits, ".", "_", and "-", at most 64 characters.'
+  if (form.windowSize.trim() !== '' && !windowValid(form.windowSize)) return 'Use a window from 1m to 168h, such as 90m or 2h.'
+  if (form.recipe.trim() !== '' && !RECIPE.test(form.recipe.trim())) return 'Use up to 64 letters, digits, dots, underscores, or hyphens for the recipe.'
   if (boundedInteger(form.iterations, 1, 100) === undefined) return 'Iterations must be a whole number from 1 to 100.'
   if (boundedInteger(form.timeoutSeconds, 60, 86400) === undefined) return 'The test timeout must be whole seconds from 60 to 86400.'
   return null

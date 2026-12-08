@@ -41,16 +41,15 @@ interface GPUOperatorOptionsFieldsProps {
 
 /**
  * What Auto Node Remediation does, stated where it is chosen because the operator then acts on
- * nodes without a swallow Workflow or Change Plan (platforms.md "Auto Node Remediation"). Which
+ * nodes automatically (platforms.md "Auto Node Remediation"). Which
  * nodes use an SR-IOV virtual function is found only by the run, so the switch cannot be disabled
  * for them in advance; the text says the run leaves remediation off there.
  */
 function autoNodeRemediationHelp(runsFromRAM: boolean | null): string {
-  const action = 'While the Node Problem Detector also runs, the operator acts on its own when a node\'s AMD GPU checks report a problem: '
-    + 'it taints and drains the node, reboots it, and tests its GPUs, outside Swallow\'s workflows. '
-    + 'It stays off when a node uses an SR-IOV virtual function.'
-  if (runsFromRAM === true) return `${action} This Platform runs from RAM, so the reboot is skipped.`
-  if (runsFromRAM === null) return `${action} On a Platform that runs from RAM the reboot is skipped.`
+  const action = 'With Node Problem Detector on, GPU faults trigger automatic drain, reboot, and GPU tests. '
+    + 'Not available with SR-IOV virtual functions.'
+  if (runsFromRAM === true) return `${action} These RAM-booted nodes won’t reboot.`
+  if (runsFromRAM === null) return `${action} RAM-booted nodes skip reboot.`
   return action
 }
 
@@ -61,8 +60,8 @@ function autoNodeRemediationHelp(runsFromRAM: boolean | null): string {
  * Choices come from the release catalog; until it loads the options stay visible but the form
  * reports a problem, so a version is never guessed. DRA-only and Device-Plugin-only choices appear
  * only in their mode, and Auto Node Remediation only with the exporter it needs. There is
- * deliberately no node list (decision 062): the form states that the operator's Node Feature
- * Discovery decides. When no workload Server has an AMD GPU the install checkbox is disabled and
+ * deliberately no node list (decision 062): the form describes which GPUs the operator covers.
+ * When no workload Server has an AMD GPU the install checkbox is disabled and
  * the reason is shown as text. Every problem is announced in an alert rather than by colour alone.
  */
 export function GPUOperatorOptionsFields({
@@ -96,8 +95,8 @@ export function GPUOperatorOptionsFields({
           </Checkbox>
           <Field.HelperText>
             {hasAMDGPUWorkload
-              ? "Makes this Platform's AMD GPUs schedulable in Kubernetes, using the GPU driver in the OS image."
-              : 'None of the selected workload Servers has an AMD compute GPU.'}
+              ? 'Uses the GPU driver in the OS Image.'
+              : 'Select a workload Server with an AMD compute GPU.'}
           </Field.HelperText>
         </Field.Root>
       )}
@@ -122,8 +121,8 @@ export function GPUOperatorOptionsFields({
               />
               <Field.HelperText>
                 {value.allocationMode === 'dra'
-                  ? 'Pods claim GPUs through a ResourceClaim of the gpu.amd.com device class. Needs Kubernetes 1.34 or later.'
-                  : 'Pods request GPUs as the amd.com/gpu resource in resources.limits.'}
+                  ? 'Use a gpu.amd.com ResourceClaim; requires Kubernetes 1.34 or later.'
+                  : 'Set amd.com/gpu in the Pod’s resource limits.'}
               </Field.HelperText>
             </Field.Root>
             <Field.Root required>
@@ -164,7 +163,7 @@ export function GPUOperatorOptionsFields({
                   onChange={(next) => update({ resourceNaming: next as GPUResourceNaming })}
                   options={(['single', 'mixed'] as const).map((naming) => ({ value: naming, label: GPU_RESOURCE_NAMING_LABELS[naming] }))}
                 />
-                <Field.HelperText>Mixed names partitioned GPUs by partition type instead of one amd.com/gpu resource.</Field.HelperText>
+                <Field.HelperText>Mixed names GPU resources by partition type.</Field.HelperText>
               </Field.Root>
             )}
             {/* Switch.Root is the <label> for the input id the switch generates, so the hidden inputs
@@ -179,7 +178,7 @@ export function GPUOperatorOptionsFields({
                 <Switch.Control><Switch.Thumb /></Switch.Control>
                 <Switch.Label>Node Labeller</Switch.Label>
               </Switch.Root>
-              <Field.HelperText>Labels nodes with amd.com/gpu.* properties such as product name and VRAM.</Field.HelperText>
+              <Field.HelperText>Adds GPU labels for scheduling by model or VRAM.</Field.HelperText>
             </Field.Root>
             <Field.Root>
               <Switch.Root
@@ -189,9 +188,9 @@ export function GPUOperatorOptionsFields({
               >
                 <Switch.HiddenInput role="switch" />
                 <Switch.Control><Switch.Thumb /></Switch.Control>
-                <Switch.Label>Device Metrics Exporter</Switch.Label>
+                <Switch.Label>GPU monitoring</Switch.Label>
               </Switch.Root>
-              <Field.HelperText>The Platform's GPU monitoring: runs AMD's Device Metrics Exporter on each GPU node's host network at port 5001, where the Site Prometheus collects it. The Platform Grafana adds its GPU dashboards.</Field.HelperText>
+              <Field.HelperText>Adds GPU dashboards to Platform Grafana when configured.</Field.HelperText>
             </Field.Root>
             {value.metricsExporter && (
               <Field.Root>
@@ -210,8 +209,7 @@ export function GPUOperatorOptionsFields({
           </div>
 
           <Text className="sw-muted">
-            The operator manages every node its Node Feature Discovery finds with a supported AMD GPU, physical or SR-IOV
-            virtual function. Nodes added later are included the next time the operator is changed.
+            Covers supported AMD GPUs, including SR-IOV virtual functions. New nodes join on the next operator change.
           </Text>
 
           {problem && releases.status !== 'error' && (

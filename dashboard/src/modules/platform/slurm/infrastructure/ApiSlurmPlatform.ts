@@ -43,12 +43,12 @@ export class ApiSlurmPlatform implements SlurmPlatformPort {
       `/api/v1/platforms/${encodeURIComponent(platformId)}`,
     )
     if (!platform.spec) {
-      throw new Error('This platform has no spec yet; Swallow adopts it shortly after the API starts.')
+      throw new Error('Platform settings aren’t ready yet. Try again shortly.')
     }
     const { members, settings: current, machinePreparation } = platform.spec
     const omnistat = current.omnistat
     if (omnistat === null || typeof omnistat !== 'object' || Array.isArray(omnistat) || !('enabled' in omnistat) || omnistat.enabled !== true) {
-      throw new Error('This Platform\u2019s spec has no Omnistat, so it has no hardware counters to switch.')
+      throw new Error('Enable Omnistat before changing hardware counters.')
     }
     const spec = {
       members,
@@ -72,7 +72,7 @@ export class ApiSlurmPlatform implements SlurmPlatformPort {
       `/api/v1/platforms/${encodeURIComponent(platformId)}`,
     )
     if (!platform.spec) {
-      throw new Error('This platform has no spec yet; Swallow adopts it shortly after the API starts.')
+      throw new Error('Platform settings aren’t ready yet. Try again shortly.')
     }
     const next = applySlurmTopologyChange(platform.spec, change)
     const spec = {

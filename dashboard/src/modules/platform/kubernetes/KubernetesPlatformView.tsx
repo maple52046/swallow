@@ -67,7 +67,7 @@ export function KubernetesPlatformView({
         ]}
       />
       <section className="sw-section">
-        <SectionHeader title="Members" description="Kubernetes membership correlated to Server projections." />
+        <SectionHeader title="Members" description="Kubernetes nodes matched to Servers." />
         <KubernetesMemberTable members={members} deployment={platform.deployment} onSelect={onSelect} />
       </section>
     </>
@@ -115,7 +115,7 @@ function KubernetesMemberTable({
   }
 
   if (members.length === 0) {
-    return <EmptyState title="No members" message="No Server currently reports membership in this platform." />
+    return <EmptyState title="No members" message="No Servers report membership in this Platform." />
   }
 
   const rows = sortedMembers.map((server) => {

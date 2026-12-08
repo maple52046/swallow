@@ -44,7 +44,7 @@ export function plannedInstallNotice(platform: Platform): PlatformChangeNotice {
     return {
       status: 'warning',
       title: 'Install waits for approval',
-      body: `Nothing is installed yet. ${asSentence(realized.message, 'Its Change Plan waits for approval.')} Approve it in Change Plans to build ${platform.name}.`,
+      body: `${asSentence(realized.message, 'Approve the Change Plan to install this Platform.')}`,
       linksChangePlans: true,
     }
   }
@@ -52,7 +52,7 @@ export function plannedInstallNotice(platform: Platform): PlatformChangeNotice {
     return {
       status: 'warning',
       title: 'Install needs a new Change Plan',
-      body: `Nothing is installed yet. ${asSentence(realized.message, 'Its Change Plan was rejected or expired.')}`,
+      body: `${asSentence(realized.message, 'The previous Change Plan was rejected or expired.')}`,
       linksChangePlans: true,
     }
   }
@@ -60,14 +60,14 @@ export function plannedInstallNotice(platform: Platform): PlatformChangeNotice {
     return {
       status: 'info',
       title: 'Install is starting',
-      body: `Its Change Plan is approved. Swallow starts building ${platform.name} in a moment; this page updates on its own.`,
+      body: 'The Change Plan is approved. This page updates when installation starts.',
       linksChangePlans: false,
     }
   }
   return {
     status: 'info',
     title: 'Install has not started',
-    body: `Nothing is installed yet. This page updates when Swallow starts building ${platform.name} or when its Change Plan needs approval.`,
+    body: 'This page updates when installation starts or needs approval.',
     linksChangePlans: false,
   }
 }
@@ -101,7 +101,7 @@ export function pendingUninstallNotice(platform: Platform): PlatformChangeNotice
     return {
       status: 'warning',
       title: 'Uninstall waits for approval',
-      body: `Nothing was removed yet. ${asSentence(realized.message, 'Its Change Plan waits for approval.')} Approve it in Change Plans to uninstall ${platform.name}.`,
+      body: `${asSentence(realized.message, 'Approve the Change Plan to uninstall this Platform.')}`,
       linksChangePlans: true,
     }
   }
@@ -109,7 +109,7 @@ export function pendingUninstallNotice(platform: Platform): PlatformChangeNotice
     return {
       status: 'warning',
       title: 'Uninstall needs a new Change Plan',
-      body: 'Nothing was removed. Its Change Plan was rejected or expired. Choose Uninstall again to propose a new one.',
+      body: 'The previous plan was rejected or expired. Select Uninstall to propose a new one.',
       linksChangePlans: true,
     }
   }
@@ -118,8 +118,8 @@ export function pendingUninstallNotice(platform: Platform): PlatformChangeNotice
       status: 'info',
       title: 'Uninstall is starting',
       body: state === 'deploying'
-        ? `Its Change Plan is approved. Swallow uninstalls ${platform.name} once its deployment ends; this page updates on its own.`
-        : `Its Change Plan is approved. Swallow starts removing ${platform.name} in a moment; this page updates on its own.`,
+        ? 'The Change Plan is approved. Uninstall starts after deployment ends.'
+        : 'The Change Plan is approved. This page updates when removal starts.',
       linksChangePlans: false,
     }
   }
@@ -127,14 +127,14 @@ export function pendingUninstallNotice(platform: Platform): PlatformChangeNotice
     return {
       status: 'warning',
       title: 'Uninstall cannot start yet',
-      body: `${asSentence(realized.message, 'Swallow could not start the uninstall.')} Swallow keeps trying; resolve the cause, or choose Uninstall again with other options.`,
+      body: `${asSentence(realized.message, 'Uninstall will retry.')} Fix the issue or choose different Uninstall options.`,
       linksChangePlans: false,
     }
   }
   return {
     status: 'info',
     title: 'Uninstall has not started',
-    body: `Nothing was removed yet. This page updates when Swallow starts removing ${platform.name} or when its Change Plan needs approval.`,
+    body: 'This page updates when removal starts or needs approval.',
     linksChangePlans: false,
   }
 }
@@ -160,7 +160,7 @@ export function describePlatformSpecState(platform: Platform): PlatformSpecState
   if (!platform.spec || generation === 0) {
     return {
       summary: 'Not adopted yet',
-      details: ['Swallow rebuilds the spec from the latest deployment at its next observation.'],
+      details: ['Settings will appear after the Platform is adopted.'],
     }
   }
   const realized = findCondition(status.conditions, ConditionTypes.realized)
@@ -176,11 +176,11 @@ export function describePlatformSpecState(platform: Platform): PlatformSpecState
         break
       case 'plan_required':
         summary = `Change Plan required (generation ${generation})`
-        details.push(realized.message || 'The Change Plan was rejected or expired. Write the spec again to propose a new one.')
+        details.push(realized.message || 'The Change Plan was rejected or expired. Submit the settings again.')
         break
       case 'failed':
         summary = `Failed to apply generation ${generation}`
-        details.push(realized.message || 'Rerun the Workflow or write a new spec.')
+        details.push(realized.message || 'Rerun the Workflow or change the settings.')
         break
       case 'converging':
         summary = `Converging to generation ${generation}`

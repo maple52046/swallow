@@ -16,14 +16,14 @@ const PLATFORM_CATALOG: readonly PlatformCatalogEntry[] = [
   {
     kind: 'kubernetes',
     label: 'Kubernetes',
-    description: 'Deploy a managed k0s runtime from a standalone node to a highly available control plane.',
+    description: 'Run container workloads on one Server or a cluster.',
     icon: Boxes,
-    capabilities: ['k0s', 'Standalone or HA', 'AMD GPU Operator'],
+    capabilities: ['Cluster management', 'Standalone or HA', 'AMD GPU Operator'],
   },
   {
     kind: 'slurm',
     label: 'Slurm',
-    description: 'Build a GPU-aware HPC scheduler with explicit controller, compute, and login-node placement.',
+    description: 'Schedule HPC and GPU jobs across Servers.',
     icon: Cpu,
     capabilities: ['HPC scheduling', 'GPU GRES', 'Platform Grafana'],
   },
@@ -43,15 +43,13 @@ export function DeployPlatformCatalogPage() {
     <div className="console-page sw-platform-deploy-catalog">
       <PageHeader
         title="Deploy platform"
-        subtitle="Choose the runtime Swallow should build. Kubernetes and Slurm use deployment flows tailored to their own topology and operating model."
         breadcrumbs={[{ label: 'Platforms', href: scopedHref('/platforms') }, { label: 'Deploy' }]}
       />
 
       <section aria-labelledby="platform-runtime-heading">
         <div className="sw-platform-deploy-catalog__heading">
-          <Text className="sw-platform-deploy-eyebrow">Platform runtimes</Text>
-          <Heading as="h2" id="platform-runtime-heading" size="xl">What do you want to deploy?</Heading>
-          <Text color="fg.muted">Select a runtime to configure its Servers, features, and deployment-specific settings.</Text>
+          <Text className="sw-platform-deploy-eyebrow">Platform types</Text>
+          <Heading as="h2" id="platform-runtime-heading" size="xl">Choose a Platform</Heading>
         </div>
 
         <div className="sw-platform-deploy-catalog__grid">
@@ -66,7 +64,7 @@ export function DeployPlatformCatalogPage() {
               >
                 <div className="sw-platform-deploy-catalog-card__topline">
                   <span className="sw-platform-deploy-catalog-card__icon" aria-hidden="true"><Icon size={27} /></span>
-                  <Badge variant="subtle" colorPalette="brand">Managed runtime</Badge>
+                  <Badge variant="subtle" colorPalette="brand">Managed</Badge>
                 </div>
                 <div>
                   <Heading as="h3" size="xl">{entry.label}</Heading>

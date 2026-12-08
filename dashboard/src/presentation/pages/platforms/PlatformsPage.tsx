@@ -198,13 +198,13 @@ function PlatformFleetOverview({ platforms }: { platforms: readonly Platform[] }
   const unmatched = platforms.reduce((total, platform) => total + unmatchedMembers(platform), 0)
   const hasAttention = attention > 0
   const headline = hasAttention
-    ? `${attention} platform${attention === 1 ? '' : 's'} need attention`
-    : 'All platforms are operating normally'
+    ? `${attention} Platform${attention === 1 ? ' needs' : 's need'} attention`
+    : 'No issues reported'
   const detail = hasAttention
-    ? 'Review lifecycle, connectivity, and membership signals below.'
+    ? 'Filter by Needs attention to review issues.'
     : inProgress > 0
       ? `${inProgress} lifecycle change${inProgress === 1 ? ' is' : 's are'} in progress.`
-      : 'Runtime lifecycle, connectivity, and membership are clear.'
+      : ''
   const OverviewIcon = hasAttention ? TriangleAlert : CircleCheckBig
   const facts = [
     { label: 'Total', value: platforms.length },
@@ -226,7 +226,7 @@ function PlatformFleetOverview({ platforms }: { platforms: readonly Platform[] }
           <OverviewIcon size={20} />
         </span>
         <div>
-          <Text className="sw-platform-eyebrow">PaaS control plane</Text>
+          <Text className="sw-platform-eyebrow">Site summary</Text>
           <Heading as="h2" id="platform-fleet-overview-title" size="lg">{headline}</Heading>
           <Text color="fg.muted">{detail}</Text>
         </div>
@@ -428,7 +428,7 @@ export function PlatformsPage() {
     <div className="console-page sw-platforms-page">
       <PageHeader
         title="Platforms"
-        subtitle="Deploy and operate Kubernetes and Slurm runtimes from one PaaS control plane."
+        subtitle="Deploy and manage Kubernetes and Slurm."
         stackActionsOnMobile
         actions={
           <>
@@ -453,7 +453,7 @@ export function PlatformsPage() {
       {state.status === 'ready' && allPlatforms.length === 0 && (
         <EmptyState
           title="No platforms"
-          message={canDeploy ? 'Deploy Kubernetes or Slurm to create the first runtime in this Site.' : 'No Platform runs on the Servers of your Pools yet.'}
+          message={canDeploy ? 'Deploy Kubernetes or Slurm in this Site.' : 'Your Pools have no Platforms.'}
           action={canDeploy ? { label: 'Deploy platform', onClick: () => navigate(scopedHref('/platforms/deploy')) } : undefined}
         />
       )}
@@ -464,7 +464,7 @@ export function PlatformsPage() {
           <InventorySurface
             headingId="platform-inventory-title"
             eyebrow="Runtime inventory"
-            title="Platform runtimes"
+            title="Platform list"
             className="sw-platform-inventory"
             summary={<>Showing {platforms.length} of {allPlatforms.length} platforms</>}
             toolbar={
@@ -517,7 +517,7 @@ export function PlatformsPage() {
 
             <SelectionToolbar count={selected.size} onClear={clearSelection}>
               {!selectionOperable ? (
-                <span className="sw-action-reason">Only an owner of each selected Platform’s Pool or an admin can uninstall or delete it.</span>
+                <span className="sw-action-reason">Uninstall and deletion require ownership of each selected Platform’s Pool or admin access.</span>
               ) : primaryRemovalActions.has('uninstall') ? (
                 <PlatformRemovalSplitButton
                   primaryLabel="Uninstall"
@@ -538,7 +538,7 @@ export function PlatformsPage() {
               <div className="sw-platform-filter-empty">
                 <EmptyState
                   title="No matching platforms"
-                  message="Adjust the search or operational filters to see other runtimes."
+                  message="Try a different search or filter."
                   action={{ label: 'Clear filters', onClick: clearFilters }}
                 />
               </div>
