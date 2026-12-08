@@ -107,7 +107,7 @@ export function DeploymentTemplatesPage() {
         ? failureOf(catalogsResult.reason, 'OS image catalogs could not be refreshed.')
         : null,
       poolFailure: poolsResult.status === 'rejected'
-        ? failureOf(poolsResult.reason, 'The Pool directory could not be refreshed.')
+        ? failureOf(poolsResult.reason, 'Could not load Pools.')
         : null,
     }
     lastGood.current = data
@@ -170,7 +170,7 @@ export function DeploymentTemplatesPage() {
   const usableCatalogs = data?.catalogs.filter((catalog) => !catalog.error) ?? []
   const canOfferCreate = ownsAnyPool(currentUser)
   const createBlocked = creatablePools.length === 0
-    ? 'A writable Pool is required to create a Template.'
+    ? 'You need permission to manage a Pool'
     : usableCatalogs.length === 0
       ? 'A readable provisioner image catalog is required to create a Template.'
       : ''
@@ -198,7 +198,7 @@ export function DeploymentTemplatesPage() {
     <div className="console-page sw-template-catalog-page">
       <PageHeader
         title="Deployment Templates"
-        subtitle="Reusable OS deployment recipes for a Pool: image, deploy mode, network intent, and optional preparation."
+        subtitle="Reuse OS deployment settings within a Pool."
         stackActionsOnMobile
         actions={(
           <>
@@ -218,18 +218,18 @@ export function DeploymentTemplatesPage() {
 
       {state.status === 'ready' && state.refreshFailure && (
         <Alert status="warning" title="Refresh failed" actions={<Button size="xs" variant="outline" onClick={() => void load(true)}>Try again</Button>}>
-          <FailureMessage failure={state.refreshFailure} /> The last successful catalog remains visible.
+          <FailureMessage failure={state.refreshFailure} /> Showing previous results.
         </Alert>
       )}
       {state.status === 'ready' && state.data.catalogFailure && (
-        <Alert status="warning" title="Image context unavailable"><FailureMessage failure={state.data.catalogFailure} /> Template records remain available.</Alert>
+        <Alert status="warning" title="Image catalog unavailable"><FailureMessage failure={state.data.catalogFailure} /> You can still view Templates.</Alert>
       )}
       {state.status === 'ready' && state.data.poolFailure && (
-        <Alert status="warning" title="Pool directory unavailable"><FailureMessage failure={state.data.poolFailure} /> Pool ids remain visible, but creating a Template is unavailable.</Alert>
+        <Alert status="warning" title="Could not load Pools"><FailureMessage failure={state.data.poolFailure} /> You can’t create a Template right now.</Alert>
       )}
       {state.status === 'ready' && embeddedCatalogFailures.length > 0 && (
         <Alert status="warning" title={`${embeddedCatalogFailures.length} image ${embeddedCatalogFailures.length === 1 ? 'catalog is' : 'catalogs are'} unavailable`}>
-          Template cards distinguish provider read failures from images that are confirmed missing.
+          Image availability could not be checked for some Templates.
         </Alert>
       )}
 
@@ -261,13 +261,13 @@ export function DeploymentTemplatesPage() {
           {state.data.templates.length === 0 ? (
             <EmptyState
               title="No deployment templates"
-              message={canOfferCreate ? 'Create the first reusable OS deployment recipe for one of your Pools.' : 'None of your Pools currently provides a deployment Template.'}
+              message={canOfferCreate ? 'Create a Template to reuse OS deployment settings.' : 'Your Pools have no Deployment Templates.'}
               action={canOfferCreate && !createBlocked ? { label: 'Create template', onClick: openCreate } : undefined}
             />
           ) : filtered.length === 0 ? (
             <EmptyState
               title="No matching templates"
-              message={`No deployment Template matches “${query}”.`}
+              message={`Try a different search for “${query}”.`}
               action={{ label: 'Clear search', onClick: () => commitSearch('') }}
             />
           ) : (
@@ -318,7 +318,7 @@ export function DeploymentTemplatesPage() {
         open={Boolean(deleting)}
         onClose={() => { setDeleting(null); setDeleteFailure(null) }}
         title="Delete deployment template?"
-        description={deleting ? `${deleting.name} will no longer be available for future OS or Platform deployments.` : undefined}
+        description={deleting ? `Future OS and Platform deployments can’t use ${deleting.name}.` : undefined}
         role="alertdialog"
         dismissDisabled={deleteBusy}
         footer={(

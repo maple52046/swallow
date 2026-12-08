@@ -63,7 +63,7 @@ export function DeploymentTemplateCard({
         <div>
           <Heading as="h3" size="lg">{template.name}</Heading>
           <Text color="fg.muted" mt="1" minH={{ md: '2.75rem' }}>
-            {template.description || 'Reusable OS deployment settings.'}
+            {template.description || ''}
           </Text>
         </div>
 
@@ -112,7 +112,7 @@ export function DeploymentTemplateCard({
             <Text fontSize="sm">
               {image.status === 'catalog-unavailable'
                 ? image.message
-                : 'The provisioner no longer reports this image. Update the Template before using it for a new deployment.'}
+                : 'Choose another OS Image before deploying with this Template.'}
             </Text>
           </Box>
         )}
@@ -127,7 +127,7 @@ export function DeploymentTemplateCard({
             <div><dt>Template ID</dt><dd className="sw-mono">{template.id}</dd></div>
             <div><dt>Updated</dt><dd>{formatDateTime(template.updatedAt)}</dd></div>
             <div><dt>Deploy mode</dt><dd>{deployMode}</dd></div>
-            <div><dt>Network intent</dt><dd>{DEPLOYMENT_NETWORK_MODE_LABELS[networkMode]}{networkMode === 'static' && template.network.subnetId ? ` · ${template.network.subnetId}` : ''}{template.network.defaultGateway ? ' · Default gateway' : ''}</dd></div>
+            <div><dt>Network mode</dt><dd>{DEPLOYMENT_NETWORK_MODE_LABELS[networkMode]}{networkMode === 'static' && template.network.subnetId ? ` · ${template.network.subnetId}` : ''}{template.network.defaultGateway ? ' · Default gateway' : ''}</dd></div>
             <div><dt>Minimum hardware</dt><dd>{formatMinimumHardware(template.minimumHardware)}</dd></div>
             <div><dt>Cloud-init</dt><dd>{template.hasUserData ? 'Configured (write-only)' : 'Not configured'}</dd></div>
             {image.status === 'available' && <div><dt>Architectures</dt><dd>{image.architectures.join(', ')}</dd></div>}
@@ -185,7 +185,7 @@ export function DeploymentTemplateCard({
                     <Trash2 size={15} aria-hidden />
                     <Box>
                       <Text>Delete template</Text>
-                      {inUse && <Text color="fg.muted" fontSize="xs">Remove it from every Platform node group first.</Text>}
+                      {inUse && <Text color="fg.muted" fontSize="xs">Remove from all Platform node groups first.</Text>}
                     </Box>
                   </Menu.Item>
                 </Menu.Content>

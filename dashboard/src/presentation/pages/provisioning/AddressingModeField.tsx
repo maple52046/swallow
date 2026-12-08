@@ -11,17 +11,17 @@ const ADDRESSING_MODE_OPTIONS: ReadonlyArray<ChoiceCardOption<DeploymentNetworkM
   {
     value: 'automatic',
     label: 'Automatic',
-    description: 'The provisioner assigns and records a fixed address, with the subnet DNS.',
+    description: 'Get a fixed address and use the subnet DNS.',
   },
   {
     value: 'dhcp',
     label: 'DHCP',
-    description: "The network's DHCP server assigns the address, gateway, and DNS.",
+    description: 'Get the address, gateway, and DNS from DHCP.',
   },
   {
     value: 'static',
     label: 'Static',
-    description: 'Choose a NIC, subnet, and unique IPv4 address for every Server.',
+    description: 'Set an interface, subnet, and unique IPv4 address per Server.',
   },
 ]
 

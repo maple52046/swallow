@@ -113,7 +113,7 @@ export function TestImageDeploymentDialog({
       onClose={close}
       closeOnInteractOutside={!submitting}
       title="Test image deployment"
-      description={`Run a real deployment of ${image.status.name || image.id} (${image.architecture}) on a ready Server and confirm Swallow can log in over SSH.`}
+      description={`Deploy ${image.status.name || image.id} (${image.architecture}) on a ready Server and check SSH login.`}
       footer={
         <>
           <Button variant="ghost" onClick={close} disabled={submitting}>
@@ -132,7 +132,7 @@ export function TestImageDeploymentDialog({
     >
       <Stack gap="4">
         {error && (
-          <Alert status="error" title="Deployment test could not be started">
+          <Alert status="error" title="Could not start test">
             <FailureMessage failure={error} />
           </Alert>
         )}
@@ -144,8 +144,8 @@ export function TestImageDeploymentDialog({
         <DeployTargetField
           value={target}
           onChange={setTarget}
-          label="Deploy mode to test"
-          helperText="Disk and RAM are tested separately. A successful test means the selected deployment completed and SSH login succeeded."
+          label="Deploy mode"
+          helperText="Disk and RAM require separate tests."
         />
         <Field.Root required>
           <Field.Label>Ready Server</Field.Label>
@@ -156,7 +156,7 @@ export function TestImageDeploymentDialog({
               value={serverId}
               onChange={setServerId}
               aria-label="Ready Server"
-              placeholder={noReadyServers ? 'No ready Server of this architecture' : 'Select a ready Server'}
+              placeholder={noReadyServers ? 'No matching Servers' : 'Select a Server'}
               disabled={noReadyServers}
               options={candidates.map((server) => ({
                 value: server.id,
@@ -165,28 +165,24 @@ export function TestImageDeploymentDialog({
             />
           )}
           <Field.HelperText>
-            Only ready Servers of the {primaryArchitecture(image.architecture)} architecture are shown. The Server is
-            used for the selected deployment test{keepServer ? ' and left deployed afterwards.' : ', then returned to Ready afterwards.'}
+            Only ready {primaryArchitecture(image.architecture)} Servers are eligible.
           </Field.HelperText>
         </Field.Root>
         {noReadyServers && (
           <Alert status="warning" title="No ready Server available">
-            Release or add a ready Server on this provisioner before testing this image.
+            Release or add a Server of this architecture in the same Integration.
           </Alert>
         )}
         <Stack gap="1">
           <Checkbox id="verify-keep-server" checked={keepServer} disabled={submitting} onCheckedChange={setKeepServer}>
-            Keep the Server deployed after the test
+            Keep Server deployed
           </Checkbox>
           <Text fontSize="sm" color="fg.muted">
-            By default the Server returns to the ready pool when the run finishes. Keep it deployed to use or inspect the
-            tested deployment — you can Release it later. On failure the Server is left as-is for you to recover.
+            After success, the Server {keepServer ? 'stays deployed until you release it' : 'returns to Ready'}; after failure, recover it manually.
           </Text>
         </Stack>
         <Text fontSize="sm" color="fg.muted">
-          This test only checks the selected deploy mode and SSH access; it does not certify platform compatibility,
-          security, or any other property of the image. It can take several minutes, and the Server is unavailable for
-          other work until it {keepServer ? 'finishes' : 'returns to Ready'}.
+          Passing does not certify Platform compatibility or security. The Server is unavailable during the test, which can take several minutes.
         </Text>
       </Stack>
     </Modal>

@@ -21,7 +21,7 @@ export function resolveTemplateImage(
   catalogs: readonly ProvisionerImageCatalog[],
 ): TemplateImageResolution {
   const catalog = catalogs.find((item) => item.integrationId === template.integrationId)
-  if (!catalog) return { status: 'catalog-unavailable', message: 'The provisioner catalog is not available in this scope.' }
+  if (!catalog) return { status: 'catalog-unavailable', message: 'Image availability could not be checked.' }
   if (catalog.error) return { status: 'catalog-unavailable', message: catalog.error }
   const variants = catalog.images.filter((image) => image.id === template.imageId)
   if (variants.length === 0) return { status: 'image-unavailable' }

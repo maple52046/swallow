@@ -20,7 +20,7 @@ interface BulkImageActionDialogProps {
 }
 
 /**
- * Confirms and fans out a delete or name-reset across the selected OS images.
+ * Confirms and fans out a delete or metadata reset across the selected OS images.
  *
  * Delete is irreversible on the provider, so it is gated by typing the verb, matching the
  * platform bulk dialog; resetting swallow's image metadata is reversible by renaming again, so it
@@ -50,8 +50,8 @@ export function BulkImageActionDialog({ action, targets, skipped, onClose, onDon
     if (outcomes.every((outcome) => !outcome.accepted)) {
       setError(
         isDelete
-          ? 'Every selected image failed to delete. Review the error and retry.'
-          : 'Every selected name failed to reset. Review the error and retry.',
+          ? 'No images were deleted. Review the errors and retry.'
+          : 'No image details were restored. Review the errors and retry.',
       )
       return
     }
@@ -65,7 +65,7 @@ export function BulkImageActionDialog({ action, targets, skipped, onClose, onDon
       role={isDelete ? 'alertdialog' : undefined}
       closeOnInteractOutside={!running}
       title={title}
-      description={isDelete ? undefined : 'Restores the original catalog details without changing the underlying images.'}
+      description={isDelete ? undefined : 'Restores the original details without changing the image files.'}
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -94,8 +94,7 @@ export function BulkImageActionDialog({ action, targets, skipped, onClose, onDon
         )}
         {isDelete && (
           <Alert status="warning" title="This cannot be undone">
-            Each selected image is permanently removed from its provider. Deployment templates and in-flight
-            deployments that reference it may fail until the image is restored or those templates are updated.
+            The listed images are permanently deleted. Update affected Deployment Templates and let active deployments finish first.
           </Alert>
         )}
         <Field.Root>
@@ -114,8 +113,8 @@ export function BulkImageActionDialog({ action, targets, skipped, onClose, onDon
             title={`${skipped.length} selected ${skipped.length === 1 ? 'image' : 'images'} skipped`}
           >
             {isDelete
-              ? 'Images that cannot be deleted from their provider are left unchanged.'
-              : 'Only images with edited details can be restored; the rest already use their original catalog details.'}
+              ? 'Only custom images can be deleted.'
+              : 'These images already use their original details.'}
           </Alert>
         )}
         {isDelete && (

@@ -227,7 +227,7 @@ function CatalogOverview({ facts, partial }: { facts: OSImageCatalogFacts; parti
   const metrics = [['Images loaded', facts.loaded], ['Disk supported', facts.diskSupported], ['RAM supported', facts.ramSupported], ['Failed tests', facts.failedTargets], ['Unavailable providers', facts.unavailableProviders]] as const
   return (
     <Box as="section" className="sw-os-image-overview" aria-labelledby="os-image-overview-title">
-      <div className="sw-os-image-overview__heading"><div><Text className="sw-inventory-surface__eyebrow">OS image catalog</Text><Heading as="h2" id="os-image-overview-title" size="lg">Image catalog</Heading></div><Text color="fg.muted" fontSize="sm">{partial ? 'Counts cover the provider catalogs that loaded successfully.' : 'Images and supported deploy modes across connected provisioners.'}</Text></div>
+      <div className="sw-os-image-overview__heading"><div><Text className="sw-inventory-surface__eyebrow">Overview</Text><Heading as="h2" id="os-image-overview-title" size="lg">Image catalog</Heading></div><Text color="fg.muted" fontSize="sm">{partial ? 'Counts exclude unavailable catalogs.' : 'Totals for the selected Site scope.'}</Text></div>
       <dl className="sw-os-image-overview__metrics">{metrics.map(([label, value]) => <div key={label} data-alert={(label.includes('Failed') || label.includes('Unavailable')) && value > 0 || undefined}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     </Box>
   )
@@ -263,7 +263,7 @@ function deployModeTone(status: OSImageDeployModeStatus): string {
 
 function DeployModeStatus({ target, status, scopedHref }: { target: OSImageTarget; status: OSImageDeployModeStatus; scopedHref: (path: string) => string }) {
   const content = <span className="sw-os-image-target" data-tone={deployModeTone(status)}><span className="sw-os-image-target__label">{target === 'disk' ? 'Disk' : 'RAM'}</span><span className="sw-os-image-target__state">{status.kind === 'testing' && <InProgressSpinner />}{status.label}</span></span>
-  return <Tooltip content={status.detail}>{status.operationId ? <RouterLink className="sw-os-image-target-link" to={scopedHref(`/workflows/${status.operationId}`)}>{content}</RouterLink> : content}</Tooltip>
+  return <Tooltip content={status.detail} disabled={!status.detail}>{status.operationId ? <RouterLink className="sw-os-image-target-link" to={scopedHref(`/workflows/${status.operationId}`)}>{content}</RouterLink> : content}</Tooltip>
 }
 
 function DeployModesCell({ image, activities, scopedHref }: { image: OSImageCatalogRow; activities: OSImageVerificationActivityMap; scopedHref: (path: string) => string }) {
@@ -291,7 +291,7 @@ function SourceCell({ image, siteName, canManage }: { image: OSImageCatalogRow; 
 
 function DefaultUserDetail({ image }: { image: OSImageCatalogRow }) {
   if (image.status.defaultUser) return <span className="sw-mono">{image.status.defaultUser}</span>
-  return <>Not set · automation falls back to the Site SSH user and built-in candidates</>
+  return <>Not set · tries the Site SSH user and common logins</>
 }
 
 function ImageDetails({ image, siteName, activities, canManage, scopedHref }: { image: OSImageCatalogRow; siteName: string; activities: OSImageVerificationActivityMap; canManage: boolean; scopedHref: (path: string) => string }) {
@@ -324,16 +324,16 @@ function ContextAction({ image, activities, canManage, canDeploy, scopedHref, on
   if (action.kind === 'test' && canManage) return <Tooltip content="Test deployment"><Button className="sw-os-image-context-action" size="sm" colorPalette="brand" aria-label="Test deployment" onClick={() => onTest(action.target)}><FlaskConical size={15} />Test</Button></Tooltip>
   if (!canDeploy) return null
   if (action.kind === 'test') {
-    const reason = 'No deployment test of this custom image has passed yet; an admin tests it before it can be deployed.'
+    const reason = 'Requires a passing deployment test by an admin'
     return <Tooltip content={reason}><Button className="sw-os-image-context-action" size="sm" colorPalette="brand" aria-disabled aria-label={`Deploy ${image.status.name || image.id}: ${reason}`}><UploadCloud size={15} />Deploy</Button></Tooltip>
   }
-  return <><Tooltip content="Deploy OS"><Button className="sw-os-image-context-action" size="sm" colorPalette="brand" aria-label={`Deploy ${image.status.name || image.id}`} onClick={() => onDeploy ? onDeploy() : setDeployOpen(true)}><UploadCloud size={15} />Deploy</Button></Tooltip>{deployOpen && <DeployOSDialog context={{ kind: 'fixed-image', siteId: image.siteId, integrationId: image.integrationId, image }} onClose={() => setDeployOpen(false)} onLaunched={() => setDeployOpen(false)} />}</>
+  return <><Button className="sw-os-image-context-action" size="sm" colorPalette="brand" aria-label={`Deploy ${image.status.name || image.id}`} onClick={() => onDeploy ? onDeploy() : setDeployOpen(true)}><UploadCloud size={15} />Deploy</Button>{deployOpen && <DeployOSDialog context={{ kind: 'fixed-image', siteId: image.siteId, integrationId: image.integrationId, image }} onClose={() => setDeployOpen(false)} onLaunched={() => setDeployOpen(false)} />}</>
 }
 
 function ImageActionsMenu({ image, scopedHref, onEdit, onTest, onDelete }: { image: OSImageCatalogRow; scopedHref: (path: string) => string; onEdit?: () => void; onTest: () => void; onDelete: () => void }) {
   return (
     <Menu.Root><Menu.Trigger asChild><IconButton variant="ghost" size="sm" aria-label={`More actions for ${image.status.name || image.id}`}><EllipsisVertical size={17} /></IconButton></Menu.Trigger><Portal><Menu.Positioner><Menu.Content>
-      {onEdit && <Menu.Item value="edit-image-settings" onClick={onEdit}><Settings2 size={15} />Edit image settings</Menu.Item>}
+      {onEdit && <Menu.Item value="edit-image-settings" onClick={onEdit}><Settings2 size={15} />Edit image</Menu.Item>}
       <Menu.Item value="template" asChild><RouterLink to={provisioningHref('/provisioning/templates', { create: '1', integrationId: image.integrationId, imageId: image.id }, scopedHref)}><FilePlus2 size={15} />Create deployment template</RouterLink></Menu.Item>
       {image.status.providerOsSystem === 'custom' && <Menu.Item value="test-deployment" onClick={onTest}><FlaskConical size={15} />Test deployment</Menu.Item>}
       {image.status.providerOsSystem === 'custom' && <Menu.Item value="delete" color="fg.error" onClick={onDelete}><Trash2 size={15} />Delete image</Menu.Item>}
@@ -489,24 +489,24 @@ export function OSImageCatalogPage() {
   // other user is only told that none is connected yet.
   const refreshAction = { label: 'Refresh', onClick: reload }
   const emptyState = hasOSImageFilters(query, searchParams)
-    ? { title: 'No matching OS images', message: 'Adjust the search or catalog facets to see other images.', action: { label: 'Clear filters', onClick: clearFilters } }
+    ? { title: 'No matching OS images', message: 'Try a different search or clear the filters.', action: { label: 'Clear filters', onClick: clearFilters } }
     : failures.length > 0
       ? {
-          title: 'No provider catalog is available',
-          message: canManage ? 'Refresh the catalog or review the unavailable provider integrations.' : 'Refresh the catalog, or ask an admin about the unavailable provisioners.',
+          title: 'Image catalogs unavailable',
+          message: canManage ? 'Refresh or check the affected Integrations.' : 'Refresh or ask an admin to check the affected Integrations.',
           action: refreshAction,
         }
       : provisionerCount > 0
-        ? { title: 'No OS images', message: 'The connected provisioners returned no deployable OS Images.', action: refreshAction }
+        ? { title: 'No OS images', message: 'No deployable images in this scope.', action: refreshAction }
         : canManage
-          ? { title: 'No provisioner connected', message: 'OS Images come from a provisioner integration.', action: { label: 'Manage integrations', onClick: () => navigate(scopedHref('/infrastructure/integrations')) } }
-          : { title: 'No provisioner connected', message: 'OS Images come from a provisioner, which an admin connects.', action: refreshAction }
+          ? { title: 'No provisioner connected', message: 'Add a Provisioner Integration to see OS Images.', action: { label: 'Manage integrations', onClick: () => navigate(scopedHref('/infrastructure/integrations')) } }
+          : { title: 'No provisioner connected', message: 'Ask an admin to add a Provisioner Integration.', action: refreshAction }
 
   return <div className="console-page sw-os-image-page">
-    <PageHeader title="OS Images" subtitle={canManage ? 'Organize deployment images and see which Disk or RAM modes each image supports.' : 'Deployment images and the Disk or RAM modes each image supports.'} actions={<>
+    <PageHeader title="OS Images" actions={<>
       {canManage && <Button variant="outline" onClick={() => navigate(scopedHref('/infrastructure/integrations'))}>Manage integrations</Button>}
       <Button variant="outline" loading={isRefreshing} onClick={reload}><RefreshCw size={16} />Refresh</Button>
-      {canManage && uploadEnabled && <Tooltip content={provisioners.length === 0 ? 'Add a provisioner integration before uploading an image' : 'Upload a new OS image to a provisioner'}><span><Button colorPalette="brand" disabled={provisioners.length === 0} onClick={() => setUploading(true)}><Upload size={16} />Upload image</Button></span></Tooltip>}
+      {canManage && uploadEnabled && <Tooltip content="Add a Provisioner Integration first" disabled={provisioners.length > 0}><span><Button colorPalette="brand" disabled={provisioners.length === 0} onClick={() => setUploading(true)}><Upload size={16} />Upload image</Button></span></Tooltip>}
     </>} />
     {state.status === 'loading' && <LoadingState rows={7} />}
     {state.status === 'error' && <ErrorState message={state.message} requestId={state.requestId} onRetry={reload} />}
@@ -521,8 +521,8 @@ export function OSImageCatalogPage() {
         </Flex>
       </div>}>
         {canManage && <SelectionToolbar count={selectedImages.length} onClear={clearSelection}><Button size="sm" colorPalette="red" disabled={!selectedImages.some((image) => image.status.providerOsSystem === 'custom')} onClick={() => openBulk('delete')}><Trash2 size={15} />Delete</Button><Button size="sm" variant="outline" disabled={!selectedImages.some(hasOSImageMetadata)} onClick={() => openBulk('reset-overrides')}><RotateCcw size={15} />Restore original details</Button>{selected.size < filtered.length && <Button size="sm" variant="plain" onClick={() => setMany(filtered.map(osImageKey), true)}>Select all {filtered.length} matches</Button>}</SelectionToolbar>}
-        {state.refreshError && <Alert status="warning" title="Catalog refresh failed">Showing the last successful catalog. {state.refreshError}</Alert>}
-        {activity.refreshError && <Alert status="warning" title="Deployment test activity may be stale">{activity.refreshError}</Alert>}
+        {state.refreshError && <Alert status="warning" title="Catalog refresh failed">Showing previous results. {state.refreshError}</Alert>}
+        {activity.refreshError && <Alert status="warning" title="Test status may be outdated">{activity.refreshError}</Alert>}
         {failures.map((failure) => <CatalogFailureAlert key={failure.integrationId} failure={failure} />)}
         {filtered.length === 0 ? <div className="sw-os-image-empty"><EmptyState {...emptyState} /></div> : <>
           <ResponsiveDataView desktop={<StickyTableFrame><Table.Root size={density === 'compact' ? 'sm' : 'md'} aria-label="OS images" className="sw-os-image-table"><Table.Header><Table.Row>{canManage && <Table.ColumnHeader className="sw-cell-center sw-os-image-col--select" aria-label="Row selection"><Checkbox aria-label="Select all on this page" checked={allPageSelected ? true : somePageSelected ? 'indeterminate' : false} onCheckedChange={() => setMany(pageKeys, !allPageSelected)} /></Table.ColumnHeader>}<Table.ColumnHeader className="sw-cell-center sw-os-image-col--expand" aria-label="Row details" /><Table.ColumnHeader className="sw-os-image-col--identity">Image</Table.ColumnHeader><Table.ColumnHeader className="sw-os-image-col--deploy-modes">Deploy modes</Table.ColumnHeader><Table.ColumnHeader className="sw-os-image-col--tags">Tags</Table.ColumnHeader><Table.ColumnHeader className="sw-os-image-col--default-user">Default user</Table.ColumnHeader><Table.ColumnHeader className="sw-os-image-col--source">Source</Table.ColumnHeader><Table.ColumnHeader className="sw-os-image-col--action" aria-label="Image actions" /></Table.Row></Table.Header><Table.Body>{groups.map((group) => <CatalogGroupRows key={group.key || 'all'} group={group} grouped={query.group !== 'none'} selected={selected} sites={sites} activities={activity.activities} canManage={canManage} canDeploy={canDeploy} scopedHref={scopedHref} onToggle={(image) => toggleOne(osImageKey(image))} onEdit={setEditing} onTest={(image, target) => setTesting({ image, target })} onDelete={setDeleting} />)}</Table.Body></Table.Root></StickyTableFrame>} mobile={<div className="sw-os-image-card-list" aria-label="OS images">{groups.map((group) => <section key={group.key || 'all'}>{query.group !== 'none' && <HStack className="sw-os-image-mobile-group"><Text fontWeight="semibold">{group.label}</Text><Badge variant="subtle">{group.items.length}</Badge></HStack>}<div className="sw-resource-card-list">{group.items.map((image) => <ImageCard key={osImageKey(image)} image={image} checked={selected.has(osImageKey(image))} siteName={siteName(image.siteId)} activities={activity.activities} canManage={canManage} canDeploy={canDeploy} scopedHref={scopedHref} onToggle={() => toggleOne(osImageKey(image))} onEdit={() => setEditing(image)} onTest={(target) => setTesting({ image, target })} onDelete={() => setDeleting(image)} />)}</div></section>)}</div>} />

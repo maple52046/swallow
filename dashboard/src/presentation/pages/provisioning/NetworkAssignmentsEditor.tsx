@@ -27,7 +27,7 @@ const EMPTY_ASSIGNMENT: NetworkAssignmentValue = {
 }
 
 function providerModeLabel(rawProviderMode: string | undefined): string {
-  if (rawProviderMode === 'AUTO') return 'Provider-managed (MAAS AUTO)'
+  if (rawProviderMode === 'AUTO') return 'Provider-managed'
   return rawProviderMode || '-'
 }
 
@@ -61,7 +61,7 @@ export function NetworkAssignmentsEditor({
         <span role="columnheader">Subnet</span>
         {mode === 'static' && <span role="columnheader">Static IPv4 address</span>}
         {showCurrentProviderMode && (
-          <span role="columnheader" title="Current provider mode">Current mode</span>
+          <span role="columnheader">Current mode</span>
         )}
       </div>
       <div className="sw-network-assignment-editor__body" role="rowgroup">
@@ -150,7 +150,6 @@ export function NetworkAssignmentsEditor({
                 <div
                   className="sw-network-assignment-editor__cell sw-network-assignment-editor__current"
                   role="cell"
-                  title={currentMode}
                 >
                   <span className="sw-network-assignment-editor__mobile-label">Current mode</span>
                   <span>{currentMode}</span>

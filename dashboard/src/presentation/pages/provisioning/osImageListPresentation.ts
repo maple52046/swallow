@@ -223,14 +223,13 @@ export function osImageDeployModeStatus(
   target: OSImageTarget,
   activities: OSImageVerificationActivityMap,
 ): OSImageDeployModeStatus {
-  const mode = target === 'disk' ? 'Disk' : 'RAM'
   const outcome = storedTargetOutcome(image, target)
   const activity = activities.get(osImageVerificationKey(image.integrationId, image.id, image.architecture, target))
   if (activity?.status === 'requires_attention') {
     return {
       kind: 'requires_attention',
       label: 'Needs attention',
-      detail: activity.statusReason || `The ${mode} deployment test Workflow needs attention. Previous result: ${outcomeLabel(outcome)}.`,
+      detail: activity.statusReason || `Previous result: ${outcomeLabel(outcome)}`,
       operationId: activity.operationId,
       previousOutcome: outcome,
     }
@@ -239,14 +238,14 @@ export function osImageDeployModeStatus(
     return {
       kind: 'testing',
       label: 'Testing',
-      detail: activity.statusReason || `A ${mode} deployment test is active. Previous result: ${outcomeLabel(outcome)}.`,
+      detail: activity.statusReason || `Previous result: ${outcomeLabel(outcome)}`,
       operationId: activity.operationId,
       previousOutcome: outcome,
     }
   }
-  if (outcome === 'supported') return { kind: 'supported', label: 'Supported', detail: `This image can be deployed in ${mode} mode.` }
-  if (outcome === 'failed') return { kind: 'failed', label: 'Failed', detail: `The latest ${mode} deployment test failed; this mode remains unavailable.` }
-  return { kind: 'not_tested', label: 'Not tested', detail: `Run a deployment test before using ${mode} mode.` }
+  if (outcome === 'supported') return { kind: 'supported', label: 'Supported', detail: '' }
+  if (outcome === 'failed') return { kind: 'failed', label: 'Failed', detail: 'Test must pass before deployment' }
+  return { kind: 'not_tested', label: 'Not tested', detail: 'Test required before deployment' }
 }
 
 function activitiesForImage(image: OSImageCatalogRow, activities: OSImageVerificationActivityMap): OSImageVerificationActivity[] {

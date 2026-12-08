@@ -194,30 +194,30 @@ function resolveProvisioner(
   if (otherSite || sources.size !== 1 || !id) {
     return {
       status: 'error',
-      title: 'Inconsistent deployment source',
-      message: 'The selected Servers belong to different provisioners. Deploy each provisioner\'s Servers separately.',
+      title: 'Servers can’t deploy together',
+      message: 'Choose Servers from one Provisioner Integration in this Site.',
     }
   }
   const integration = state.integrations?.find((candidate) => candidate.id === id)
   if (state.integrations?.length === 0) {
     return {
       status: 'error',
-      title: 'Connect a provisioner',
-      message: 'This Site has no provisioner Integration. Connect one before deploying an OS.',
+      title: 'No Provisioner Integration',
+      message: 'Add one to this Site before deploying.',
     }
   }
   if (state.integrations && !integration) {
     return {
       status: 'error',
-      title: 'Inconsistent deployment source',
-      message: 'The selected Server or OS image does not belong to a provisioner of this Site.',
+      title: 'Deployment source unavailable',
+      message: 'Choose a Server or OS Image from a Provisioner Integration in this Site.',
     }
   }
   if (integration && !integration.enabled) {
     return {
       status: 'error',
-      title: 'Enable the Site provisioner',
-      message: `${integration.name} is disabled. Enable it before deploying an OS.`,
+      title: `${integration.name} is disabled`,
+      message: 'Enable this Integration before deploying.',
     }
   }
   return { status: 'ready', provisioner: { id, name: integration?.name ?? '' } }
@@ -655,14 +655,13 @@ export function DeployOSDialog({ context, onClose, onLaunched }: DeployOSDialogP
       showToast({
         tone: 'success',
         title: 'OS deployment started',
-        description: 'Server status will update automatically.',
         ...viewWorkflow(response.operationId, context.siteId),
       })
       onLaunched(response.operationId, configuration.serverIds)
     } catch (error) {
       showToast({
         tone: 'error',
-        title: 'Deployment preflight failed',
+        title: 'Could not start deployment',
         description: failureText(failureOf(error, 'Unknown error')),
       })
     } finally {
@@ -724,7 +723,7 @@ export function DeployOSDialog({ context, onClose, onLaunched }: DeployOSDialogP
           color="fg.muted"
           fontSize="sm"
         >
-          Choose up to {MAX_TARGETS} ready, unlocked Servers for this deployment.
+          Choose up to {MAX_TARGETS} ready, unlocked Servers.
         </Text>
         {inspectionState.status === 'attention' &&
           issuesContent(inspectionState.issues)}
@@ -775,12 +774,12 @@ export function DeployOSDialog({ context, onClose, onLaunched }: DeployOSDialogP
             {availableServers.length === 0 ? (
               <div className="sw-deploy-target-picker__empty">
                 {admin
-                  ? 'No ready, unlocked Servers are available for this provisioner.'
-                  : 'No ready, unlocked Server of a Pool you own uses this provisioner.'}
+                  ? 'No ready, unlocked Servers in this Integration.'
+                  : 'No matching ready, unlocked Servers in Pools you own.'}
               </div>
             ) : filteredAvailableServers.length === 0 ? (
               <div className="sw-deploy-target-picker__empty">
-                <span>No Servers match this search.</span>
+                <span>No matching Servers</span>
                 <Button variant="plain" size="sm" onClick={() => setTargetQuery('')}>
                   Clear search
                 </Button>
@@ -859,7 +858,7 @@ export function DeployOSDialog({ context, onClose, onLaunched }: DeployOSDialogP
           color="fg.muted"
           fontSize="sm"
         >
-          Choose where the OS runs and whether this deployment supplies cloud-init data.
+          Choose a deploy mode and optional cloud-init.
         </Text>
         <div className="sw-deploy-config-grid">
           <DeployTargetField
@@ -880,11 +879,11 @@ export function DeployOSDialog({ context, onClose, onLaunched }: DeployOSDialogP
                 if (value !== 'replace') setUserData('')
               }}
               options={[
-                { value: 'replace', label: 'Replace for this deployment' },
+                { value: 'replace', label: 'Use custom cloud-init' },
                 { value: 'omit', label: 'Omit cloud-init' },
               ]}
             />
-            <Field.HelperText>Cloud-init stays in memory and is never saved in the browser.</Field.HelperText>
+            <Field.HelperText>Cloud-init isn’t saved in your browser.</Field.HelperText>
           </Field.Root>
           {userDataMode === 'replace' && (
             <Field.Root required className="sw-deploy-config-grid__wide">
@@ -924,7 +923,7 @@ export function DeployOSDialog({ context, onClose, onLaunched }: DeployOSDialogP
           color="fg.muted"
           fontSize="sm"
         >
-          Choose Automatic, DHCP, or Static addressing for the inspected target NICs.
+          Choose an addressing mode and check each Server’s network settings.
         </Text>
         <div className="sw-deploy-config-grid">
           <AddressingModeField
@@ -943,14 +942,14 @@ export function DeployOSDialog({ context, onClose, onLaunched }: DeployOSDialogP
                 setDefaultGateway(checked)
               }}
             >
-              Use the selected subnet for the default route
+              Set default route
             </Checkbox>
           )}
         </div>
         {siteDhcpSubnets.length > 0 && <SiteDhcpAddressingWarning subnets={siteDhcpSubnets} />}
         {!networkAssignmentsValid && (
-          <Alert status="warning" title="Complete every network assignment">
-            Select a NIC and subnet for each Server. Static mode also requires a unique IPv4 address per target.
+          <Alert status="warning" title="Network settings incomplete">
+            Choose an interface and subnet per Server. For Static, enter a unique IPv4 address per Server.
           </Alert>
         )}
         {networkInspection && (
@@ -1004,7 +1003,7 @@ export function DeployOSDialog({ context, onClose, onLaunched }: DeployOSDialogP
                     userDataMode === 'inherit'
                       ? 'Inherit from template'
                       : userDataMode === 'replace'
-                        ? 'Replace for this deployment'
+                        ? 'Custom cloud-init'
                         : 'Omit',
                 },
                 {
@@ -1063,7 +1062,7 @@ export function DeployOSDialog({ context, onClose, onLaunched }: DeployOSDialogP
                 setSaveTemplate(checked)
               }}
             >
-              Save as a deployment template
+              Save Deployment Template
             </Checkbox>
             {saveTemplate && (
               <Input
@@ -1078,7 +1077,7 @@ export function DeployOSDialog({ context, onClose, onLaunched }: DeployOSDialogP
             )}
             {saveTemplate && !reusableNetworkValid && (
               <Alert status="warning" title="Static templates require one shared subnet">
-                Choose the same subnet for every target before saving this configuration.
+                Choose the same subnet for all Servers to save the Template.
               </Alert>
             )}
             {saveTemplate && (
@@ -1096,13 +1095,13 @@ export function DeployOSDialog({ context, onClose, onLaunched }: DeployOSDialogP
                   }}
                   options={ownedTemplatePools.map((pool) => ({ value: pool.id, label: pool.name }))}
                 />
-                <Field.HelperText>Members of this Pool can deploy with the template; its owners can change it.</Field.HelperText>
+                <Field.HelperText>Pool members can use this Template; owners can edit it.</Field.HelperText>
               </Field.Root>
             )}
           </Card.Body>
         </Card.Root>
-        <Alert status="warning" title="Deployment starts immediately after preflight">
-          Accepted provider requests cannot be rolled back as a batch.
+        <Alert status="warning" title="Deployment starts after checks pass">
+          You can’t undo all started deployments at once.
         </Alert>
       </DialogWizardSection>
     ),
@@ -1200,7 +1199,7 @@ export function DeployOSDialog({ context, onClose, onLaunched }: DeployOSDialogP
               {context.targets.length} fixed target{context.targets.length === 1 ? '' : 's'}
             </Heading>
             <Text color="fg.muted">
-              Checking live deployment readiness and network configuration.
+              Checking readiness and network settings.
             </Text>
           </Card.Body>
         </Card.Root>
@@ -1287,8 +1286,8 @@ export function DeployOSDialog({ context, onClose, onLaunched }: DeployOSDialogP
         title="Deploy OS"
         description={
           context.kind === 'fixed-image'
-            ? `Choose Servers for ${context.image.status.name || context.image.id}. The image is fixed from the catalog.`
-            : 'Configure the selected Servers without leaving this page.'
+            ? `Selected OS Image: ${context.image.status.name || context.image.id}`
+            : undefined
         }
         footer={footer}
         contentClassName="sw-deploy-os-dialog-modal"
@@ -1351,7 +1350,7 @@ export function DeployOSDialog({ context, onClose, onLaunched }: DeployOSDialogP
           onClose()
         }}
       >
-        Your OS deployment changes will be lost. Cloud-init content has not been saved.
+        You’ll lose your deployment settings and unsaved cloud-init.
       </ConfirmDialog>
     </>
   )

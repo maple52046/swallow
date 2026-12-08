@@ -66,8 +66,7 @@ export function OSImageSelectionStep({
       </div>
 
       <Text className="sw-os-image-selection-step__description" color="fg.muted" fontSize="sm">
-        Choose an OS family, then compare the deployable images in that family. Architecture,
-        size, tags, deploy-mode availability, and distinct provider IDs remain visible.
+        Choose an OS family, then an image.
       </Text>
 
       {configurationSource && (
@@ -83,7 +82,7 @@ export function OSImageSelectionStep({
           </Field.Root>
           {customization && (
             <Field.Root>
-              <Field.Label>Template control</Field.Label>
+              <Field.Label>Template settings</Field.Label>
               <Button
                 variant={customization.customized ? 'outline' : 'plain'}
                 size="sm"
@@ -94,8 +93,8 @@ export function OSImageSelectionStep({
               </Button>
               <Field.HelperText>
                 {customization.customized
-                  ? 'This deployment can override the selected template.'
-                  : 'Image, install location, and network intent are owned by the template.'}
+                  ? 'Changes apply only to this deployment.'
+                  : 'The template sets the image, deploy mode, and network.'}
               </Field.HelperText>
             </Field.Root>
           )}

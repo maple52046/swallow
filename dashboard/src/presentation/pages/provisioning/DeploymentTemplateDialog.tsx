@@ -66,11 +66,11 @@ interface TemplateDraft {
 
 /** Fields of the Platform-node hardware floor; memory is edited in GiB and converted on submit. */
 const MINIMUM_FIELDS: ReadonlyArray<{ key: keyof MinimumHardwareDraft; label: string; numeric: boolean; helper: string }> = [
-  { key: 'cpuCores', label: 'Minimum CPU cores', numeric: true, helper: 'Physical cores from the Server inventory.' },
+  { key: 'cpuCores', label: 'Minimum CPU cores', numeric: true, helper: 'Physical cores only.' },
   { key: 'memoryGiB', label: 'Minimum memory (GiB)', numeric: true, helper: 'Installed memory.' },
   { key: 'storageGB', label: 'Minimum storage (GB)', numeric: true, helper: 'Total disk capacity.' },
-  { key: 'gpuModel', label: 'GPU model', numeric: false, helper: 'Matched within the compute GPU model name, for example MI300X.' },
-  { key: 'gpuCount', label: 'Minimum compute GPUs', numeric: true, helper: 'Compute GPUs, not display controllers.' },
+  { key: 'gpuModel', label: 'GPU model', numeric: false, helper: 'Partial model names match, e.g. MI300X.' },
+  { key: 'gpuCount', label: 'Minimum compute GPUs', numeric: true, helper: 'Display controllers don’t count.' },
 ]
 
 const EMPTY_MINIMUM: MinimumHardware = {
@@ -320,7 +320,6 @@ export function DeploymentTemplateDialog({
         open
         onClose={onClose}
         title={title}
-        description="Save a reusable OS image, deploy mode, and network intent for one Pool."
         size="xl"
         contentClassName="sw-template-dialog"
         dismissDisabled={busy}
@@ -377,11 +376,11 @@ export function DeploymentTemplateDialog({
                   value={draft.poolId}
                   disabled={editing && !admin}
                   aria-label="Pool"
-                  placeholder={pools.length === 0 ? 'Pool directory unavailable' : 'Select a Pool'}
+                  placeholder={pools.length === 0 ? 'No Pools available' : 'Select a Pool'}
                   onChange={(poolId) => setDraft((current) => ({ ...current, poolId }))}
                   options={poolOptions.map((pool) => ({ value: pool.id, label: pool.name }))}
                 />
-                <Field.HelperText>{editing && !admin ? 'Only an admin moves a Template to another Pool.' : 'Members of this Pool can use the Template; owners can change it.'}</Field.HelperText>
+                <Field.HelperText>{editing && !admin ? 'Only admins can move Templates.' : 'Pool members can use this Template; owners can edit it.'}</Field.HelperText>
               </Field.Root>
               <Field.Root required>
                 <Field.Label>Provisioner Integration <Field.RequiredIndicator /></Field.Label>
@@ -401,8 +400,8 @@ export function DeploymentTemplateDialog({
 
             {catalogUnavailable && (
               <Alert status="warning" title="Image catalog unavailable">
-                {selectedCatalog?.error || 'The selected provisioner is not available in the current Site scope.'}
-                {editing && ' You can keep the existing image and change unrelated settings.'}
+                {selectedCatalog?.error || 'This Integration isn’t available in the selected Site.'}
+                {editing && ' You can keep the current image and edit other settings.'}
               </Alert>
             )}
             <OSImagePicker
@@ -426,7 +425,6 @@ export function DeploymentTemplateDialog({
           <Stack gap="6">
             <section className="sw-template-dialog__section" aria-labelledby="template-installation-heading">
               <Heading id="template-installation-heading" size="sm">Installation</Heading>
-              <Text color="fg.muted" fontSize="sm">Choose whether the Server boots from disk or runs the image from memory.</Text>
               <DeployTargetField
                 value={deployTargetForEphemeral(draft.ephemeral)}
                 onChange={(targetValue) => setDraft((current) => ({ ...current, ephemeral: deployTargetIsEphemeral(targetValue) }))}
@@ -435,7 +433,7 @@ export function DeploymentTemplateDialog({
 
             <section className="sw-template-dialog__section" aria-labelledby="template-network-heading">
               <Heading id="template-network-heading" size="sm">Networking</Heading>
-              <Text color="fg.muted" fontSize="sm">Store reusable addressing intent; target-specific NICs and static addresses are selected at deployment time.</Text>
+              <Text color="fg.muted" fontSize="sm">Choose interfaces and static IPs for each Server at deployment.</Text>
               <AddressingModeField
                 label="Network mode"
                 value={draft.networkMode}
@@ -453,7 +451,7 @@ export function DeploymentTemplateDialog({
                   </Field.Root>
                   <Field.Root alignSelf="end">
                     <Checkbox checked={draft.defaultGateway} onCheckedChange={(checked) => setDraft((current) => ({ ...current, defaultGateway: checked }))}>
-                      Use as default gateway
+                      Set default route
                     </Checkbox>
                   </Field.Root>
                 </div>
@@ -464,7 +462,7 @@ export function DeploymentTemplateDialog({
               <div className="sw-template-dialog__option-header">
                 <div>
                   <Heading id="template-hardware-heading" size="sm">Minimum hardware</Heading>
-                  <Text color="fg.muted" fontSize="sm">Optional eligibility floor for new Platform node-group members. Single-Server deployments ignore it.</Text>
+                  <Text color="fg.muted" fontSize="sm">Applies only to Servers joining Platform node groups.</Text>
                 </div>
                 <Switch.Root checked={draft.minimumEnabled} onCheckedChange={(details) => setDraft((current) => ({ ...current, minimumEnabled: details.checked === true }))}>
                   <Switch.HiddenInput aria-label="Include minimum hardware" />
@@ -494,7 +492,7 @@ export function DeploymentTemplateDialog({
               <div className="sw-template-dialog__option-header">
                 <div>
                   <Heading id="template-cloud-init-heading" size="sm"><Cloud size={16} aria-hidden /> Cloud-init</Heading>
-                  <Text color="fg.muted" fontSize="sm">Cloud-init is encrypted and write-only. Stored content can only be replaced or removed.</Text>
+                  <Text color="fg.muted" fontSize="sm">Saved cloud-init can be replaced or removed, but not viewed.</Text>
                 </div>
                 {editing ? (
                   <BadgeState configured={hasUserData} />
@@ -531,7 +529,7 @@ export function DeploymentTemplateDialog({
             open={secretAction === 'replace'}
             onClose={() => { setSecretAction(null); setSecretValue(''); setSecretFailure(null) }}
             title={`${hasUserData ? 'Replace' : 'Add'} cloud-init`}
-            description={`The existing value for ${target.template.name} cannot be displayed.`}
+            description={`Save new cloud-init for ${target.template.name}; any saved content is replaced.`}
             dismissDisabled={secretBusy}
             footer={(
               <>
@@ -554,7 +552,7 @@ export function DeploymentTemplateDialog({
             open={secretAction === 'remove'}
             onClose={() => { setSecretAction(null); setSecretFailure(null) }}
             title="Remove cloud-init?"
-            description={`New deployments using ${target.template.name} will no longer inherit its cloud-init.`}
+            description={`Permanently remove cloud-init from ${target.template.name}; future deployments won’t inherit it.`}
             role="alertdialog"
             dismissDisabled={secretBusy}
             footer={(

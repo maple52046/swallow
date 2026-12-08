@@ -72,12 +72,12 @@ const invalidProvisioners: Array<{
   {
     name: 'missing',
     options: { noProvisioners: true },
-    title: 'Connect a provisioner',
+    title: 'No Provisioner Integration',
   },
   {
     name: 'disabled',
     options: { disabledProvisioner: true },
-    title: 'Enable the Site provisioner',
+    title: 'MAAS Taipei is disabled',
   },
 ]
 
@@ -178,7 +178,7 @@ test('a fixed Server from another Integration shows inconsistent source without 
 
   await page.getByRole('button', { name: 'Deploy OS for gpu-node-02' }).click()
   const dialog = page.getByRole('dialog', { name: 'Deploy OS' })
-  await expect(dialog.getByText('Inconsistent deployment source', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('Deployment source unavailable', { exact: true })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Manage integrations' })).toBeVisible()
   expect(catalogReads).toEqual([])
   expect(deploymentWrites).toBe(0)
@@ -202,7 +202,7 @@ for (const viewport of [
     const operatingSystemHeading = dialog.locator('.sw-os-image-selection-step__heading')
     await expect(operatingSystemHeading.getByRole('button', { name: 'Refresh' })).toBeVisible()
     await expect(dialog.getByText(
-      'Choose an OS family, then compare the deployable images in that family. Architecture, size, tags, deploy-mode availability, and distinct provider IDs remain visible.',
+      'Choose an OS family, then an image.',
       { exact: true },
     )).toBeVisible()
     await expect(dialog.getByLabel('Configuration source')).toHaveCount(0)
@@ -263,7 +263,7 @@ for (const viewport of [
     await dialog.getByRole('button', { name: 'Next' }).click()
     await expect(dialog.getByRole('heading', { name: 'Installation', exact: true })).toBeVisible()
     await expect(dialog.getByText(
-      'Choose where the OS runs and whether this deployment supplies cloud-init data.',
+      'Choose a deploy mode and optional cloud-init.',
       { exact: true },
     )).toBeVisible()
     await expect(dialog.getByRole('heading', { name: 'Install location and cloud-init' })).toHaveCount(0)
@@ -280,7 +280,7 @@ for (const viewport of [
     await dialog.getByRole('button', { name: 'Next' }).click()
     await expect(dialog.getByRole('heading', { name: 'Networking', exact: true })).toBeVisible()
     await expect(dialog.getByText(
-      'Choose Automatic, DHCP, or Static addressing for the inspected target NICs.',
+      'Choose an addressing mode and check each Server’s network settings.',
       { exact: true },
     )).toBeVisible()
     await expect(dialog.getByRole('heading', { name: 'Addressing and interfaces' })).toHaveCount(0)
@@ -414,7 +414,7 @@ test('image picker groups by family, exposes tags and deploy modes, and owns no 
   const search = dialog.getByRole('textbox', { name: 'Search deployment images' })
   await expect(search).toHaveAttribute('placeholder', 'Search Validation Linux images')
   await search.fill('does-not-exist')
-  await expect(dialog.getByText('No images match this search.')).toBeVisible()
+  await expect(dialog.getByText('No matching images')).toBeVisible()
   await expect(dialog.getByRole('radio', { name: 'Validation Linux 01', exact: false })).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Clear search' }).click()
 
@@ -449,7 +449,7 @@ test('a fixed provider image offers only ready unlocked target cards and skips i
   const progress = dialog.getByRole('navigation', { name: 'Deployment progress' })
   const next = dialog.getByRole('button', { name: 'Next' })
   await expect(dialog.getByText(
-    'Choose up to 100 ready, unlocked Servers for this deployment.',
+    'Choose up to 100 ready, unlocked Servers.',
     { exact: true },
   )).toBeVisible()
   await expect(progress.getByText('OS image', { exact: true })).toHaveCount(0)
@@ -581,7 +581,7 @@ test('image capability chooses the deploy-mode default without overwriting a use
   await chooseOSImage(page, 'Neither mode')
   await next.click()
   await expect(ram).toBeChecked()
-  await expect(dialog.getByText('This image does not support this deploy mode')).toBeVisible()
+  await expect(dialog.getByText('Deploy mode not verified')).toBeVisible()
   await expect(dialog.getByText(/You can continue, but deployment may fail/)).toBeVisible()
   await expect(next).toBeEnabled()
   await next.click()
@@ -680,7 +680,7 @@ test('Server updates do not reload the image catalog and manual refresh keeps th
   })
   await page.waitForTimeout(250)
   expect(catalogReads).toEqual(['maas-a'])
-  await expect(dialog.getByText('Loading deployable images…')).toHaveCount(0)
+  await expect(dialog.getByText('Loading images…')).toHaveCount(0)
 
   await image.locator('..').click()
   await expect(image).toBeChecked()
@@ -704,7 +704,7 @@ test('Server updates do not reload the image catalog and manual refresh keeps th
   await expect(search).toHaveValue('jammy')
   await expect(image).toBeVisible()
   await expect(image).toBeChecked()
-  await expect(dialog.getByText('Loading deployable images…')).toHaveCount(0)
+  await expect(dialog.getByText('Loading images…')).toHaveCount(0)
 
   releaseRefresh()
   await expect.poll(() => catalogReads).toEqual(['maas-a', 'maas-a'])
@@ -761,7 +761,7 @@ test('contextual draft confirmation, focus restoration, and submitting lock stay
   await chooseOSImage(page, 'Ubuntu 22.04 LTS')
   await dialog.getByRole('button', { name: 'Next' }).click()
   await expect(dialog.getByRole('heading', { name: 'Installation', exact: true })).toBeVisible()
-  await chooseOption(page, 'Cloud-init', 'Replace for this deployment')
+  await chooseOption(page, 'Cloud-init', 'Use custom cloud-init')
   const cloudInit = '#cloud-config\nwrite_files:\n  - content: memory-only-marker'
   await dialog.getByLabel('Cloud-init user data').fill(cloudInit)
   const leakedCloudInit = await page.evaluate((marker) => ({

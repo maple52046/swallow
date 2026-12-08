@@ -16,7 +16,7 @@ export function UnsupportedDeployModeWarning({
   return (
     <Alert
       status="warning"
-      title="This image does not support this deploy mode"
+      title="Deploy mode not verified"
       className={className}
     >
       <strong>{imageName}</strong> has not been verified for{' '}
