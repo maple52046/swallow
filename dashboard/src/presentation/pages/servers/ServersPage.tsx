@@ -9,7 +9,6 @@ import {
   Filter,
   Lock,
   MemoryStick,
-  PenLine,
   PlugZap,
   Plus,
   RefreshCw,
@@ -1949,13 +1948,18 @@ function ServerRow({
 }
 
 /**
- * A Server's swallow Pool for the list: its name, or "N/A" in muted text for a Server only admins
- * may use. It is the Pool its spec places it in, never the provisioner's resource pool. `onEdit`, given
- * to admins only because placement is an admin route, adds a shortcut that sets this Server's Pool.
+ * A Server's swallow Pool for the list: its name, or, for a Server in no Pool (only admins may use
+ * it), a muted dash for a reader and a "Set" control for an admin. It is the Pool its spec places it in, never the provisioner's resource pool. `onEdit`,
+ * given to admins only because placement is an admin route, makes the cell set this Server's Pool:
+ * the Pool's name is itself the control (like the tags), and a Server in no Pool shows a dashed
+ * "Set" button with the Pools icon instead, so no separate edit icon takes room. Every control's
+ * accessible name starts with "Set pool for <Server>" and names the current Pool in parentheses.
  *
- * A Server a Platform claims changes Pool only with its Platform, so its shortcut is disabled: the
- * reason is its Tooltip and, for assistive technology, the button's description. The description's
- * source is `hidden`, so a screen reader reading the cell does not read the reason a second time.
+ * A Server a Platform claims changes Pool only with its Platform (a Server Lock does not matter), so
+ * its control, the name or the Set button alike, is disabled:
+ * the reason is its Tooltip and, for assistive technology, the control's description. The
+ * description's source is `hidden`, so a screen reader reading the cell does not read the reason a
+ * second time.
  */
 function ServerPoolValue({
   server,
@@ -1970,34 +1974,45 @@ function ServerPoolValue({
 }) {
   const reasonId = useId()
   const label = serverPoolLabel(server.spec.poolId, poolNames)
-  const value = server.spec.poolId === null ? <Text as="span" color="fg.muted">{label}</Text> : <span>{label}</span>
-  if (!onEdit) return value
+  const inNoPool = server.spec.poolId === null
+  if (!onEdit) return inNoPool ? <Text as="span" color="fg.muted" aria-label="No pool">—</Text> : <span>{label}</span>
   const actionLabel = `Set pool for ${serverDisplayName(server)}`
   const lockedReason = claimedPoolReason(server, platformNames)
   if (lockedReason) {
     return (
-      <span className="sw-server-pool">
-        {value}
+      <>
         <Tooltip content={lockedReason}>
           <span>
-            <IconButton variant="ghost" size="2xs" aria-label={actionLabel} aria-describedby={reasonId} disabled>
-              <PenLine size={13} aria-hidden />
-            </IconButton>
+            {inNoPool ? (
+              <Button variant="outline" size="xs" className="sw-server-add-tags" aria-label={actionLabel} aria-describedby={reasonId} disabled>
+                <UsersRound size={12} aria-hidden />
+                Set
+              </Button>
+            ) : (
+              <button type="button" className="sw-inline-edit" aria-label={`${actionLabel} (${label})`} aria-describedby={reasonId} disabled>
+                {label}
+              </button>
+            )}
           </span>
         </Tooltip>
         <span id={reasonId} hidden>{lockedReason}</span>
-      </span>
+      </>
+    )
+  }
+  if (inNoPool) {
+    return (
+      <Button variant="outline" size="xs" className="sw-server-add-tags" aria-label={actionLabel} onClick={onEdit}>
+        <UsersRound size={12} aria-hidden />
+        Set
+      </Button>
     )
   }
   return (
-    <span className="sw-server-pool">
-      {value}
-      <Tooltip content={actionLabel}>
-        <IconButton variant="ghost" size="2xs" aria-label={actionLabel} onClick={onEdit}>
-          <PenLine size={13} aria-hidden />
-        </IconButton>
-      </Tooltip>
-    </span>
+    <Tooltip content="Set pool">
+      <button type="button" className="sw-inline-edit" aria-label={`${actionLabel} (${label})`} onClick={onEdit}>
+        {label}
+      </button>
+    </Tooltip>
   )
 }
 

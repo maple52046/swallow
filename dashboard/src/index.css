@@ -3996,7 +3996,9 @@ html:has(.sw-wizard) {
 }
 
 
-.sw-server-tag-edit {
+/* A value that is itself its edit control (a Server's tags, its Pool): a background on hover. */
+.sw-server-tag-edit,
+.sw-inline-edit {
   display: inline-flex;
   min-width: 0;
   align-items: center;
@@ -4009,11 +4011,26 @@ html:has(.sw-wizard) {
   cursor: pointer;
 }
 
-.sw-server-tag-edit:hover {
+.sw-server-tag-edit:hover,
+.sw-inline-edit:not(:disabled):hover {
   background: var(--chakra-colors-bg-muted);
 }
 
-.sw-server-tag-edit:focus-visible {
+.sw-inline-edit {
+  max-width: 100%;
+  overflow: hidden;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sw-inline-edit:disabled {
+  cursor: default;
+}
+
+.sw-server-tag-edit:focus-visible,
+.sw-inline-edit:focus-visible {
   outline: 2px solid var(--chakra-colors-brand-focus-ring, var(--chakra-colors-brand-solid));
   outline-offset: 1px;
 }

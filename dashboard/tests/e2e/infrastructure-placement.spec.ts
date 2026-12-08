@@ -71,7 +71,8 @@ test('The Server list shows and filters the swallow Pool, never the provisioner\
   const table = page.getByRole('table', { name: 'Servers' })
   // The rendered text: a claimed Server's cell also holds its disabled shortcut's hidden description.
   await expect(table.getByRole('row').filter({ hasText: 'gpu-node-01' }).locator('.sw-server-col--pool')).toHaveText('research', { useInnerText: true })
-  await expect(table.getByRole('row').filter({ hasText: 'gpu-node-02' }).locator('.sw-server-col--pool')).toHaveText('N/A', { useInnerText: true })
+  // A Server in no Pool offers an admin the Set control in place of N/A.
+  await expect(table.getByRole('row').filter({ hasText: 'gpu-node-02' }).locator('.sw-server-col--pool')).toHaveText('Set', { useInnerText: true })
 
   await page.goto('/servers?site=site-a&pool=pool-research')
   await expect(table.getByText('gpu-node-01', { exact: true })).toBeVisible()
@@ -106,7 +107,7 @@ test('An admin sets the Pool of the selected Servers, and a refused Server is li
   expect(requests.map((request) => request.body)).toEqual([{ poolId: 'pool-research' }, { poolId: 'pool-research' }, { poolId: 'pool-research' }])
   await dialog.getByText('Close', { exact: true }).click()
   await expect(table.getByRole('row').filter({ hasText: 'gpu-node-01' }).locator('.sw-server-col--pool')).toHaveText('research')
-  await expect(table.getByRole('row').filter({ hasText: 'gpu-node-03' }).locator('.sw-server-col--pool')).toHaveText('N/A')
+  await expect(table.getByRole('row').filter({ hasText: 'gpu-node-03' }).locator('.sw-server-col--pool')).toHaveText('Set')
 })
 
 test('An admin sets one Server\'s Pool from its Pool cell in the list', async ({ page }) => {
