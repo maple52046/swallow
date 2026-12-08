@@ -592,8 +592,8 @@ test.describe('Server power setup visual review', () => {
     await page.goto('/servers?site=site-a')
     const powerButton = (name: string) => page.getByRole('button', { name: new RegExp(`^Power actions for ${name}`) }).filter({ visible: true }).first()
 
-    // The button itself says the Server has no power driver instead of an unexplained UNKNOWN.
-    await expect(powerButton('gpu-node-01')).toHaveText('NO DRIVER')
+    // The button itself says the Server has no power driver instead of an unexplained unread state.
+    await expect(powerButton('gpu-node-01')).toHaveText('N/A')
     await prepareCapture(page, appearance)
     const surface = mobile
       ? page.getByRole('article').filter({ hasText: 'gpu-node-01' }).first()

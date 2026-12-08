@@ -93,6 +93,7 @@ Exporter，請 lock 它；在 swallow 會保持安裝的 Server 上 uninstall，
 | **Down** | 最近一次收集這台 Server 的 Node Exporter 失敗：主機、它的網路或 exporter 沒有回應。這是故障。 |
 | **Unknown** | swallow 預期監控這台 Server，但沒有答案：Node Exporter 安裝進行中或失敗、imported Server 還沒裝上，或 Site 的 Prometheus 沒有它的資料、讀取失敗。這是警示，不是故障。 |
 | **N/A** | swallow 不監控這台 Server，例如它沒有佈署（ready、releasing）、被 lock、absent，或所屬 Site 的 automation 關閉。這不代表機器有任何問題。 |
+| **Paused** | Servers 列表對「已佈署的 N/A Server」的標示：機器在運作，但沒有 swallow 的 Node Exporter。Server 被 lock（安裝屬於變更）或所屬 Site 的 automation 關閉時，swallow 不會安裝它。以警示呈現；health 篩選與計數仍把它算在 N/A。 |
 
 - 只有 Node Exporter 決定 health，GPU exporter 不影響。
 - swallow release 一台 Server 後，它的 health 立刻變成 N/A，即使 Site 的 Prometheus 還會保留它最後的資料一段時間。

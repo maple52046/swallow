@@ -209,7 +209,7 @@ test('Server list waits for release cleanup and refreshes addresses and Ephemera
   const row = page.getByRole('row').filter({ hasText: 'gpu-node-01' }).first()
   await expect(row).toContainText('192.168.40.21')
   const power = row.getByRole('button', { name: 'Power actions for gpu-node-01; RAM deployment' })
-  await expect(power).toHaveText('ON')
+  await expect(power).toHaveText('On')
   await expect(power.locator('svg')).toHaveCount(1)
   await expect(row.locator('.sw-server-col--identity').getByRole('img', { name: 'RAM deployment' })).toBeVisible()
   await expect(row.getByRole('img', { name: 'Ephemeral deployment' })).toHaveCount(0)
