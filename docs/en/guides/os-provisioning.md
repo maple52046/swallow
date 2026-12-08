@@ -356,9 +356,9 @@ disk without the required EFI partition. Retry stops before recovery with
 A RAM deployment is not blocked by the disk layout.
 
 If unfinished Workflows still hold a Server, the Release dialog lists them.
-Check **Cancel running operations before releasing** to request their
+Check **Cancel blocking Workflows** to request their
 cancellation and queue Release. On a failed Server,
-**Cancel blocking Operations and Recover** performs the same hand-off for
+**Cancel and recover** performs the same hand-off for
 Recover. The new action waits for their resource leases instead of requiring
 you to resubmit later. Review the canceled Workflow first when a completed
 external effect may still matter. See [Workflows](workflows.md#cancellation).

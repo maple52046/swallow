@@ -59,7 +59,7 @@ swallow 中 Server 的位址，是 MAAS 記在主機網卡上的位址，而 MAA
 
 MAAS 註冊保留 OS 的主機時不會設定 power driver，所以它的 power 按鈕顯示 **NO DRIVER**，swallow
 也無法切換。之後替它設定 [Power configuration](#power-configuration)（Server 列表上的
-power 按鈕會直接開啟設定），或在 **Add servers** 勾選 **Also set up its BMC over IPMI**，
+power 按鈕會直接開啟設定），或在 **Add servers** 勾選 **Configure BMC**，
 讓指令多帶 `--configure-bmc`。加上它時，主機會經本機的 IPMI interface 在自己的 BMC 上
 建立或重用一個 IPMI 使用者，在 MAAS 把 BMC 記成這台 server 的 `ipmi` power driver，並
 確認 MAAS 讀得到電源；MAAS 讀不到時會回復原本的 driver。主機上需要 `ipmitool` 與
@@ -198,9 +198,9 @@ Release 接受後可留在 list：provider 執行期間該列會變成 **Releasi
 連到執行它的 Workflow。
 
 仍被執行中 Workflow 佔用的 Server 無法 release。Release 對話框會列出這些工作；勾選
-**Cancel running operations before releasing** 會由 swallow 取消它們。Release 會立刻被
+**Cancel blocking Workflows** 會由 swallow 取消它們。Release 會立刻被
 接受，等被取消的工作結束後自動開始，可能需要幾分鐘；被取消的 OS 部署可能已先把 Server
-收回 **Ready**。Failed Server 上的 **Cancel blocking Operations and Recover** 也是同樣的做法。
+收回 **Ready**。Failed Server 上的 **Cancel and recover** 也是同樣的做法。
 
 在 Server detail 頁，**Releasing** 的 Server 會顯示一個 banner，連到正在追蹤這次
 release 的 Workflow（Release、Recover，或會 release Server 的 Platform uninstall）。

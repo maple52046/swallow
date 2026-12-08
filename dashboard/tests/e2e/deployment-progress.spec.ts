@@ -22,7 +22,7 @@ test('A deploying Server shows the provider stage it is in', async ({ page }) =>
   })
   await page.goto('/servers/srv-1/summary?site=site-a')
 
-  await expect(page.getByText('Deploying an operating system')).toBeVisible()
-  await expect(page.getByText('Swallow asks for attention if the provider stops reporting progress.')).toBeVisible()
+  await expect(page.getByText('Deploying OS', { exact: true })).toBeVisible()
+  await expect(page.getByText('If progress stops, the deployment may need attention.', { exact: false })).toBeVisible()
   await expect(page.getByText('Provider stage: Configuring OS (since 2026-08-27T02:40:00Z).')).toBeVisible()
 })

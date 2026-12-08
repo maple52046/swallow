@@ -56,7 +56,7 @@ export function PowerConfigurationPanel({ state, compact = false, actions }: Pow
         {/* h3: a sub-section of the card's own h2 heading, so the outline stays nested. */}
         <Heading as="h3" size="xs" id="server-power-configuration-title">Power configuration</Heading>
         <Text color="fg.muted" fontSize="sm" mt="1">
-          How the provisioner switches and reads this Server&apos;s power. Saved to the provisioner; swallow keeps no copy.
+          Read and control this Server&apos;s power.
         </Text>
       </Box>
       <PowerConfigurationFacts state={state} compact={compact} />
@@ -122,9 +122,7 @@ function PowerConfigurationFacts({ state, compact }: { state: PowerConfiguration
       <DescriptionList items={items} />
       {config.control === 'none' && (
         <Alert status="warning" title="No power control">
-          Set a power configuration so the provisioner can power this Server. For a libvirt virtual machine, choose virsh with
-          its hypervisor&apos;s qemu+ssh URI and the domain name; the provisioner&apos;s rack controller needs SSH access to that
-          hypervisor.
+          Set Power Configuration to control this Server. For libvirt, choose virsh and enter the domain and a qemu+ssh URI reachable from the provisioner.
         </Alert>
       )}
       {!config.editable && config.readOnlyReason && (

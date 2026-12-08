@@ -24,15 +24,14 @@ export function DockerApiRiskNotice({ context }: DockerApiRiskNoticeProps) {
   return (
     <Alert
       status="warning"
-      title={context === 'option' ? 'Enables the Docker Engine API' : 'Enabling the Docker Engine API has risks'}
+      title={context === 'option' ? 'Docker Engine API exposure' : 'Docker Engine API grants root access'}
     >
       <Text>
-        The Docker daemon will also listen on TCP port {DOCKER_ENGINE_API_PORT} without authentication or TLS so swallow can
-        manage its images, containers, volumes, and networks from the Server&apos;s Containers tab. Anyone who can reach
-        that port controls the host as root. If the Server can be reached from the Internet, keep this disabled.
+        Anyone who can reach TCP port {DOCKER_ENGINE_API_PORT} gets root access without authentication or TLS.
+        Keep this off on Internet-reachable Servers.
       </Text>
       <Text mt="1">
-        Changing this setting restarts the Docker daemon; containers without a restart policy stop.
+        Changing this setting restarts Docker and stops containers without a restart policy.
       </Text>
     </Alert>
   )

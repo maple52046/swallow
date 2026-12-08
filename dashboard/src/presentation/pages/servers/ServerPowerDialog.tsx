@@ -148,8 +148,8 @@ export function ServerPowerDialog({ server, onSelect, onClose }: ServerPowerDial
         closeOnInteractOutside={!form.busy}
         title="Power configuration"
         description={editingDriver
-          ? `How the provisioner switches and reads the power of ${name}. Saved to the provisioner.`
-          : `${name} has no power driver the provisioner can use, so swallow cannot switch or read its power. Set how the provisioner reaches it.`}
+          ? `Set how to control power for ${name}.`
+          : `Configure power to read or change the power state of ${name}.`}
         onSubmit={(event) => {
           event.preventDefault()
           void form.save()
@@ -223,7 +223,7 @@ export function ServerPowerDialog({ server, onSelect, onClose }: ServerPowerDial
       <Text mb="3">
         <strong>{name}</strong>
         <br />
-        {view === 'reading' ? 'Reading its power configuration…' : checking ? 'Checking its power…' : `Current power state: ${powerStateLabel(shownState)}.`}
+        {view === 'reading' ? 'Loading power configuration…' : checking ? 'Checking power…' : `Power: ${powerStateLabel(shownState)}`}
       </Text>
       {readFailed && (
         <Alert status="warning" title="Power configuration unavailable" mb="3">
@@ -231,13 +231,13 @@ export function ServerPowerDialog({ server, onSelect, onClose }: ServerPowerDial
         </Alert>
       )}
       {unreadable && (
-        <Alert status="warning" title="The provisioner cannot read its power" mb="3">
+        <Alert status="warning" title="Power state unavailable" mb="3">
           <Text>
             {configuration
-              ? `It powers ${name} through ${powerDriverLabel(configuration.driver)}; check that driver's address and account.`
+              ? `Check the address and account for ${powerDriverLabel(configuration.driver)}.`
               : admin
-                ? `It has a power driver for ${name}; check that driver's address and account.`
-                : `It has a power driver for ${name}; an admin can check that driver's address and account.`}
+                ? 'Check the power driver’s address and account.'
+                : 'Ask an admin to check the power driver’s address and account.'}
           </Text>
           {editable && (
             <Button size="xs" variant="outline" colorPalette="brand" mt="2" onClick={() => setChoice('configure')}>
@@ -247,8 +247,8 @@ export function ServerPowerDialog({ server, onSelect, onClose }: ServerPowerDial
         </Alert>
       )}
       {!admin && (control === 'none' || control === 'manual') && (
-        <Alert status="info" title="No power driver the provisioner can use" mb="3">
-          swallow cannot switch or read the power of {name} until an admin sets its Power Configuration.
+        <Alert status="info" title="Power control unavailable" mb="3">
+          Ask an admin to set Power Configuration for {name}.
         </Alert>
       )}
       {view === 'actions' && !checking && warnRam && (

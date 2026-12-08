@@ -98,11 +98,11 @@ test('Release requires confirmation and submits MAAS disk-erasure options', asyn
   await page.getByRole('button', { name: 'Take action' }).click()
   await chooseMenuItem(page, 'Release')
   confirmation = page.getByRole('dialog', { name: 'Release server', exact: true })
-  await confirmation.getByLabel('Erase disks before release').locator('..').click()
-  await confirmation.getByLabel('Use secure erase when supported').locator('..').click()
-  await confirmation.getByLabel('Use quick erase if secure erase is unavailable').locator('..').click()
-  await confirmation.getByLabel('Provider event comment (optional)').fill('retire from test pool')
-  await expect(confirmation).toContainText('Secure erase is preferred')
+  await confirmation.getByLabel('Erase disks').locator('..').click()
+  await confirmation.getByLabel('Secure erase', { exact: true }).locator('..').click()
+  await confirmation.getByLabel('Quick erase fallback').locator('..').click()
+  await confirmation.getByLabel('Release comment (optional)').fill('retire from test pool')
+  await expect(confirmation).toContainText('Quick erase is used only if secure erase is unavailable.')
   await confirmation.getByRole('button', { name: 'Release server', exact: true }).click()
 
   await expect.poll(() => requests.length).toBe(1)
@@ -158,10 +158,10 @@ test('Release hands canceling the running operations to the backend and closes a
   await chooseMenuItem(page, 'Release')
 
   const confirmation = page.getByRole('dialog', { name: 'Release server', exact: true })
-  await expect(confirmation).toContainText('This server has a running operation')
+  await expect(confirmation).toContainText('This Server has a running Workflow')
   await expect(confirmation).toContainText('Deploy Kubernetes Platform production-k0s')
 
-  await confirmation.getByLabel('Cancel running operations before releasing').locator('..').click()
+  await confirmation.getByLabel('Cancel blocking Workflows').locator('..').click()
   await confirmation.getByRole('button', { name: 'Release server', exact: true }).click()
 
   await expect(confirmation).toBeHidden({ timeout: 2_000 })
@@ -191,7 +191,7 @@ test('Release reports a refused cancel at once instead of waiting it out', async
 
   const confirmation = page.getByRole('dialog', { name: 'Release server', exact: true })
   await expect(confirmation).toContainText('Deploy Kubernetes Platform production-k0s')
-  await confirmation.getByLabel('Cancel running operations before releasing').locator('..').click()
+  await confirmation.getByLabel('Cancel blocking Workflows').locator('..').click()
   await confirmation.getByRole('button', { name: 'Release server', exact: true }).click()
 
   await expect(confirmation).toContainText(`Deploy Kubernetes Platform production-k0s could not be canceled: ${refusal}`)
@@ -221,7 +221,7 @@ test('Server list waits for release cleanup and refreshes addresses and Ephemera
   await page.getByRole('button', { name: 'Take action' }).click()
   await chooseMenuItem(page, 'Release')
   const confirmation = page.getByRole('dialog', { name: 'Release server', exact: true })
-  await confirmation.getByLabel('Remove static IP bindings after release').locator('..').click()
+  await confirmation.getByLabel('Remove static IPs').locator('..').click()
   await confirmation.getByRole('button', { name: 'Release server', exact: true }).click()
 
   // Stay on the list and converge in place: the Deployment cell ends at Ready, and the provider's
@@ -287,10 +287,10 @@ test('Server detail Release locks its choices while submitting and links the sta
   await chooseMenuItem(page, 'Release')
 
   const release = page.getByRole('dialog', { name: 'Release server', exact: true })
-  await release.getByLabel('Erase disks before release').locator('..').click()
+  await release.getByLabel('Erase disks').locator('..').click()
   await release.getByRole('button', { name: 'Release server', exact: true }).click()
   // In flight, every choice is locked so what is submitted is what the dialog shows.
-  for (const control of ['Erase disks before release', 'Use secure erase when supported', 'Use quick erase', 'Remove static IP bindings after release', 'Provider event comment (optional)']) {
+  for (const control of ['Erase disks', 'Secure erase', 'Quick erase', 'Remove static IPs', 'Release comment (optional)']) {
     await expect(release.getByLabel(control, { exact: true })).toBeDisabled()
   }
   releaseAccepted()
@@ -313,9 +313,9 @@ test('Release static cleanup is opt-in, durable, and retries cleanup without ano
   await chooseMenuItem(page, 'Release')
 
   const release = page.getByRole('dialog', { name: 'Release server', exact: true })
-  await expect(release.getByLabel('Remove static IP bindings after release')).not.toBeChecked()
-  await release.getByLabel('Remove static IP bindings after release').locator('..').click()
-  await expect(release).toContainText('DHCP, provider-managed, Link only, and later changes are preserved.')
+  await expect(release.getByLabel('Remove static IPs')).not.toBeChecked()
+  await release.getByLabel('Remove static IPs').locator('..').click()
+  await expect(release).toContainText('Once Ready, only unchanged pre-release Static links are removed. Other links and newer changes stay.')
   await release.getByRole('button', { name: 'Release server', exact: true }).click()
   await expect(page).toHaveURL(/\/servers\/srv-1\/summary/)
   await expect.poll(() => releases).toEqual([{

@@ -184,7 +184,7 @@ test('A member sees only its own areas, reads its Pool, and cannot act on Server
   await expect(primaryNavigation(page).getByRole('link')).toHaveText(['Servers', 'Platforms', 'Software', 'Activity', 'Validation', 'Pools'])
   const actions = page.getByRole('button', { name: /^Actions for gpu-node-01/ }).first()
   await expect(actions).toBeDisabled()
-  await expect(actions).toHaveAttribute('title', /Only an owner of the Server’s Pool or an admin/)
+  await expect(actions).toHaveAttribute('title', 'Only this Server’s Pool owners or admins can act.')
 
   await page.goto('/users?site=site-a')
   await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible()

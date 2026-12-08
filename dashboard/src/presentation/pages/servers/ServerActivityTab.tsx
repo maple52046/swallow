@@ -211,7 +211,7 @@ export function ServerActivityTab() {
       <section className="sw-section" id={SERVER_ACTIVITY_SECTION_IDS.session}>
         <SectionHeader
           title={SERVER_ACTIVITY_SECTION_TITLES.session}
-          description="Synchronous provider actions performed in this browser tab. Request IDs correlate failures with API server logs."
+          description="Actions from this browser tab. Include the request ID when reporting a failure."
         />
         {sessionResults.length === 0 ? (
           <div className="sw-section-empty">No Server actions have been recorded in this browser tab.</div>
@@ -255,7 +255,7 @@ export function ServerActivityTab() {
       <section className="sw-section" id={SERVER_ACTIVITY_SECTION_IDS['provisioning-tasks']}>
         <SectionHeader
           title={SERVER_ACTIVITY_SECTION_TITLES['provisioning-tasks']}
-          description="Durable Swallow follow-up such as post-Release static IP cleanup. Retry resumes cleanup and never repeats Release."
+          description="Retry resumes static IP cleanup without releasing the Server again."
         />
         {tasks.status === 'loading' && <div className="sw-section-empty">Loading provisioning tasks...</div>}
         {tasks.status === 'error' && (
@@ -267,7 +267,7 @@ export function ServerActivityTab() {
         )}
         {tasks.status === 'ready' && tasks.data.length === 0 && (
           <div className="sw-section-empty">
-            No durable provisioning tasks for this Server.
+            No provisioning tasks for this Server.
             {releasing && ' This section only tracks the static IP cleanup a Release can opt into; the release itself is under Related Operations and Provider events.'}
           </div>
         )}
@@ -316,7 +316,7 @@ export function ServerActivityTab() {
       <section className="sw-section" id={SERVER_ACTIVITY_SECTION_IDS['provider-events']}>
         <SectionHeader
           title={SERVER_ACTIVITY_SECTION_TITLES['provider-events']}
-          description="Live machine history retained by the provisioner. This is not a complete Swallow audit log."
+          description="Provisioner events only, not a full audit history."
           actions={
             <Button variant="outline" onClick={refresh}>
               <RefreshCw size={16} />
@@ -365,7 +365,7 @@ export function ServerActivityTab() {
       </section>
 
       <section className="sw-section" id={SERVER_ACTIVITY_SECTION_IDS['related-operations']}>
-        <SectionHeader title={SERVER_ACTIVITY_SECTION_TITLES['related-operations']} description="Durable automation runs that include this Server. Open one for retained events and stdout." />
+        <SectionHeader title={SERVER_ACTIVITY_SECTION_TITLES['related-operations']} description="Open a Workflow to see events and output." />
         {related.status === 'loading' && <div className="sw-section-empty">Loading related Operations...</div>}
         {related.status === 'error' && (
           <div className="sw-activity-alert">
@@ -376,7 +376,7 @@ export function ServerActivityTab() {
         )}
         {related.status === 'ready' && related.data.length === 0 && (
           <div className="sw-section-empty">
-            No durable Operations include this Server.
+            No Workflows for this Server.
             {releasing && ' No Swallow Workflow covers the current release: it was started in the provisioner or through the deprecated release endpoint, and Provider events record its progress.'}
           </div>
         )}

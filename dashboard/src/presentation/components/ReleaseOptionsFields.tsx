@@ -22,18 +22,18 @@ interface ReleaseOptionsFieldsProps {
 /** Human explanation of the current erase choice; status is never conveyed by colour alone. */
 function eraseExplanation(value: ReleaseOptionsValue): string {
   if (value.erase && value.secureErase && value.quickErase) {
-    return 'Secure erase is preferred. MAAS will use quick erase only when secure erase is unavailable.'
+    return 'Quick erase is used only if secure erase is unavailable.'
   }
   if (value.erase && value.secureErase) {
-    return 'MAAS will request hardware secure erase. A disk without secure erase support can cause the release to fail.'
+    return 'Release may fail if a disk does not support secure erase.'
   }
   if (value.erase && value.quickErase) {
-    return 'Quick erase only wipes the beginning and end of each disk. It is faster, but it is not a secure wipe.'
+    return 'Quick erase wipes only the beginning and end of each disk. It is not secure.'
   }
   if (value.erase) {
-    return 'Full erase writes zeroes to every disk and can take a long time.'
+    return 'Overwriting all disks can take a long time.'
   }
-  return 'Disk erasure is off. The provisioner will release the machine without wiping its disks.'
+  return 'Release will not wipe disks.'
 }
 
 /**
@@ -65,7 +65,7 @@ export function ReleaseOptionsFields({
       {supportsReleaseOptions ? (
         <>
           <Checkbox id={`${idPrefix}-erase-disks`} checked={value.erase} disabled={disabled} onCheckedChange={changeErase}>
-            Erase disks before release
+            Erase disks
           </Checkbox>
           <Stack gap="3" ps="6">
             <Checkbox
@@ -74,7 +74,7 @@ export function ReleaseOptionsFields({
               disabled={disabled || !value.erase}
               onCheckedChange={(checked) => onChange({ ...value, secureErase: checked })}
             >
-              Use secure erase when supported
+              Secure erase
             </Checkbox>
             <Checkbox
               id={`${idPrefix}-quick-erase`}
@@ -82,7 +82,7 @@ export function ReleaseOptionsFields({
               disabled={disabled || !value.erase}
               onCheckedChange={(checked) => onChange({ ...value, quickErase: checked })}
             >
-              {value.secureErase ? 'Use quick erase if secure erase is unavailable' : 'Use quick erase'}
+              {value.secureErase ? 'Quick erase fallback' : 'Quick erase'}
             </Checkbox>
           </Stack>
           <Alert
@@ -94,7 +94,7 @@ export function ReleaseOptionsFields({
         </>
       ) : (
         <Alert status="info" title="Disk erasure options unavailable">
-          This provisioner can release the machine but does not expose configurable disk erasure through Swallow.
+          Release is available, but you cannot choose how disks are erased.
         </Alert>
       )}
       <Checkbox
@@ -103,15 +103,15 @@ export function ReleaseOptionsFields({
         disabled={disabled || !supportsNetworkConfiguration}
         onCheckedChange={(checked) => onChange({ ...value, unbindStaticIPs: checked })}
       >
-        Remove static IP bindings after release
+        Remove static IPs
       </Checkbox>
       <Alert
         status={value.unbindStaticIPs ? 'warning' : 'info'}
         title={value.unbindStaticIPs ? 'Static IP cleanup enabled' : 'Network configuration will be retained'}
       >
         {value.unbindStaticIPs
-          ? 'Swallow will wait for Ready, then remove only unchanged Static links captured before Release. DHCP, provider-managed, Link only, and later changes are preserved.'
-          : 'Release will leave all current network links in place.'}
+          ? 'Once Ready, only unchanged pre-release Static links are removed. Other links and newer changes stay.'
+          : 'All network links stay.'}
       </Alert>
     </Stack>
   )

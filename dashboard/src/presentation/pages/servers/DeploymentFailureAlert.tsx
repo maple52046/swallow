@@ -6,7 +6,7 @@ import { deploymentFailureSummary } from './deploymentFailure'
 
 /**
  * Presents a failed or attention-needing deployment on the Server detail page as a concise
- * root cause plus a link to the owning Operation. The verbose executor reason is kept behind a
+ * root cause plus a link to the owning Workflow. The verbose executor reason is kept behind a
  * collapsible "Show details", so the common case ("no network address") is one readable line
  * rather than a wall of recovery text.
  */
@@ -27,13 +27,13 @@ export function DeploymentFailureAlert({
   return (
     <Alert
       status={failed ? 'error' : 'warning'}
-      title={failed ? 'Operating system deployment failed' : 'Operating system deployment requires attention'}
+      title={failed ? 'OS deployment failed' : 'OS deployment needs attention'}
     >
       <Stack gap="2">
         <Box>
           {summary}{' '}
           <Button variant="plain" size="sm" px="0" h="auto" colorPalette="brand" onClick={onViewOperation}>
-            View operation
+            View workflow
           </Button>
         </Box>
         {showDetails && (

@@ -323,7 +323,7 @@ export function StartValidationRunDialog({ open, onClose, suites, preset, onSuit
 
         {step === 2 && suite && userSuite && review.status === 'loading' && (
           <Stack gap="2" role="status">
-            <Text fontSize="sm" color="fg.muted">Checking whether the suite changed since your last run…</Text>
+            <Text fontSize="sm" color="fg.muted">Checking for suite changes…</Text>
             <LoadingState rows={3} />
           </Stack>
         )}
@@ -356,7 +356,6 @@ export function StartValidationRunDialog({ open, onClose, suites, preset, onSuit
             ) : !userSuite && (
               <Box borderWidth="1px" rounded="lg" p="4">
                 <Text fontWeight="semibold">No parameters required</Text>
-                <Text color="fg.muted" fontSize="sm">This suite runs with its declared checks and budget.</Text>
               </Box>
             )}
             {userSuite && (
@@ -379,7 +378,7 @@ export function StartValidationRunDialog({ open, onClose, suites, preset, onSuit
             </Box>
             {suite.impact === 'disruptive' && (
               <Checkbox checked={confirmed} onCheckedChange={setConfirmed} disabled={busy}>
-                I understand this suite may interrupt service on its targets.
+                Accept possible service interruption
               </Checkbox>
             )}
             {failure && <FailureMessage failure={failure} />}

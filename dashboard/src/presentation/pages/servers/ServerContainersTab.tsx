@@ -97,7 +97,7 @@ function DockerApiDisabledPanel({ server, assignment, onStarted }: { server: Ser
   return (
     <SectionSurface
       title="Docker management needs the Docker Engine API"
-      description="swallow installed Docker CE on this Server without its Engine API, so it cannot list or change images, containers, volumes, or networks here."
+      description="Enable the Docker Engine API to manage containers, images, volumes, and networks here."
     >
       <Stack gap="4">
         <DockerApiRiskNotice context="enable" />

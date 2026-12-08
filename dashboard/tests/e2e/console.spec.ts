@@ -451,7 +451,7 @@ test.describe('user interactions', () => {
     await expect(row.getByText('Deployment unverified', { exact: true })).toHaveCount(0)
 
     await page.goto('/servers/srv-4/summary?site=site-a')
-    await expect(page.getByText('Operating system deployment failed', { exact: true })).toBeVisible()
+    await expect(page.getByText('OS deployment failed', { exact: true })).toBeVisible()
     // The concise, code-keyed root cause is shown; the verbose executor reason is tucked
     // behind "Show details" instead of dominating the page.
     await expect(page.getByText('The server did not obtain a network address (DHCP) after the OS was installed.')).toBeVisible()
@@ -464,7 +464,7 @@ test.describe('user interactions', () => {
     await expect(statusCard.getByText('Deployed OS', { exact: true })).toBeVisible()
     // The installed image is still the catalog image, so it stays a link after a failed verification.
     await expect(statusCard.getByRole('link', { name: 'Ubuntu 24.04 LTS' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'View operation' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'View workflow', exact: true })).toBeVisible()
   })
 
   // vm-gpu-01 lost its Deployed OS link when a canceled platform deployment rewrote its
@@ -523,7 +523,7 @@ test.describe('user interactions', () => {
     await chooseMenuItem(page, 'Delete only')
 
     const dialog = page.getByRole('alertdialog', { name: 'Delete server' })
-    await expect(dialog).toContainText('permanently delete the Machine')
+    await expect(dialog).toContainText('permanently removes both the machine')
     const submit = dialog.getByRole('button', { name: 'Delete server' })
     await expect(submit).toBeDisabled()
     await dialog.getByLabel('Server name confirmation').fill('gpu-node-01')
@@ -1679,7 +1679,7 @@ test.describe('user interactions', () => {
     await expect(dialog.getByText(/platform services, configuration, credentials, and managed state from the original deployment targets\. The operating system/)).toBeVisible()
     await expect(dialog.getByText(/k0s services|After k0s/)).toHaveCount(0)
     // Release is an alternative execution path, and its options stay hidden until selected.
-    await expect(dialog.getByLabel('Erase disks before release')).toHaveCount(0)
+    await expect(dialog.getByLabel('Erase disks')).toHaveCount(0)
     await dialog.getByLabel('Release all servers instead of uninstalling platform software').locator('..').click()
     // The dialog now proposes a release, so its title and intro say so instead of "uninstall".
     const releaseDialog = page.getByRole('dialog', { name: 'Release platform servers' })
@@ -1687,9 +1687,9 @@ test.describe('user interactions', () => {
     await expect(releaseDialog.getByText('Servers will be released', { exact: true })).toBeVisible()
     await expect(releaseDialog.getByText(/directly to its provider instead of uninstalling platform software\. Releasing removes each deployed operating system/)).toBeVisible()
     await expect(releaseDialog.getByText(/leaves this platform|host exporters/)).toHaveCount(0)
-    await releaseDialog.getByLabel('Erase disks before release').locator('..').click()
-    await releaseDialog.getByLabel('Use secure erase when supported').locator('..').click()
-    await releaseDialog.getByLabel('Remove static IP bindings after release').locator('..').click()
+    await releaseDialog.getByLabel('Erase disks').locator('..').click()
+    await releaseDialog.getByLabel('Secure erase', { exact: true }).locator('..').click()
+    await releaseDialog.getByLabel('Remove static IPs').locator('..').click()
     await releaseDialog.getByLabel('Platform name confirmation').fill('production-k0s')
     await releaseDialog.getByLabel('Cancel these workflows, then release the servers').locator('..').click()
     // Hold the proposal so the in-flight state can be checked: the release options lock with the rest.
@@ -1700,7 +1700,7 @@ test.describe('user interactions', () => {
       await route.fallback()
     })
     await releaseDialog.getByRole('button', { name: 'Release servers' }).click()
-    for (const option of ['Erase disks before release', 'Use secure erase when supported', 'Use quick erase if secure erase is unavailable', 'Remove static IP bindings after release']) {
+    for (const option of ['Erase disks', 'Secure erase', 'Quick erase fallback', 'Remove static IPs']) {
       await expect(releaseDialog.getByLabel(option)).toBeDisabled()
     }
     releaseProposal()

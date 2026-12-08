@@ -31,8 +31,8 @@ export function UserSuiteSummary({ suite, starterUsername, showSha = false }: Us
   // A sudo suite is worded as a requirement, not a promise: the dashboard does not know the
   // starter's sudo on each target, and the API refuses the run where it is missing or needs a password.
   const runsAs = starterUsername
-    ? `Your account ${starterUsername}${sudo ? ', through sudo: this needs your passwordless sudo on every target, under the Pool’s Sudo Policy' : ''}`
-    : `The account of the User who starts it${sudo ? ', through sudo: this needs their passwordless sudo on every target, under the Pool’s Sudo Policy' : ''}`
+    ? `Your account (${starterUsername})${sudo ? ' with passwordless sudo on every target' : ''}`
+    : `The starter’s account${sudo ? ' with passwordless sudo on every target' : ''}`
   return (
     <Stack gap="4">
       <KeyValueGrid items={[
@@ -47,8 +47,8 @@ export function UserSuiteSummary({ suite, starterUsername, showSha = false }: Us
       <Box maxH="20rem" overflowY="auto" rounded="md">
         <CodeBlock code={suite.script ?? ''} language="bash" aria-label={`Script of ${suite.name}, revision ${suite.revision ?? ''}`} />
       </Box>
-      <Alert status="info" title="Everyone who can read a run reads its output">
-        The tail of what the script prints is kept as the run’s evidence, redacted, and shown to every User who may read the run’s targets.
+      <Alert status="info" title="Run output is shared">
+        Users with access to the run’s targets can read the saved, redacted output.
       </Alert>
     </Stack>
   )

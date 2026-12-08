@@ -312,7 +312,7 @@ test.describe('dashboard visual review', () => {
       await page.goto(visualCase.path)
       await expect(page.getByRole('heading', { name: visualCase.heading, exact: true }).first()).toBeVisible()
       const releasing = visualCase.name.endsWith('-releasing')
-      const releaseBanner = page.getByRole('status').filter({ hasText: /Release needs attention|The provider is releasing this Server/ })
+      const releaseBanner = page.getByRole('status').filter({ hasText: /Release needs attention|Releasing Server/ })
       await prepareCapture(page, appearance, releasing
         ? async () => {
             await expect(releaseBanner).toBeVisible()
@@ -324,7 +324,7 @@ test.describe('dashboard visual review', () => {
       // The provider-failure banner and its blocking list load after the heading; wait for them so
       // the capture never shows the page before the Server's failed state arrived.
       if (visualCase.name === 'server-detail-failed' || visualCase.name === 'server-detail-inspection-required') {
-        await expect(page.getByRole('list', { name: 'Operations blocking recovery' })).toBeVisible()
+        await expect(page.getByRole('list', { name: 'Workflows blocking recovery' })).toBeVisible()
       }
       if (visualCase.name === 'server-detail-inspection-required') {
         await expect(page.getByRole('button', { name: 'Inspect hardware' })).toBeVisible()
@@ -544,15 +544,15 @@ test.describe('dashboard visual review', () => {
         })
       }
       if (visualCase.name === 'server-detail-inspection-required') {
-        await page.getByText('Inspect this Server before a disk deployment', { exact: true })
+        await page.getByText('Disk deployment requires inspection', { exact: true })
           .locator('xpath=ancestor::div[.//button[normalize-space()="Inspect hardware"]][1]').screenshot({
           path: testInfo.outputPath(`${visualCase.name}-card-${testInfo.project.name}.png`), animations: 'disabled', caret: 'hide',
         })
       }
       if (visualCase.name === 'server-detail-failed') {
         // The banner root has no role, so crop the nearest ancestor holding its title and its action.
-        await page.getByText('Provider lifecycle failed', { exact: true })
-          .locator('xpath=ancestor::div[.//button[normalize-space()="Cancel blocking Operations and Recover"]][1]').screenshot({
+        await page.getByText('Server action failed', { exact: true })
+          .locator('xpath=ancestor::div[.//button[normalize-space()="Cancel and recover"]][1]').screenshot({
           path: testInfo.outputPath(`${visualCase.name}-card-${testInfo.project.name}.png`), animations: 'disabled', caret: 'hide',
         })
       }
@@ -586,6 +586,7 @@ test.describe('Server power setup visual review', () => {
     const mobile = testInfo.project.name.startsWith('mobile-')
     await installApiFixtures(page, {
       powerStates: { 'srv-1': 'unknown', 'srv-2': 'error' },
+      livePowerStates: { 'srv-2': 'error' },
       powerConfigurations: { 'srv-1': { driver: '' } },
     })
     await setAppearance(page, appearance)
@@ -602,7 +603,7 @@ test.describe('Server power setup visual review', () => {
 
     await powerButton('gpu-node-01').click()
     const setup = page.getByRole('dialog', { name: 'Power configuration' })
-    await expect(setup).toContainText('has no power driver the provisioner can use')
+    await expect(setup).toContainText('Configure power to read or change the power state')
     await setup.getByRole('combobox', { name: 'Driver' }).click()
     await page.getByRole('option', { name: 'IPMI — BMC', exact: true }).click()
     await setup.getByRole('textbox', { name: /^BMC address/ }).fill('192.0.2.30')
@@ -631,7 +632,7 @@ test.describe('Server power setup visual review', () => {
 
     const actions = page.getByRole('dialog', { name: 'Power actions' })
     await powerButton('gpu-node-02').click()
-    await expect(actions.getByText('The provisioner cannot read its power')).toBeVisible()
+    await expect(actions.getByText('Power state unavailable')).toBeVisible()
     await prepareCapture(page, appearance)
     await capture(page, testInfo, 'server-power-dialog-unreadable', false)
     await actions.getByRole('button', { name: 'Cancel' }).click()
@@ -639,7 +640,7 @@ test.describe('Server power setup visual review', () => {
     await page.getByRole('button', { name: 'Add servers' }).first().click()
     const guide = page.getByRole('dialog', { name: 'Add servers' })
     await guide.getByRole('button', { name: /Yes, keep its OS/ }).click()
-    await guide.getByText('Also set up its BMC over IPMI').click()
+    await guide.getByText('Configure BMC').click()
     await expect(guide.getByLabel('Enrollment command', { exact: true })).toContainText('--configure-bmc')
     await prepareCapture(page, appearance)
     if (mobile) await expectNoHorizontalOverflow(page)
@@ -692,7 +693,7 @@ test.describe('Server and Platform operations visual review', () => {
     await page.getByRole('button', { name: 'Take action' }).click()
     await page.getByRole('menuitem', { name: 'Delete only', exact: true }).click()
     const deleteDialog = page.getByRole('alertdialog', { name: 'Delete 2 servers' })
-    await expect(deleteDialog).toContainText('2 of these servers have running operations')
+    await expect(deleteDialog).toContainText('2 of these Servers have running Workflows')
     await deleteDialog.getByLabel('Server count confirmation').fill('2')
     await prepareCapture(page, appearance)
     await capture(page, testInfo, 'server-bulk-delete-dialog', false)
@@ -701,8 +702,8 @@ test.describe('Server and Platform operations visual review', () => {
     await page.getByRole('button', { name: 'Take action' }).click()
     await page.getByRole('menuitem', { name: 'Release', exact: true }).click()
     const releaseDialog = page.getByRole('dialog', { name: 'Release 2 servers' })
-    await expect(releaseDialog).toContainText('These servers have 2 running operations')
-    await releaseDialog.getByLabel('Cancel running operations before releasing').locator('..').click()
+    await expect(releaseDialog).toContainText('These Servers have 2 running Workflows')
+    await releaseDialog.getByLabel('Cancel blocking Workflows').locator('..').click()
     await prepareCapture(page, appearance)
     await capture(page, testInfo, 'server-release-cancel-running', false)
   })
@@ -1492,9 +1493,9 @@ test.describe('Platform removal visual review', () => {
       if (route.request().method() === 'DELETE') await new Promise<void>(() => {})
       await route.fallback()
     })
-    await releaseDialog.getByLabel('Erase disks before release').locator('..').click()
+    await releaseDialog.getByLabel('Erase disks').locator('..').click()
     await releaseDialog.getByRole('button', { name: 'Release servers' }).click()
-    await expect(releaseDialog.getByLabel('Erase disks before release')).toBeDisabled()
+    await expect(releaseDialog.getByLabel('Erase disks')).toBeDisabled()
     await capture(page, testInfo, 'platform-uninstall-release-submitting', false)
   })
 
@@ -1511,7 +1512,7 @@ test.describe('Platform removal visual review', () => {
     await page.getByRole('dialog', { name: 'Uninstall selected platforms' })
       .getByLabel('Release all servers instead of uninstalling platform software').locator('..').click()
     const dialog = page.getByRole('dialog', { name: 'Release servers of selected platforms' })
-    await expect(dialog.getByLabel('Erase disks before release')).toBeVisible()
+    await expect(dialog.getByLabel('Erase disks')).toBeVisible()
     await dialog.getByRole('heading', { name: 'Release servers of selected platforms' }).scrollIntoViewIfNeeded()
     await prepareCapture(page, appearance)
     if (mobile) await expectNoHorizontalOverflow(page)
@@ -1894,12 +1895,12 @@ test.describe('Server release dialog visual review', () => {
     await page.getByRole('button', { name: 'Take action' }).click()
     await page.getByRole('menuitem', { name: 'Release', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Release server', exact: true })
-    await dialog.getByLabel('Erase disks before release').locator('..').click()
-    await dialog.getByLabel('Provider event comment (optional)').fill('Return to the ready pool')
+    await dialog.getByLabel('Erase disks').locator('..').click()
+    await dialog.getByLabel('Release comment (optional)').fill('Return to the ready pool')
     await prepareCapture(page, appearance)
     await capture(page, testInfo, 'server-release-dialog', false)
     await dialog.getByRole('button', { name: 'Release server', exact: true }).click()
-    await expect(dialog.getByLabel('Provider event comment (optional)')).toBeDisabled()
+    await expect(dialog.getByLabel('Release comment (optional)')).toBeDisabled()
     await capture(page, testInfo, 'server-release-dialog-submitting', false)
   })
 })

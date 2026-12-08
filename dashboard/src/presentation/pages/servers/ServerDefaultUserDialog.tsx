@@ -88,7 +88,7 @@ export function ServerDefaultUserDialog({ server, onClose, onChanged }: ServerDe
       onClose={() => !busy && onClose()}
       closeOnInteractOutside={!busy}
       title="Default user"
-      description={`The account swallow logs in to ${name} as with its Deployment Key. Docker CE adds it to the docker group.`}
+      description={`Swallow uses this account and its Deployment Key on ${name}. Docker CE adds the account to the docker group.`}
       onSubmit={(event) => {
         event.preventDefault()
         void save()
@@ -112,7 +112,7 @@ export function ServerDefaultUserDialog({ server, onClose, onChanged }: ServerDe
       <Stack gap="4">
         {locked && (
           <Alert status="warning" title="Read-only while locked">
-            {name} is locked. Unlock it to change its default user.
+            Unlock {name} to change its default user.
           </Alert>
         )}
         {error && (
@@ -130,7 +130,7 @@ export function ServerDefaultUserDialog({ server, onClose, onChanged }: ServerDe
             Account <Field.RequiredIndicator />
           </Field.Label>
           <Input value={user} onChange={(event) => setUser(event.target.value)} className="sw-mono" autoComplete="off" autoFocus disabled={busy !== null} />
-          <Field.HelperText>A login name on this host, for example amd or ubuntu.</Field.HelperText>
+          <Field.HelperText>A Server login, such as ubuntu.</Field.HelperText>
           <Field.ErrorText>Use lowercase letters, digits, _ or -, starting with a letter or _ (up to 32 characters).</Field.ErrorText>
         </Field.Root>
         <Field.Root>
@@ -138,26 +138,25 @@ export function ServerDefaultUserDialog({ server, onClose, onChanged }: ServerDe
           {/* new-password keeps browsers from offering the user's own swallow password here. */}
           <Input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" disabled={busy !== null} />
           <Field.HelperText>
-            Used once to add the Deployment Key to this account&apos;s authorized_keys; swallow does not store it. Leave it empty if
-            the key is already there.
+            Used once to install the Deployment Key, never stored. Leave blank if the key is installed.
           </Field.HelperText>
         </Field.Root>
         {command && (
           <Box>
             <Text fontSize="sm" mb="1">
-              Or add the key yourself by running this as the account on the host:
+              Or run this as the account on the Server:
             </Text>
             <HStack gap="2" bg="bg.muted" rounded="md" ps="3" pe="1" py="1" justify="space-between" align="start">
               <Text as="code" className="sw-mono" fontSize="xs" wordBreak="break-all">
                 {command}
               </Text>
-              <CopyButton value={command} label="Copy the key install command" />
+              <CopyButton value={command} label="Copy key install command" />
             </HStack>
           </Box>
         )}
         {deploymentKey.status === 'ready' && !deploymentKey.data && (
           <Alert status="warning" title="No Deployment Key">
-            The installation has no Deployment Key, so swallow cannot log in to any host yet.
+            Swallow cannot log in until a Deployment Key is available.
           </Alert>
         )}
       </Stack>

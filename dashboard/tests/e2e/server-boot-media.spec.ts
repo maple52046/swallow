@@ -115,9 +115,9 @@ test('without a Boot ISO for the provisioner, enabling points to the Boot ISOs t
   await page.getByRole('region', { name: 'Boot media' }).getByRole('button', { name: 'Enable Boot Media' }).click()
 
   const dialog = page.getByRole('dialog', { name: 'Enable Boot Media' })
-  await expect(dialog).toContainText("No Boot ISO for this Server's provisioner")
+  await expect(dialog).toContainText('No compatible Boot ISO')
   await expect(dialog.getByRole('button', { name: 'Enable', exact: true })).toBeDisabled()
-  await expect(dialog).toContainText('Build one on the Boot ISOs tab of Infrastructure')
+  await expect(dialog).toContainText('Build one on the Boot ISOs tab in Infrastructure')
   await dialog.getByRole('link', { name: 'Boot ISOs tab' }).click()
   await expect(page).toHaveURL(/\/infrastructure\/boot-isos\?site=site-a$/)
   await expect(page.getByRole('tab', { name: 'Boot ISOs', selected: true })).toBeVisible()
@@ -130,7 +130,7 @@ test('a setting enabled before Boot ISOs asks for one to be chosen', async ({ pa
   await page.goto('/servers/srv-1/summary?site=site-a')
   const bootMedia = page.getByRole('region', { name: 'Boot media' })
   await expect(bootMedia).toContainText('Choose a Boot ISO')
-  await expect(bootMedia).toContainText('OS deployments of this Server stop at the Boot Media step')
+  await expect(bootMedia).toContainText('Use Change ISO before deploying an OS.')
 
   // Re-apply cannot reuse a missing ISO, so it asks for one like Change ISO does.
   await bootMedia.getByRole('button', { name: 'Re-apply' }).click()
@@ -218,14 +218,14 @@ test('a libvirt virtual machine gets Boot Media through its hypervisor (experime
   await page.goto('/servers/srv-2/summary?site=site-a')
 
   const card = page.getByRole('region', { name: 'Power control' })
-  await expect(card).toContainText('Boot Media goes through its hypervisor')
+  await expect(card).toContainText('Boot Media uses the hypervisor.')
   const bootMedia = card.getByRole('region', { name: 'Boot media' })
   await expect(bootMedia).toContainText('Hypervisor ready for Boot Media')
   await expect(bootMedia).toContainText('domain gpu-node-02 · as ubuntu · pool default · has a CD-ROM')
 
   await bootMedia.getByRole('button', { name: 'Enable Boot Media' }).click()
   const dialog = page.getByRole('dialog', { name: 'Enable Boot Media' })
-  await expect(dialog).toContainText('from its CD-ROM on the hypervisor')
+  await expect(dialog).toContainText('using its virtual CD-ROM')
   // Without a Boot Media base URL the ISO is still selectable: libvirt uploads the file.
   await expect(dialog.getByRole('combobox', { name: 'Boot ISO', exact: true })).toContainText('taipei-rack')
   await expect(dialog).not.toContainText('(not served)')

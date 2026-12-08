@@ -38,7 +38,7 @@ export function ServerMonitoringTab() {
     <Stack gap="4">
       <MonitoringCard monitoring={monitoring} />
       <UsageCharts
-        description="This Server's usage over time, read from the Site's metrics backend."
+        description="Server usage over time."
         state={usage}
         descriptors={METRIC_DESCRIPTORS}
         window={window}

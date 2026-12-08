@@ -214,8 +214,8 @@ export function ServerDetailPage() {
         }
       />
       {server.status.absent && (
-        <Alert status="warning" title="Machine is absent from its provisioner">
-          Swallow retains the projection because inventory absence is commonly transient.
+        <Alert status="warning" title="Server not found">
+          The last known inventory is still available.
         </Alert>
       )}
       {server.status.deployment && ['failed', 'requires_attention'].includes(server.status.deployment.state) && (
@@ -257,17 +257,17 @@ export function ServerDetailPage() {
       {server.status.deployment?.operationId && ['deploying', 'verifying'].includes(server.status.deployment.state) && (
         <Alert
           status="info"
-          title={server.status.deployment.state === 'verifying' ? 'Verifying the deployment' : 'Deploying an operating system'}
+          title={server.status.deployment.state === 'verifying' ? 'Verifying deployment' : 'Deploying OS'}
         >
           <Stack gap="1">
             <Text>
               {server.status.deployment.state === 'verifying'
-                ? 'The provider installed the OS; Swallow is waiting for the host to become reachable over SSH before confirming it. This can take several minutes and times out if the host never comes up — for example an image that boots from RAM but not from disk.'
-                : 'The provisioner is installing the operating system. This can take several minutes; Swallow asks for attention if the provider stops reporting progress.'}
+                ? 'The OS is installed. SSH verification can take several minutes and times out if the Server stays unreachable.'
+                : 'Installation can take several minutes. If progress stops, the deployment may need attention.'}
             </Text>
             {/* While deploying, statusReason carries the provider's latest installation stage (for
                 example "Configuring OS" and since when), so a stuck stage is visible here instead
-                of an unchanging generic message. Verifying keeps the fuller fixed explanation. */}
+                alongside the general installation estimate. */}
             {server.status.deployment.state === 'deploying' && server.status.deployment.statusReason && (
               <Text color="fg.muted">{server.status.deployment.statusReason}</Text>
             )}
@@ -280,7 +280,7 @@ export function ServerDetailPage() {
               alignSelf="flex-start"
               onClick={() => navigate(scopedHref(`/workflows/${server.status.deployment?.operationId}`))}
             >
-              View operation
+              View workflow
             </Button>
           </Stack>
         </Alert>

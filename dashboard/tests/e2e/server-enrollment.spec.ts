@@ -48,17 +48,17 @@ test('keeping the OS shows one command that downloads swallow from this console'
   const bundleCommand = `curl -fsSL '${origin}/downloads/swallow-enroll.sh' | sudo sh -s -- --provisioner=maas --endpoint 'https://maas.example/MAAS' --token 'consumer-maas-a:token:secret'`
   const command = dialog.getByLabel('Enrollment command', { exact: true })
   await expect(command).toHaveText(bundleCommand)
-  await expect(dialog.getByText("Contains the provisioner's API key.")).toBeVisible()
+  await expect(dialog.getByText('Keep this command private: it contains an API key.')).toBeVisible()
   expect(swallowUrls).toEqual([origin])
 
   // Registration leaves the server without a power driver; the opt-in BMC setup is one more flag.
-  const bmc = dialog.getByRole('checkbox', { name: 'Also set up its BMC over IPMI' })
+  const bmc = dialog.getByRole('checkbox', { name: 'Configure BMC' })
   await expect(bmc).not.toBeChecked()
-  await expect(dialog.getByText('Without it, the server has no power driver')).toBeVisible()
-  await dialog.getByText('Also set up its BMC over IPMI').click()
+  await expect(dialog.getByText('Set Power Configuration after enrollment if you leave this off.')).toBeVisible()
+  await dialog.getByText('Configure BMC').click()
   await expect(bmc).toBeChecked()
   await expect(command).toHaveText(`${bundleCommand} --configure-bmc`)
-  await expect(dialog.getByText(/creates or reuses an IPMI user on its BMC/)).toBeVisible()
+  await expect(dialog.getByText('Requires ipmitool and sets up an IPMI user without switching power.')).toBeVisible()
   expect(swallowUrls).toEqual([origin])
 })
 
@@ -115,7 +115,7 @@ test('a user who is not an admin and sees no Servers is not sent to connect a pr
   await page.goto('/servers?site=site-a')
 
   await expect(page.getByText('No servers available')).toBeVisible()
-  await expect(page.getByText('Servers appear here when an admin places them in a Pool you belong to.')).toBeVisible()
+  await expect(page.getByText('An admin can add Servers to your Pool.')).toBeVisible()
   await expect(page.getByText('No provisioner connected')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Connect a provisioner' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Add servers' })).toHaveCount(0)

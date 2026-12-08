@@ -116,7 +116,7 @@ export function ServerPoolDialog({ servers, platformNames, onClose, onChanged }:
       onClose={close}
       closeOnInteractOutside={!saving}
       title="Set pool"
-      description={`Place ${count === 1 ? serverDisplayName(servers[0]) : `${count} servers`} in a pool. Pool members get access at once; each server keeps its zone, and nothing changes in the provisioner.`}
+      description={`Give Pool members immediate access to ${count === 1 ? serverDisplayName(servers[0]) : `${count} Servers`} without changing Zones.`}
       onSubmit={(event) => {
         event.preventDefault()
         void save()
@@ -158,7 +158,7 @@ export function ServerPoolDialog({ servers, platformNames, onClose, onChanged }:
         )}
         {claimed.length > 0 && (
           <Alert status="info" title={`${claimed.length} ${claimed.length === 1 ? 'server keeps its' : 'servers keep their'} Platform's pool`}>
-            <Text>A Platform&apos;s servers change pool only together; move the Platform from its page.</Text>
+            <Text>Move the Platform to change its Servers&apos; Pool.</Text>
             <Box as="ul" ps="4">
               {claimed.map((server) => {
                 const platformId = server.status.platformClaim?.platformId ?? ''

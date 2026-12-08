@@ -63,13 +63,11 @@ const ACTION_ICONS: Record<ServerMenuAction, LucideIcon> = {
 // Always-on user guidance shown under an action even when it is enabled. Rescue is a
 // diagnostic environment, not a recovery path, so the menu states that up front rather than
 // letting a user learn it by exiting rescue back into Failed. See the rescue-mode glossary.
-// Inspect is swallow's provider-neutral name (decision 048), so its hint names the MAAS action
-// a user may be looking for.
 const ACTION_HINTS: Partial<Record<ServerMenuAction, string>> = {
-  recover: 'Returns the Server to Ready (Mark fixed, exit rescue, or Release by state).',
-  inspect: 'Re-inventories the hardware through the provisioner (MAAS calls this Commission).',
-  'rescue-mode': 'Ephemeral diagnostic boot. Exit returns to the previous state; use Recover or Release to reach Ready.',
-  'exit-rescue-mode': 'Restores the pre-rescue state (often still Failed or Broken); use Recover to reach Ready.',
+  recover: 'Returns the Server to Ready.',
+  inspect: 'Refreshes hardware inventory.',
+  'rescue-mode': 'Temporary diagnostic boot. Use Recover or Release to reach Ready.',
+  'exit-rescue-mode': 'Restores the pre-rescue state. Use Recover to reach Ready.',
 }
 
 /** Detail-oriented labels/glyphs for catalogue groups; list reuses the same map. */
@@ -121,7 +119,7 @@ export function ServerActionMenuRow({
 export type ServerTakeActionTrigger = 'take-action' | 'actions'
 
 /** Why the trigger is disabled for a user who may read but not operate a target (decision 082). */
-const READ_ONLY_REASON = 'Only an owner of the Server’s Pool or an admin can act on it.'
+const READ_ONLY_REASON = 'Only this Server’s Pool owners or admins can act.'
 
 /**
  * Nested Take-action surface shared by list and detail.

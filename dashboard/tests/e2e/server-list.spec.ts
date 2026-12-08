@@ -117,7 +117,7 @@ test('fleet overview, discovery search, quick lenses, and contextual actions sta
   expect(await powerAction.evaluate((button) => getComputedStyle(button).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
   expect(await powerAction.evaluate((button) => button.closest('td')?.classList.contains('sw-server-col--power'))).toBe(true)
   await powerAction.click()
-  await expect(page.getByRole('dialog', { name: 'Power actions' })).toContainText('Current power state: Powered on.')
+  await expect(page.getByRole('dialog', { name: 'Power actions' })).toContainText('Power: Powered on')
   await page.getByRole('dialog', { name: 'Power actions' }).getByRole('button', { name: 'Cancel' }).click()
   await expect(ready.getByLabel('2 more tags')).toHaveText('+2')
   const visibleTag = ready.getByText('east', { exact: true })
@@ -175,7 +175,7 @@ test('fleet overview, discovery search, quick lenses, and contextual actions sta
   await expect(search).toHaveValue('')
 
   await page.getByRole('button', { name: /Filters/ }).click()
-  await page.getByRole('checkbox', { name: 'Include absent projections' }).locator('..').click()
+  await page.getByRole('checkbox', { name: 'Include absent Servers' }).locator('..').click()
   await expect(page).toHaveURL(/includeAbsent=true/)
   await page.keyboard.press('Escape')
   const absent = table.getByRole('row').filter({ hasText: 'gpu-node-04' })
@@ -518,10 +518,10 @@ test('SSE reconnect resync keeps last-good rows through a refresh failure and re
     sources?.at(-1)?.emitOpen()
   })
 
-  await expect(page.getByText("Couldn't refresh the Server inventory")).toBeVisible()
+  await expect(page.getByText('Server refresh failed')).toBeVisible()
   await expect(page.getByRole('table', { name: 'Servers' }).getByText('gpu-node-01', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Retry' }).click()
-  await expect(page.getByText("Couldn't refresh the Server inventory")).toHaveCount(0)
+  await expect(page.getByText('Server refresh failed')).toHaveCount(0)
   await expect(page.getByText('Live', { exact: true })).toBeVisible()
 
   const beforeRemoved = requests.length

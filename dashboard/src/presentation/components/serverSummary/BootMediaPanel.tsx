@@ -69,8 +69,8 @@ export function BootMediaPanel({ state, live, actions }: BootMediaPanelProps) {
         <Heading as="h3" size="xs" id="server-boot-media-title">Boot media</Heading>
         <Text color="fg.muted" fontSize="sm" mt="1">
           {libvirt
-            ? 'Boots an iPXE Boot ISO first from the virtual machine’s CD-ROM on its hypervisor, so it reaches the provisioner on a network whose DHCP the provisioner does not run.'
-            : 'Boots an iPXE Boot ISO first through the BMC, so the Server reaches the provisioner on a network whose DHCP the provisioner does not run.'}
+            ? 'Boot from an iPXE Boot ISO using the virtual CD-ROM.'
+            : 'Boot from an iPXE Boot ISO using the BMC.'}
         </Text>
       </Box>
       <BootMediaFacts state={state} live={live} />
@@ -117,7 +117,7 @@ function BootMediaFacts({ state, live }: Pick<BootMediaPanelProps, 'state' | 'li
             {redfish.reason && <Text fontSize="sm">{redfish.reason}</Text>}
           </Stack>
         ) : (
-          <Text as="span" color="fg.muted">Not probed yet — swallow probes new Servers within minutes.</Text>
+          <Text as="span" color="fg.muted">Not probed yet.</Text>
         ),
       }
   const items: DescriptionItem[] = [
@@ -129,7 +129,7 @@ function BootMediaFacts({ state, live }: Pick<BootMediaPanelProps, 'state' | 'li
       value: apply ? (
         <HStack gap="2" wrap="wrap">
           <StatusBadge status="running" label="Applying" />
-          <Text as="span" fontSize="sm">The setting is saved once the {target} confirms the Boot ISO.</Text>
+          <Text as="span" fontSize="sm">Waiting for the {target} to confirm the Boot ISO.</Text>
         </HStack>
       ) : setting?.enabled ? (
         <Stack gap="1">
@@ -164,14 +164,12 @@ function BootMediaFacts({ state, live }: Pick<BootMediaPanelProps, 'state' | 'li
       )}
       {enabled && !image && (
         <Alert status="warning" title="Choose a Boot ISO">
-          Boot Media was enabled before Boot ISOs were built in swallow, so it names none. OS deployments of this Server stop at
-          the Boot Media step until you choose one with Change ISO.
+          Use Change ISO before deploying an OS.
         </Alert>
       )}
       {enabled && image && !image.available && (
         <Alert status="warning" title="The Boot ISO cannot be mounted">
-          {image.reason ?? 'The Boot ISO is not served.'} OS deployments of this Server stop at the Boot Media step until it is
-          served again or you choose another with Change ISO.
+          {image.reason ?? 'The Boot ISO is unavailable.'} Restore it or use Change ISO before deploying an OS.
         </Alert>
       )}
       {setting?.lastError && (

@@ -20,7 +20,7 @@ interface ServerReleaseDialogProps {
 }
 
 /**
- * Confirms a single or multi-Server release and makes MAAS disk-erasure semantics explicit
+ * Confirms a single or multi-Server release and makes disk-erasure consequences explicit
  * before any provider request is sent.
  *
  * A release is rejected while a target still has running durable Operations, so the dialog
@@ -52,10 +52,10 @@ export function ServerReleaseDialog({
   const shownNames = targets.slice(0, 5).map((target) => target.serverName)
   const remaining = targets.length - shownNames.length
   const hasActiveOperations = activeOperations.length > 0
-  const holder = multiple ? 'These servers have' : 'This server has'
+  const holder = multiple ? 'These Servers have' : 'This Server has'
   const activeOperationsTitle = activeOperations.length === 1
-    ? `${holder} a running operation`
-    : `${holder} ${activeOperations.length} running operations`
+    ? `${holder} a running Workflow`
+    : `${holder} ${activeOperations.length} running Workflows`
 
   const close = () => {
     if (!submitting) onClose()
@@ -89,7 +89,7 @@ export function ServerReleaseDialog({
       size={supportsReleaseOptions ? 'lg' : 'md'}
       closeOnInteractOutside={!submitting}
       title={title}
-      description="Release returns the machine to the provisioner's available pool and removes its deployed OS assignment."
+      description="Release returns the Server to Ready and removes its deployed OS assignment."
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -119,14 +119,13 @@ export function ServerReleaseDialog({
           operations={activeOperations}
           title={activeOperationsTitle}
           checkboxId="release-cancel-running"
-          checkboxLabel="Cancel running operations before releasing"
-          listLabel="Running operations blocking release"
+          checkboxLabel="Cancel blocking Workflows"
+          listLabel="Workflows blocking release"
           checked={cancelRunning}
           disabled={submitting}
           onCheckedChange={setCancelRunning}
         >
-          A release is rejected while durable work is still running. Check the box to cancel it: the Release is
-          accepted now and starts by itself once the canceled work has ended, which can take a few minutes.
+          Release requires cancellation, which can take a few minutes.
         </BlockingWorkflowsNotice>
         <ReleaseOptionsFields
           idPrefix="release"
@@ -138,7 +137,7 @@ export function ServerReleaseDialog({
         />
         {supportsReleaseOptions && (
           <Field.Root disabled={submitting}>
-            <Field.Label>Provider event comment (optional)</Field.Label>
+            <Field.Label>Release comment (optional)</Field.Label>
             <Textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={3} />
           </Field.Root>
         )}

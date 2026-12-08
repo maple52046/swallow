@@ -96,8 +96,8 @@ export function ServerDeleteDialog({ targets, onClose, onDeleted }: ServerDelete
             tone: 'success',
             title: single ? 'Server deleted' : `${result.succeeded} servers deleted`,
             description: single
-              ? `${expected} was removed from the provisioner and Swallow.`
-              : 'They were removed from the provisioner and Swallow.',
+              ? `${expected} is no longer in inventory.`
+              : 'Removed from inventory.',
           }
         : {
             tone: 'warning',
@@ -139,9 +139,8 @@ export function ServerDeleteDialog({ targets, onClose, onDeleted }: ServerDelete
           </Alert>
         )}
         <Alert status="warning" title="This cannot be undone">
-          Swallow asks the provisioner to permanently delete {single ? 'the Machine' : 'each Machine'}, then removes its
-          Server record. Provider safeguards are not overridden; if a deletion is refused, neither record of that Server
-          is removed.
+          Deletion permanently removes both {single ? 'the machine' : 'each machine'} from the provisioner and its
+          Server record from Swallow. If deletion is refused, both records stay.
         </Alert>
         {!single && (
           <Field.Root>
@@ -161,17 +160,17 @@ export function ServerDeleteDialog({ targets, onClose, onDeleted }: ServerDelete
               ? 'This server belongs to a Platform'
               : `${platformMembers.length} of these servers ${platformMembers.length === 1 ? 'belongs' : 'belong'} to a Platform`}
           >
-            {namesSentence(platformMembers)}. Deleting does not uninstall the Platform; review its membership afterwards.
+            {namesSentence(platformMembers)}. Deletion leaves the Platform installed; review its membership afterwards.
           </Alert>
         )}
         {held.length > 0 && (
           <Alert
             status="warning"
             title={single
-              ? 'This server has running operations'
-              : `${held.length} of these servers ${held.length === 1 ? 'has' : 'have'} running operations`}
+              ? 'This Server has running Workflows'
+              : `${held.length} of these Servers ${held.length === 1 ? 'has' : 'have'} running Workflows`}
           >
-            {namesSentence(held)}. The running operations are not canceled and can fail once their server is gone.
+            {namesSentence(held)}. Running Workflows continue and may fail after deletion.
           </Alert>
         )}
         {submitting && !single && (

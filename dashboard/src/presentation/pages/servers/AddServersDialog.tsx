@@ -370,12 +370,12 @@ function ExistingOSAction({ provisioners }: { provisioners: readonly Integration
         <>
           <Stack gap="1">
             <Checkbox checked={configureBMC} onCheckedChange={setConfigureBMC}>
-              Also set up its BMC over IPMI
+              Configure BMC
             </Checkbox>
             <Text color="fg.muted" fontSize="sm">
               {configureBMC
-                ? 'The server creates or reuses an IPMI user on its BMC through its own IPMI interface and makes it the power driver. It needs ipmitool, installs nothing, and never switches power.'
-                : 'Without it, the server has no power driver: set its power configuration after it appears.'}
+                ? 'Requires ipmitool and sets up an IPMI user without switching power.'
+                : 'Set Power Configuration after enrollment if you leave this off.'}
             </Text>
           </Stack>
           <HStack justify="space-between">
@@ -385,7 +385,7 @@ function ExistingOSAction({ provisioners }: { provisioners: readonly Integration
           <CodeBlock code={command} language="bash" aria-label="Enrollment command" />
           <HStack gap="1.5" color="fg.warning" fontSize="sm">
             <TriangleAlert size={14} aria-hidden />
-            <Text>Contains the provisioner&apos;s API key.</Text>
+            <Text>Keep this command private: it contains an API key.</Text>
           </HStack>
         </>
       )}

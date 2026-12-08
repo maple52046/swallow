@@ -134,7 +134,7 @@ export function ServerPlacementDialog({ server, onClose, onChanged }: ServerPlac
       onClose={close}
       closeOnInteractOutside={!submitting}
       title="Set zone and pool"
-      description={`Place ${serverDisplayName(server)} in a zone of its site and in a pool. The provisioner moves the machine to the zone shortly after you save; the pool decides who may use it.`}
+      description={`Set the Zone and Pool for ${serverDisplayName(server)}. Zone changes may take a moment.`}
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -164,7 +164,7 @@ export function ServerPlacementDialog({ server, onClose, onChanged }: ServerPlac
         )}
         {nothingToChoose && (
           <Alert status="info" title="No zones or pools yet">
-            Create a zone for this site under Infrastructure, or a pool on the Pools page, to place servers in it.
+            Add a Zone in Infrastructure or a Pool on the Pools page.
           </Alert>
         )}
         {load.status === 'ready' && (
@@ -178,7 +178,7 @@ export function ServerPlacementDialog({ server, onClose, onChanged }: ServerPlac
                 onChange={setZoneId}
                 options={zoneOptions}
               />
-              <Field.HelperText>The provisioner reports {server.status.providerZone || 'no zone'}.</Field.HelperText>
+              <Field.HelperText>Current Zone: {server.status.providerZone || 'none'}</Field.HelperText>
             </Field.Root>
             <Field.Root>
               <Field.Label>Pool</Field.Label>
@@ -191,7 +191,7 @@ export function ServerPlacementDialog({ server, onClose, onChanged }: ServerPlac
                 options={poolOptions}
               />
               <Field.HelperText>
-                {poolLockedReason ?? 'Pool members get access to this server in any site; nothing changes in the provisioner.'}
+                {poolLockedReason ?? 'Pool members get access across Sites.'}
               </Field.HelperText>
             </Field.Root>
           </>

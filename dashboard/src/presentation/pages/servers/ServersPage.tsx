@@ -431,7 +431,7 @@ function ServerFleetOverview({ servers }: { servers: readonly Server[] }) {
         <div>
           <Text className="sw-inventory-surface__eyebrow">Infrastructure fleet</Text>
           <Heading as="h2" id="server-fleet-title" size="lg">{facts.total} managed server{facts.total === 1 ? '' : 's'} in scope</Heading>
-          <Text color="fg.muted">Independent inventory, Swallow deployment, membership, and health facts.</Text>
+          <Text color="fg.muted">Inventory, OS deployment, membership, and health.</Text>
         </div>
       </div>
       <div className="sw-server-fleet-overview__axes">
@@ -837,7 +837,7 @@ export function ServersPage() {
   if (state.status === 'error') {
     return (
       <div className="console-page sw-servers-page">
-        <PageHeader title="Servers" subtitle="Discover hardware inventory and operate Server lifecycle across the datacenter." />
+        <PageHeader title="Servers" />
         <ErrorState message={state.message} requestId={state.requestId} onRetry={reload} />
       </div>
     )
@@ -847,7 +847,6 @@ export function ServersPage() {
     <div className="console-page sw-servers-page">
       <PageHeader
         title="Servers"
-        subtitle="Discover GPU and hardware inventory, then operate provisioning and runtime signals from one fleet control plane."
         metadata={activeProjectionTargetKey ? <Badge colorPalette="blue" variant="subtle">Updating servers…</Badge> : undefined}
         // Two header commands no longer fit beside the title on a phone.
         stackActionsOnMobile
@@ -885,8 +884,8 @@ export function ServersPage() {
       />
 
       {state.status === 'ready' && state.refreshError && (
-        <Alert status="warning" title="Couldn't refresh the Server inventory" actions={<Button variant="plain" size="sm" onClick={reload}>Retry</Button>}>
-          Showing the last complete snapshot while live patches remain available.
+        <Alert status="warning" title="Server refresh failed" actions={<Button variant="plain" size="sm" onClick={reload}>Retry</Button>}>
+          Showing the last available inventory.
         </Alert>
       )}
       {staleProvisioners.map((integration) => (
@@ -921,7 +920,7 @@ export function ServersPage() {
         !admin ? (
           <EmptyState
             title="No servers available"
-            message="Servers appear here when an admin places them in a Pool you belong to."
+            message="An admin can add Servers to your Pool."
           />
         ) : provisioners.length > 0 ? (
           <EmptyState
@@ -931,7 +930,7 @@ export function ServersPage() {
         ) : (
           <EmptyState
             title="No provisioner connected"
-            message="Servers come from a provisioner such as MAAS."
+            message="Connect a provisioner to add Servers."
             action={{ label: 'Connect a provisioner', onClick: () => navigate(scopedHref('/infrastructure/integrations')) }}
           />
         )
@@ -956,7 +955,7 @@ export function ServersPage() {
                   size="md"
                 />
                 <Flex className="sw-server-view-filters" align="center" gap="2" wrap="wrap">
-                  <Flex as="div" className="sw-platform-filter-group" role="group" aria-label="Filter Server operational view">
+                  <Flex as="div" className="sw-platform-filter-group" role="group" aria-label="Filter Servers by activity">
                     {SERVER_VIEWS.map((view) => (
                       <Button
                         key={view.value}
@@ -1038,7 +1037,7 @@ export function ServersPage() {
             }
           >
             <SelectionToolbar count={selected.size} onClear={clearSelection}>
-              <Tooltip content={deployDisabledReason ?? 'Deploy one OS configuration to the selected Servers'}>
+              <Tooltip content={deployDisabledReason} disabled={!deployDisabledReason}>
                 <span>
                   <Button colorPalette="brand" size="sm" disabled={Boolean(deployDisabledReason)} onClick={deploySelected}>
                     <UploadCloud size={16} />Deploy OS
@@ -1069,8 +1068,8 @@ export function ServersPage() {
                 <EmptyState
                   title={!hasServerInventoryFilters(query) && workingSet.every((server) => server.status.absent) ? 'No current Servers' : 'No matching Servers'}
                   message={!hasServerInventoryFilters(query) && workingSet.every((server) => server.status.absent)
-                    ? 'Every retained projection is currently absent from provider inventory.'
-                    : 'Adjust the discovery search or operational facets to see other Servers.'}
+                    ? 'Only absent Servers are available.'
+                    : 'Try a different search or clear filters.'}
                   action={!hasServerInventoryFilters(query) && workingSet.every((server) => server.status.absent)
                     ? { label: 'Include absent', onClick: () => setSingleFilter('includeAbsent', 'true', '') }
                     : { label: 'Clear filters', onClick: clearFilters }}
@@ -1382,7 +1381,7 @@ function ServerFilterPanel({
           ]} />
         </fieldset>
       </div>
-      <Checkbox id="include-absent" checked={query.includeAbsent} onCheckedChange={onIncludeAbsent}>Include absent projections</Checkbox>
+      <Checkbox id="include-absent" checked={query.includeAbsent} onCheckedChange={onIncludeAbsent}>Include absent Servers</Checkbox>
       <FilterOptions title="GPU vendor" param="gpuVendor" values={options.gpuVendor} selected={query.gpuVendors} onChange={onMulti} />
       <FilterOptions title="GPU model" param="gpuModel" values={options.gpuModel} selected={query.gpuModels} onChange={onMulti} />
       <FilterOptions title="Architecture" param="architecture" values={options.architecture} selected={query.architectures} onChange={onMulti} />
@@ -1553,7 +1552,7 @@ function ServerIdentity({
         <div className="sw-server-identity__metadata">
           {onOpenPower && <ServerPowerButton server={server} onOpen={operable ? onOpenPower : undefined} />}
           {server.status.provisioning?.ephemeral && (
-            <Tooltip content="RAM deployment · Data written to this Server is lost on power off or reboot">
+            <Tooltip content="RAM data lost on power off or reboot">
               <span className="sw-server-ram-flag" role="img" aria-label="RAM deployment">
                 <MemoryStick size={12} aria-hidden />
                 <span aria-hidden>RAM</span>

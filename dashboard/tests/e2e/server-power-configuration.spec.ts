@@ -105,7 +105,7 @@ test('the Server list power button sets up a missing power driver in one checked
   // An unknown power state without a driver needs the configuration first, not power actions, and
   // the form opens before the live read answers; only the driver choice waits for it.
   const dialog = page.getByRole('dialog', { name: 'Power configuration' })
-  await expect(dialog).toContainText('gpu-node-01 has no power driver the provisioner can use')
+  await expect(dialog).toContainText('Configure power to read or change the power state of gpu-node-01.')
   await expect(dialog.getByRole('combobox', { name: 'Driver' })).toBeDisabled()
   await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled()
   releaseRead()
@@ -188,9 +188,9 @@ test('the Server list power dialog reads the configuration first when the projec
   await expect(powerButton).toHaveText('N/A')
   await powerButton.click()
 
-  await expect(page.getByRole('dialog', { name: 'Power actions' })).toContainText('Reading its power configuration…')
+  await expect(page.getByRole('dialog', { name: 'Power actions' })).toContainText('Loading power configuration…')
   releaseRead()
-  await expect(page.getByRole('dialog', { name: 'Power configuration' })).toContainText('has no power driver the provisioner can use')
+  await expect(page.getByRole('dialog', { name: 'Power configuration' })).toContainText('Configure power to read or change the power state')
 })
 
 test('the Server list power dialog flags a driver the provisioner cannot read', async ({ page }) => {
@@ -200,8 +200,8 @@ test('the Server list power dialog flags a driver the provisioner cannot read', 
   await row.getByRole('button', { name: /^Power actions for gpu-node-01/ }).click()
 
   const actions = page.getByRole('dialog', { name: 'Power actions' })
-  await expect(actions).toContainText('Current power state: Power state error.')
-  await expect(actions.getByText('The provisioner cannot read its power')).toBeVisible()
+  await expect(actions).toContainText('Power: Power state error')
+  await expect(actions.getByText('Power state unavailable')).toBeVisible()
   await expect(actions.getByRole('button', { name: 'Power on' })).toBeVisible()
   await actions.getByRole('button', { name: 'Edit power configuration' }).click()
 
@@ -225,7 +225,7 @@ test('the Server list power dialog keeps its actions when the configuration cann
   const actions = page.getByRole('dialog', { name: 'Power actions' })
   await expect(actions.getByText('Power configuration unavailable')).toBeVisible()
   await expect(actions).toContainText('The provisioner could not be reached.')
-  await expect(actions).toContainText('Current power state: Powered on.')
+  await expect(actions).toContainText('Power: Powered on')
   await expect(actions.getByRole('button', { name: 'Power off' })).toBeVisible()
 })
 
@@ -249,7 +249,7 @@ test('the Server list power dialog leads with the one action that changes the li
 
   await powerButton('gpu-node-01').click()
   let dialog = page.getByRole('dialog', { name: 'Power actions' })
-  await expect(dialog).toContainText('Current power state: Powered off.')
+  await expect(dialog).toContainText('Power: Powered off')
   await expect(dialog.getByRole('button', { name: 'Power on', exact: true })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Power off', exact: true })).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: 'Power off anyway' })).toBeVisible()
@@ -257,7 +257,7 @@ test('the Server list power dialog leads with the one action that changes the li
 
   await powerButton('gpu-node-02').click()
   dialog = page.getByRole('dialog', { name: 'Power actions' })
-  await expect(dialog).toContainText('Current power state: Powered on.')
+  await expect(dialog).toContainText('Power: Powered on')
   await expect(dialog.getByRole('button', { name: 'Power off', exact: true })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Power on', exact: true })).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: 'Power on anyway' })).toBeVisible()

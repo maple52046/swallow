@@ -9,12 +9,12 @@ import type { ServerReleaseActivity } from './useServerReleaseActivity'
 
 /** Why lifecycle controls are disabled, shown in every variant so the user need not guess. */
 const STATE_LOCK_NOTE =
-  'Swallow cannot change the state of a Server the provider is releasing: Release, Recover, Lock, and Deploy OS stay unavailable until the provider returns it to Ready or reports a failure.'
+  'Release, Recover, Lock, and Deploy OS are unavailable until the release ends.'
 
 /** The Activity sections the banner links to, labelled by where each link lands. */
 const ACTIVITY_LINK_LABELS = {
-  'related-operations': 'View Related Operations',
-  'provider-events': 'View provider events',
+  'related-operations': 'Related Operations',
+  'provider-events': 'Provider events',
 } as const
 
 interface ReleaseInProgressAlertProps {
@@ -62,8 +62,8 @@ export function ReleaseInProgressAlert({ serverId, activity }: ReleaseInProgress
 
   if (activity.status === 'error') {
     return (
-      <ReleaseAlertFrame status="warning" title="Releasing the Server" links={activityLink('related-operations')}>
-        <Text>Swallow could not read this Server's Workflows: {activity.message}</Text>
+      <ReleaseAlertFrame status="warning" title="Releasing Server" links={activityLink('related-operations')}>
+        <Text>Could not load Workflows: {activity.message}</Text>
       </ReleaseAlertFrame>
     )
   }
@@ -71,27 +71,25 @@ export function ReleaseInProgressAlert({ serverId, activity }: ReleaseInProgress
   const workflow = activity.workflow
   if (!workflow) {
     return (
-      <ReleaseAlertFrame status="info" title="The provider is releasing this Server" links={activityLink('provider-events')}>
+      <ReleaseAlertFrame status="info" title="Releasing Server" links={activityLink('provider-events')}>
         <Text>
-          No Swallow Workflow covers this release: it was started in the provisioner or through the
-          deprecated release endpoint. Provider events record its progress.
+          Follow this release in Provider events.
         </Text>
       </ReleaseAlertFrame>
     )
   }
 
   const { operation, phase } = workflow
-  const intent = operation.intent || 'The release Workflow'
+  const intent = operation.intent || 'Release Workflow'
   if (phase === 'in-flight') {
     return (
       <ReleaseAlertFrame
         status="info"
-        title="Releasing the Server"
+        title="Releasing Server"
         links={<>{workflowLink(operation)}{activityLink('related-operations')}</>}
       >
         <Text>
-          {intent} is following the provider until the Server is back in the ready pool. Disk
-          erasure can take a long time.
+          {intent} is in progress. Disk erasure can take a long time.
         </Text>
       </ReleaseAlertFrame>
     )
@@ -105,9 +103,8 @@ export function ReleaseInProgressAlert({ serverId, activity }: ReleaseInProgress
         links={<>{workflowLink(operation)}{activityLink('provider-events')}</>}
       >
         <Text>
-          {reason ? `${intent} stopped following the provider: ${reason}` : `${intent} stopped waiting for the Server to return to Ready.`}{' '}
-          The provider still reports Releasing. Check Provider events for its progress, then retry
-          the Task from the Workflow once the provider settles.
+          {reason ? `${intent}: ${reason}` : `${intent} paused.`}{' '}
+          Check Provider events, then retry from the Workflow after the release ends.
         </Text>
       </ReleaseAlertFrame>
     )
@@ -115,12 +112,11 @@ export function ReleaseInProgressAlert({ serverId, activity }: ReleaseInProgress
   return (
     <ReleaseAlertFrame
       status="warning"
-      title="No Workflow is following this release"
+      title="Release still in progress"
       links={<>{workflowLink(operation)}{activityLink('provider-events')}</>}
     >
       <Text>
-        {intent} ended ({operationStatus(operation).replaceAll('_', ' ')}) while the provider still
-        reports Releasing. Provider events show whether the release is still advancing.
+        {intent} ended ({operationStatus(operation).replaceAll('_', ' ')}). Check Provider events for progress.
       </Text>
     </ReleaseAlertFrame>
   )
