@@ -196,11 +196,11 @@ Pulp's API, **Content origin** is the address Servers read it at
   **Who can start** choice (**Pool owners** or **Pool members too**) each explain what
   they mean on the targets, and the editor warns that the script and its output are
   read by others. A save refused because someone saved a newer revision offers
-  **Reload the suite**, never an overwrite.
+  **Reload suite**, never an overwrite.
 - A script suite's card and page show **Created by** with its author (*author
   deleted* when that user is gone). **Edit** appears only for the author; **Retire**
   for the author and admins.
-- **Hide other users' suites** next to **Show experimental suites** leaves other
+- **Hide others’ suites** next to **Show experimental** leaves other
   users' script suites out of the catalog and the run dialog. It is off by default,
   kept in your browser, and never hides module suites or your own.
 - **Run suite** and the run dialog's suite choices stay visible but disabled, with

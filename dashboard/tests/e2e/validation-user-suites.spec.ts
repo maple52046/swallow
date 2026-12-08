@@ -44,11 +44,11 @@ test('A member writes a script suite that runs with sudo and that members may st
   await page.goto('/validation/suites?site=site-a')
   await page.getByRole('button', { name: 'New script suite' }).click()
   const editor = page.getByRole('dialog', { name: 'New script suite' })
-  await expect(editor).toContainText('everyone who can read the run reads')
+  await expect(editor).toContainText('Anyone who can view the run can read its saved output.')
   await editor.getByLabel('Name').fill('GPU visible')
   await editor.getByRole('textbox', { name: 'Script', exact: true }).fill('#!/bin/sh\nrocm-smi\n')
   await editor.getByRole('checkbox', { name: 'Run with sudo' }).locator('..').click()
-  await expect(editor).toContainText('only on targets where the Sudo Policy gives them passwordless sudo')
+  await expect(editor).toContainText('Requires the starter to have passwordless sudo on every target.')
   await editor.getByRole('radiogroup', { name: 'Who can start' }).getByText('Pool members too').click()
   await editor.getByRole('button', { name: 'Create suite' }).click()
 
@@ -84,7 +84,7 @@ test('An admin who is not the author retires but does not edit a script suite', 
   await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Retire' }).click()
   const confirm = page.getByRole('alertdialog', { name: 'Retire suite' })
-  await expect(confirm).toContainText('You are retiring a suite written by bob.')
+  await expect(confirm).toContainText('Author: bob.')
   await confirm.getByRole('button', { name: 'Retire suite' }).click()
   await expect(page.getByText('Retired', { exact: true })).toBeVisible()
 
@@ -98,7 +98,7 @@ test('An admin who is not the author retires but does not edit a script suite', 
 test('Hiding other users\' suites keeps module suites and survives a reload', async ({ page }) => {
   await installApiFixtures(page, { identity: 'owner', ...researchPool })
   await page.goto('/validation/suites?site=site-a')
-  const hide = page.getByRole('checkbox', { name: /^Hide other users’ suites/ })
+  const hide = page.getByRole('checkbox', { name: /^Hide others’ suites/ })
   await expect(hide).not.toBeChecked()
   await expect(page.getByRole('link', { name: /Kernel modules/ })).toBeVisible()
   await hide.locator('..').click()
@@ -107,19 +107,19 @@ test('Hiding other users\' suites keeps module suites and survives a reload', as
   await expect(page.getByRole('link', { name: /Data mounts/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /Host baseline/ })).toBeVisible()
   // Like the experimental switch's count, the label keeps only the number: bob's and carol's suites.
-  await expect(hide).toHaveAccessibleName('Hide other users’ suites (2)')
+  await expect(hide).toHaveAccessibleName('Hide others’ suites (2)')
 
   // The two switches share one left-aligned column, so their toggles' left edges line up. The
   // control has no role of its own; Ark UI marks it with data-part="control" inside the switch.
   const toggleOf = (name: RegExp) => page.getByRole('checkbox', { name }).locator('..').locator('[data-part="control"]')
-  const experimentalBox = await toggleOf(/^Show experimental suites/).boundingBox()
-  const hideBox = await toggleOf(/^Hide other users’ suites/).boundingBox()
+  const experimentalBox = await toggleOf(/^Show experimental/).boundingBox()
+  const hideBox = await toggleOf(/^Hide others’ suites/).boundingBox()
   expect(experimentalBox).not.toBeNull()
   expect(hideBox).not.toBeNull()
   expect(Math.abs((experimentalBox?.x ?? 0) - (hideBox?.x ?? 0))).toBeLessThanOrEqual(1)
 
   await page.reload()
-  await expect(page.getByRole('checkbox', { name: /^Hide other users’ suites/ })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: /^Hide others’ suites/ })).toBeChecked()
   await expect(page.getByRole('link', { name: /Data mounts/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /Kernel modules/ })).toHaveCount(0)
 })
@@ -147,10 +147,10 @@ test('A save refused because the suite changed offers a reload, never an overwri
   const editor = page.getByRole('dialog', { name: 'Edit Data mounts' })
   await editor.getByLabel('Description').fill('Checks /data and /scratch.')
   await editor.getByRole('button', { name: 'Save revision' }).click()
-  await expect(editor).toContainText('The suite changed since you opened it')
-  await expect(editor).toContainText('Your change was not saved and nothing was overwritten.')
+  await expect(editor).toContainText('Suite changed')
+  await expect(editor).toContainText('Your edits weren’t saved.')
   await expect(editor.getByRole('button', { name: 'Save revision' })).toHaveCount(0)
-  await editor.getByRole('button', { name: 'Reload the suite' }).click()
+  await editor.getByRole('button', { name: 'Reload suite' }).click()
 
   await expect(editor).toBeHidden()
   await expect(page.getByText('Checks /data is mounted.').first()).toBeVisible()
@@ -271,5 +271,5 @@ test('A member starts member-level suites only and cancels only its own runs', a
   await expect(page.getByText('bob (uid 10002)')).toBeVisible()
   await page.getByRole('button', { name: 'Cancel run' }).click()
   await page.getByRole('alertdialog', { name: 'Cancel Validation Run' }).getByRole('button', { name: 'Cancel run' }).click()
-  await expect(page.getByText('Cancel requested')).toBeVisible()
+  await expect(page.getByText('Cancellation requested')).toBeVisible()
 })

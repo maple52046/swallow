@@ -73,7 +73,7 @@ export type SoftwareTargetBlocker =
 const PRESENTATION: Readonly<Partial<Record<SoftwareKind, SoftwareCatalogPresentation>>> = {
   'docker-ce': {
     category: 'container-runtimes',
-    description: 'Run and manage Docker workloads on deployed Servers, with optional access from the Containers workspace.',
+    description: 'Run Docker workloads, with optional management from the Containers tab.',
     icon: Container,
     order: 10,
     capabilities: ['Container runtime', 'Optional Docker Engine API', 'Version pinning'],
@@ -81,7 +81,7 @@ const PRESENTATION: Readonly<Partial<Record<SoftwareKind, SoftwareCatalogPresent
   },
   podman: {
     category: 'container-runtimes',
-    description: 'Install a daemonless container runtime on deployed Servers without creating a Platform.',
+    description: 'Run containers on deployed Servers without a Platform.',
     icon: Box,
     order: 20,
     capabilities: ['Container runtime', 'Daemonless operation', 'Version pinning'],
@@ -89,7 +89,7 @@ const PRESENTATION: Readonly<Partial<Record<SoftwareKind, SoftwareCatalogPresent
   },
   libvirt: {
     category: 'virtualization',
-    description: 'Turn a deployed Server into a KVM hypervisor: QEMU, libvirt, and UEFI firmware from the OS packages, usable by its default user and by swallow.',
+    description: 'Run KVM virtual machines on a deployed Server.',
     icon: Cpu,
     order: 10,
     capabilities: ['KVM virtual machines', 'OS packages', 'Leaves existing virtual machines alone'],
@@ -97,7 +97,7 @@ const PRESENTATION: Readonly<Partial<Record<SoftwareKind, SoftwareCatalogPresent
   },
   nfs: {
     category: 'storage-file-sharing',
-    description: 'Configure shared storage by assigning NFS server and client roles across deployed Servers.',
+    description: 'Share storage across Servers with NFS server and client roles.',
     icon: FolderSync,
     order: 10,
     capabilities: ['Server and client roles', 'Shared export settings', 'Mount configuration'],
@@ -105,7 +105,7 @@ const PRESENTATION: Readonly<Partial<Record<SoftwareKind, SoftwareCatalogPresent
   },
   prometheus: {
     category: 'observability',
-    description: 'Run a pinned Prometheus that scrapes the endpoints you list, as a container on Docker CE or Podman, or natively from the official release.',
+    description: 'Collect metrics from selected endpoints with a container or native install.',
     icon: Activity,
     order: 10,
     capabilities: ['Static scrape targets', 'Version pinning', 'Container or native install'],
@@ -113,7 +113,7 @@ const PRESENTATION: Readonly<Partial<Record<SoftwareKind, SoftwareCatalogPresent
   },
   grafana: {
     category: 'observability',
-    description: 'Run a read-only Grafana with a provisioned Prometheus datasource and optional dashboard bundles, as a container or from the official package repository.',
+    description: 'View Prometheus metrics in read-only Grafana with optional dashboard bundles.',
     icon: LayoutDashboard,
     order: 20,
     capabilities: ['Anonymous read-only access', 'Shipped dashboard bundles', 'Container or native install'],
@@ -121,7 +121,7 @@ const PRESENTATION: Readonly<Partial<Record<SoftwareKind, SoftwareCatalogPresent
   },
   'device-metrics-exporter': {
     category: 'observability',
-    description: 'Serve per-GPU metrics from AMD GPU Servers with AMD\'s native exporter, for a Prometheus to scrape on port 5001.',
+    description: 'Collect per-GPU metrics from Servers with AMD GPUs.',
     icon: Gauge,
     order: 30,
     capabilities: ['Per-GPU metrics', 'Native AMD package', 'AMD compute GPUs only'],
@@ -129,7 +129,7 @@ const PRESENTATION: Readonly<Partial<Record<SoftwareKind, SoftwareCatalogPresent
   },
   'node-exporter': {
     category: 'observability',
-    description: 'Serve host metrics from the OS package on port 9100, where swallow\'s Prometheus scrapes every Server. OS deployments install it automatically.',
+    description: 'Provide host metrics; installed automatically with OS deployment.',
     icon: Activity,
     order: 5,
     capabilities: ['Host metrics', 'OS package', 'Installed with each OS deployment'],
@@ -137,7 +137,7 @@ const PRESENTATION: Readonly<Partial<Record<SoftwareKind, SoftwareCatalogPresent
   },
   victoriametrics: {
     category: 'observability',
-    description: 'Store metrics in a pinned single-node VictoriaMetrics on port 8428, which Prometheus-compatible clients write to and a Grafana reads through its Prometheus URL.',
+    description: 'Store metrics from Prometheus-compatible clients for use in Grafana.',
     icon: Database,
     order: 15,
     capabilities: ['Prometheus-compatible query API', 'Configurable retention', 'Native install'],
@@ -149,27 +149,27 @@ const CATEGORIES: ReadonlyArray<Omit<SoftwareCatalogGroup, 'entries'>> = [
   {
     key: 'container-runtimes',
     label: 'Container runtimes',
-    description: 'Host-level runtimes for building and running container workloads.',
+    description: 'Build and run containers.',
   },
   {
     key: 'virtualization',
     label: 'Virtualization',
-    description: 'Hypervisors that run virtual machines on a Server.',
+    description: 'Run virtual machines on Servers.',
   },
   {
     key: 'storage-file-sharing',
     label: 'Storage & file sharing',
-    description: 'Software that provides or consumes shared storage across Servers.',
+    description: 'Share storage across Servers.',
   },
   {
     key: 'observability',
     label: 'Observability',
-    description: 'Metrics collection and dashboards installed on a Server.',
+    description: 'Collect and view metrics.',
   },
   {
     key: 'other',
     label: 'Other software',
-    description: 'Other software this installation can install on a Server.',
+    description: '',
   },
 ]
 
@@ -197,7 +197,7 @@ export function softwareCategoryBadge(category: SoftwareCategory): string {
 export function softwareCatalogPresentation(entry: Pick<SoftwareCatalogEntry, 'kind' | 'label'>): SoftwareCatalogPresentation {
   return PRESENTATION[entry.kind] ?? {
     category: 'other',
-    description: `Install ${entry.label} on deployed Servers and remove it again.`,
+    description: `Install ${entry.label} on deployed Servers.`,
     icon: Package,
     order: 100,
     capabilities: ['Install and uninstall'],

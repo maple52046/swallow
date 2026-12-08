@@ -14,7 +14,7 @@ import { Alert } from '@/presentation/components/ui/alert'
 import { useSiteScope } from '@/presentation/contexts/SiteScopeContext'
 import { useExperimentalFeature } from '@/presentation/contexts/ExperimentalFeaturesContext'
 import { NOT_AVAILABLE_IN_RELEASE } from '@/presentation/components/releaseAvailability'
-import { fleetHealthMetric } from '@/presentation/components/serverHealthPresentation'
+import { fleetHealthMetric, HEALTH_PRESENTATION } from '@/presentation/components/serverHealthPresentation'
 import { formatRelative } from '@/shared/utils/time'
 
 type OverviewState =
@@ -82,7 +82,7 @@ function attentionItems(data: Overview, showAlerts: boolean): AttentionItem[] {
       priority: 3,
       kind: 'membership',
       title: `${data.platforms.unmatchedMembers} unmatched member${data.platforms.unmatchedMembers === 1 ? '' : 's'}`,
-      detail: 'Review membership mapping',
+      detail: 'Check Platform members',
       href: '/platforms',
       action: 'Review',
     })
@@ -94,7 +94,7 @@ function attentionItems(data: Overview, showAlerts: boolean): AttentionItem[] {
       priority: 1,
       kind: 'health',
       title: `${down} server${down === 1 ? '' : 's'} down`,
-      detail: 'Their Node Exporter did not answer the latest scrape',
+      detail: HEALTH_PRESENTATION.down.meaning,
       href: '/servers?health=down',
       action: 'Open servers',
     })
@@ -105,7 +105,7 @@ function attentionItems(data: Overview, showAlerts: boolean): AttentionItem[] {
       priority: 2,
       kind: 'health',
       title: `${unknown} server${unknown === 1 ? '' : 's'} with unknown health`,
-      detail: 'Swallow expects to monitor them but has no answer from their Node Exporter',
+      detail: HEALTH_PRESENTATION.unknown.meaning,
       href: '/servers?health=unknown',
       action: 'Open servers',
     })
@@ -140,10 +140,10 @@ function unavailableMetric(label: string, icon: ReactNode): MetricItem {
  */
 function alertsMetric(alerts: Overview['monitoring'], icon: ReactNode): MetricItem {
   if (!alerts.configured) {
-    return { label: 'Alerts', value: 'Not configured', detail: 'No Alertmanager for this scope', tone: 'neutral', icon }
+    return { label: 'Alerts', value: 'Not configured', detail: 'No alert source', tone: 'neutral', icon }
   }
   if (!alerts.available) {
-    return { label: 'Alerts', value: 'Unavailable', detail: 'Alertmanager could not be read', tone: 'warning', icon }
+    return { label: 'Alerts', value: 'Unavailable', detail: 'Couldn’t load alerts', tone: 'warning', icon }
   }
   const firing = alerts.firing.critical + alerts.firing.warning
   return {
@@ -204,7 +204,7 @@ export function ConsoleOverviewPage() {
       />
       {showAlerts && data.monitoring.configured && !data.monitoring.available && (
         <Alert status="warning" title="Alerts unavailable">
-          Swallow could not read alerts from Alertmanager. Inventory, workflows, health, and usage charts are unaffected.
+          Inventory, Workflows, health, and usage charts are still available.
         </Alert>
       )}
       <MetricGrid items={[

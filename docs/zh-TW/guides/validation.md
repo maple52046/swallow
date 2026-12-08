@@ -32,8 +32,8 @@ swallow 的模組提供這些 suite：
 Dashboard 的 **Validation → Suites** 是能力 catalog，依 Platform、Server 與自訂 script 分組。開啟 card 可查看 checks、parameters、impact、budget、最近 Runs 與引用它的 Schedules；直接連到實驗性 suite 仍可閱讀。
 
 實驗性 suite 是預覽：照常執行，但 check 之後可能改變。Dashboard 預設隱藏實驗性 suite，在 Validation → Suites
-頁面打開 **Show experimental suites** 才顯示；這個設定存在瀏覽器，與實驗功能的設定分開。實驗性 suite 的 run 與
-schedule 一律顯示。同樣地，**Hide other users' suites**（預設關閉，存在瀏覽器）會略過其他使用者撰寫的 script suite；
+頁面打開 **Show experimental** 才顯示；這個設定存在瀏覽器，與實驗功能的設定分開。實驗性 suite 的 run 與
+schedule 一律顯示。同樣地，**Hide others’ suites**（預設關閉，存在瀏覽器）會略過其他使用者撰寫的 script suite；
 它從不隱藏 module suite 或你自己的 suite。
 
 沒有 AMD GPU 的 Server、沒有開啟 container 或 MPI 的叢集等情況，不適用的 check 會是 skipped；skipped 不會讓 run 失敗。

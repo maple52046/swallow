@@ -321,7 +321,7 @@ test('A member reads its Pool\'s Platforms, plans, Workflows, runs, and software
 
   await page.goto('/platforms/platform-a/overview?site=site-a')
   await expect(page.getByRole('heading', { name: 'production-k0s' })).toBeVisible()
-  await expect(page.getByText('Live cluster management is for the Pool’s owners and admins.', { exact: false })).toBeVisible()
+  await expect(page.getByText('Only Pool owners and admins can manage the live cluster.', { exact: false })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open cluster' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Sync' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Uninstall/ })).toHaveCount(0)
@@ -336,7 +336,7 @@ test('A member reads its Pool\'s Platforms, plans, Workflows, runs, and software
 
   await page.goto('/change-plans?site=site-a')
   const plan = page.getByRole('article', { name: 'Change Plan for Platform research-slurm' })
-  await expect(plan.getByText('Only an owner of the Platform’s Pool or an admin can approve or reject this plan.')).toBeVisible()
+  await expect(plan.getByText('Only owners of this Platform’s Pool or admins can decide.')).toBeVisible()
   await expect(plan.getByRole('button', { name: 'Approve plan' })).toHaveCount(0)
 
   await page.goto('/workflows/op-running?site=site-a')
@@ -469,7 +469,7 @@ test('A user who is not an admin is told when no provisioner is connected', asyn
   await page.goto('/provisioning/images?site=site-a')
 
   await expect(page.getByText('No provisioner connected')).toBeVisible()
-  await expect(page.getByText('OS Images come from a provisioner, which an admin connects.')).toBeVisible()
+  await expect(page.getByText('Ask an admin to add a Provisioner Integration.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Manage integrations' })).toHaveCount(0)
 })
 
@@ -552,5 +552,5 @@ test('A Pool owner creates a template in its Pool and cannot move it', async ({ 
   await card.getByRole('button', { name: 'Edit template' }).click()
   const editDialog = page.getByRole('dialog', { name: 'Edit Team baseline' })
   await expect(editDialog.getByRole('combobox', { name: 'Pool', exact: true })).toBeDisabled()
-  await expect(editDialog.getByText('Only an admin moves a Template to another Pool.')).toBeVisible()
+  await expect(editDialog.getByText('Only admins can move Templates.')).toBeVisible()
 })

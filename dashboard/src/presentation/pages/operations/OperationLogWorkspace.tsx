@@ -57,9 +57,9 @@ export function OperationLogWorkspace({
   if (state.status === 'error') return <ErrorState message={state.message} requestId={state.requestId} onRetry={reload} />
   if (!state.text.trim()) {
     return variant === 'stderr' ? (
-      <EmptyState title="No errors" message="This Step recorded no failed or unreachable tasks." />
+      <EmptyState title="No errors" />
     ) : (
-      <EmptyState title="No stdout yet" message="Output appears after the executor starts producing stdout." />
+      <EmptyState title="No output yet" />
     )
   }
 

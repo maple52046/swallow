@@ -10,15 +10,14 @@ import type { PlatformChangeResult } from '@/domain/platform/types'
 
 /**
  * The toast description: why the plan waits, in the API's words (`waitReason`, the plan's
- * `stateReason`), then what to do in Change Plans — approve it to carry out `outcome` (for example
- * "build the platform"), or, for a blocked plan that cannot be approved, read its blockers. An
- * empty reason, which the contract does not produce for a waiting plan, falls back to a generic
- * sentence instead of an empty one.
+ * `stateReason`), then what to do in Change Plans — approve it or, if approval is blocked, read its
+ * blockers. An empty reason, which the contract does not produce for a waiting plan, falls back
+ * to an approval message naming the caller’s `outcome`.
  */
 export function changePlanWaitDescription(result: Pick<PlatformChangeResult, 'waitReason' | 'blocked'>, outcome: string): string {
   const reason = result.waitReason.trim()
-  const why = reason ? `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.` : 'Its Change Plan waits for approval.'
+  const why = reason ? `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.` : `Approval is required to ${outcome}.`
   return result.blocked
-    ? `${why} See its blockers in Change Plans.`
-    : `${why} Approve it in Change Plans to ${outcome}.`
+    ? `${why} See blockers in Change Plans.`
+    : `${why} Approve in Change Plans.`
 }

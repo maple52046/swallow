@@ -70,7 +70,7 @@ test('Monitoring charts ticked Servers, then a Pool, aggregated by the backend',
   expect(new URL(page.url()).searchParams.get('chartServers')).toBe('srv-1,srv-2')
 
   await chooseSingleSelectOption(page, 'Chart scope', 'Pool')
-  await expect(page.getByText('Choose a pool to chart its current members.')).toBeVisible()
+  await expect(page.getByText('Choose a Pool to chart its members.')).toBeVisible()
   await chooseSingleSelectOption(page, 'Chart pool', 'research')
   await expect(page).toHaveURL(/chartScope=pool/)
   await expect.poll(() => requests.at(-1)?.get('poolId')).toBe('pool-research')
@@ -93,7 +93,7 @@ test('Overview treats a Site without Alertmanager as not configured, not as a fa
 
   const alertsCard = page.locator('.sw-metric-card').filter({ hasText: 'Alerts' })
   await expect(alertsCard).toContainText('Not configured')
-  await expect(alertsCard).toContainText('No Alertmanager for this scope')
+  await expect(alertsCard).toContainText('No alert source')
   await expect(page.getByText('Alerts unavailable')).toHaveCount(0)
   await expect(page.getByText('Monitoring unavailable')).toHaveCount(0)
 })
@@ -103,7 +103,7 @@ test('Overview warns only when a configured Alertmanager cannot be read', async 
   await page.goto('/?site=site-a')
 
   await expect(page.getByText('Alerts unavailable', { exact: true })).toBeVisible()
-  await expect(page.getByText('Swallow could not read alerts from Alertmanager.')).toBeVisible()
+  await expect(page.getByText('Inventory, Workflows, health, and usage charts are still available.')).toBeVisible()
   // Zero counts from an unread source are never shown as "0 alerts".
   await expect(page.locator('.sw-metric-card').filter({ hasText: 'Alerts' })).toContainText('Unavailable')
 })
@@ -124,7 +124,8 @@ test('Overview counts four health states and raises Down and Unknown, not N/A, a
   // Both open the Servers list filtered to that state, in the current Site scope.
   await expect(down).toHaveAttribute('href', '/servers?health=down&site=site-a')
   await expect(unknown).toHaveAttribute('href', '/servers?health=unknown&site=site-a')
-  await expect(unknown).toContainText('Swallow expects to monitor them but has no answer from their Node Exporter')
+  await expect(down).toContainText('Not responding')
+  await expect(unknown).toContainText('No response yet')
   // Down is critical and Unknown a warning: same kind label, different tone.
   const [downColor, unknownColor] = await Promise.all([down, unknown].map((item) => item.locator('.chakra-badge').evaluate((badge) => getComputedStyle(badge).color)))
   expect(downColor).not.toBe(unknownColor)

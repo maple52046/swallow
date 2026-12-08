@@ -42,7 +42,7 @@ function scheduleState(schedule: ValidationSchedule): { status: string; label: s
     return {
       status: 'warning',
       label: 'Script suite not schedulable',
-      detail: 'A script suite runs as the User who starts it, and a scheduled run has none, so this schedule starts no run. Edit it to use a module suite, or delete it.',
+      detail: 'Script suites need someone to start them. Choose a built-in suite or delete this schedule.',
     }
   }
   const labels: Record<string, string> = { suite_missing: 'Suite retired', target_missing: 'Target gone' }
@@ -125,7 +125,7 @@ export function ValidationSchedulesPage() {
       showToast({
         tone: 'error',
         title: 'Schedule state was not changed',
-        description: `${failureText(failureOf(caught, 'The schedule may have changed.'))} Reloading the current generation.`,
+        description: `${failureText(failureOf(caught, 'The schedule may have changed.'))} Reloading the schedule.`,
       })
       setNonce((value) => value + 1)
     } finally {
@@ -180,7 +180,7 @@ export function ValidationSchedulesPage() {
   return (
     <div className="console-page">
       <ValidationHeader
-        subtitle="Automate assurance after deployments or on a recurring cadence without turning one skipped occurrence into a failed schedule."
+        subtitle="Run suites on a schedule or after deployment."
         actions={
           <HStack gap="2">
             <Button variant="outline" onClick={() => setNonce((value) => value + 1)}><RefreshCw size={16} /> Refresh</Button>
@@ -193,13 +193,13 @@ export function ValidationSchedulesPage() {
       <InventorySurface
         headingId="validation-schedules-title"
         eyebrow="Validation automation"
-        title="Assurance schedules"
-        summary={state.status === 'ready' ? `${schedules.length} schedules in the current Site scope` : 'Loading schedules'}
+        title="Validation Schedules"
+        summary={state.status === 'ready' ? `${schedules.length} schedules` : 'Loading schedules'}
       >
         {state.status === 'loading' && <Box p="4"><LoadingState rows={4} /></Box>}
         {state.status === 'error' && <Box p="4"><ErrorState message={state.message} requestId={state.requestId} onRetry={() => setNonce((value) => value + 1)} /></Box>}
         {state.status === 'ready' && schedules.length === 0 && (
-          <Box p="4"><EmptyState title="No schedules" message="Create a daily, weekly, custom cron, or after-deployment assurance schedule." /></Box>
+          <Box p="4"><EmptyState title="No schedules" /></Box>
         )}
         {state.status === 'ready' && schedules.length > 0 && (
           <ResponsiveDataView
@@ -211,7 +211,7 @@ export function ValidationSchedulesPage() {
                     <Table.ColumnHeader>Target</Table.ColumnHeader>
                     <Table.ColumnHeader>Cadence</Table.ColumnHeader>
                     <Table.ColumnHeader>Enabled</Table.ColumnHeader>
-                    <Table.ColumnHeader>Controller</Table.ColumnHeader>
+                    <Table.ColumnHeader>Status</Table.ColumnHeader>
                     <Table.ColumnHeader>Next run</Table.ColumnHeader>
                     <Table.ColumnHeader>Latest run</Table.ColumnHeader>
                     <Table.ColumnHeader><VisuallyHidden>Actions</VisuallyHidden></Table.ColumnHeader>
@@ -235,7 +235,7 @@ export function ValidationSchedulesPage() {
               <div className="sw-resource-card-list" aria-label="Validation Schedules">
                 {schedules.map((schedule) => (
                   <ResourceCard key={schedule.id} title={schedule.spec.name} description={suiteName(schedule.spec.suiteId)} status={badge(schedule, false)} actions={actions(schedule)}>
-                    {scheduleState(schedule).detail && <ResourceCardField label="Controller">{scheduleState(schedule).detail}</ResourceCardField>}
+                    {scheduleState(schedule).detail && <ResourceCardField label="Status">{scheduleState(schedule).detail}</ResourceCardField>}
                     {!siteId && <ResourceCardField label="Site">{siteName.get(schedule.siteId) ?? schedule.siteId}</ResourceCardField>}
                     <ResourceCardField label="Target">{targetLabel(schedule)}</ResourceCardField>
                     <ResourceCardField label="Cadence">{scheduleTriggerLabel(schedule.spec.trigger)}</ResourceCardField>
@@ -261,7 +261,7 @@ export function ValidationSchedulesPage() {
         }}
       />
       <ConfirmDialog open={deleting !== null} title="Delete schedule" confirmLabel="Delete schedule" busy={busy} onConfirm={() => void remove()} onCancel={() => setDeleting(null)}>
-        <Text>{deleting?.spec.name} stops starting runs. Runs it already started remain readable.</Text>
+        <Text>{deleting?.spec.name} won’t start new runs. Previous runs stay available.</Text>
       </ConfirmDialog>
     </div>
   )

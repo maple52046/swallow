@@ -49,19 +49,19 @@ const GROUPS: Array<{
   {
     key: 'platform',
     title: 'Platform validation',
-    description: 'Assurance capabilities that understand a Platform runtime and its member topology.',
+    description: 'Check a Platform and its members.',
     icon: Blocks,
   },
   {
     key: 'servers',
     title: 'Server validation',
-    description: 'Reusable checks that inspect one or more deployed Servers.',
+    description: 'Check one or more deployed Servers.',
     icon: Server,
   },
   {
     key: 'custom',
     title: 'Custom script suites',
-    description: 'Scripts Users write and share; each runs as the account of the User who starts it.',
+    description: 'Shared scripts run as the user who starts them.',
     icon: FileCode2,
   },
 ]
@@ -76,8 +76,8 @@ function suiteTarget(suite: ValidationSuite): string {
  * than module IDs, so new module suites enter the correct section without presentation branches.
  *
  * Every User sees every suite and may write a script suite ("New script suite"; the API makes them
- * its author). Two browser-kept switches narrow only what this page and the run dialog offer: Show
- * experimental suites, and Hide other users' suites, which never hides a module suite or the
+ * its author). Two browser-kept switches narrow only what this page and the run dialog offer:
+ * "Show experimental" and "Hide others’ suites". The latter never hides a module suite or the
  * User's own. When a switch hides everything, the empty state says so rather than "no suites".
  */
 export function ValidationSuitesPage() {
@@ -120,15 +120,15 @@ export function ValidationSuitesPage() {
   })
   const experimentalCount = catalog.filter((suite) => suite.experimental && !suite.retired).length
   const emptyMessage = hiddenOtherUsers > 0
-    ? 'Other users’ suites are hidden. Turn off Hide other users’ suites, or write a script suite.'
+    ? 'Turn off “Hide others’ suites” or write a script suite.'
     : experimentalCount > 0 && !showExperimental
-      ? 'Only experimental suites are hidden. Turn on Show experimental suites or write a script suite.'
-      : 'This release declares no suite. Write a script suite for organization-specific Server checks.'
+      ? 'Turn on “Show experimental” or write a script suite.'
+      : 'Write a script suite to add your own Server checks.'
 
   return (
     <div className="console-page">
       <ValidationHeader
-        subtitle="Choose an assurance capability, understand what it checks, and run it against the right targets."
+        subtitle="Choose checks for your Servers or Platforms."
         actions={
           // Any signed-in User writes a script suite and becomes its author (validation.md, Suites).
           currentUser ? (
@@ -142,10 +142,10 @@ export function ValidationSuitesPage() {
         <HStack justify="space-between" align="flex-start" gap="4" mb="6" wrap="wrap">
           <Stack gap="1">
             <Text color="brand.fg" fontSize="xs" fontWeight="bold" letterSpacing="0.12em" textTransform="uppercase">
-              Assurance capabilities
+              Suite catalog
             </Text>
             <Heading as="h2" size="lg">Validation suites</Heading>
-            <Text color="fg.muted">Module capabilities of this release and the script suites Users share.</Text>
+            <Text color="fg.muted">Built-in and shared suites.</Text>
           </Stack>
           {/* Left-aligned at every width so the toggles line up whatever the labels' length. */}
           <Stack gap="2" align="flex-start">
@@ -153,14 +153,14 @@ export function ValidationSuitesPage() {
               <Switch.HiddenInput />
               <Switch.Control><Switch.Thumb /></Switch.Control>
               <Switch.Label>
-                Show experimental suites{state.status === 'ready' && experimentalCount > 0 ? ` (${experimentalCount})` : ''}
+                Show experimental{state.status === 'ready' && experimentalCount > 0 ? ` (${experimentalCount})` : ''}
               </Switch.Label>
             </Switch.Root>
             <Switch.Root checked={hideOthers} onCheckedChange={(details) => setHideOthers(details.checked === true)}>
               <Switch.HiddenInput />
               <Switch.Control><Switch.Thumb /></Switch.Control>
               <Switch.Label>
-                Hide other users’ suites{state.status === 'ready' && hideOthers && hiddenOtherUsers > 0 ? ` (${hiddenOtherUsers})` : ''}
+                Hide others’ suites{state.status === 'ready' && hideOthers && hiddenOtherUsers > 0 ? ` (${hiddenOtherUsers})` : ''}
               </Switch.Label>
             </Switch.Root>
           </Stack>

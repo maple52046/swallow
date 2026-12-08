@@ -63,8 +63,8 @@ export function ChangePlanPolicyCard() {
         tone: 'success',
         title: requireApproval ? 'Separate approval required' : 'Confirmed changes start at once',
         description: requireApproval
-          ? 'From now on every Change Plan waits here for approval.'
-          : 'From now on a change confirmed when it is submitted is approved with it.',
+          ? 'New plans wait for approval.'
+          : 'Newly confirmed changes can start without another approval.',
       })
     } catch (caught: unknown) {
       const failure = failureOf(caught, 'Could not change the Change Plan policy.')
@@ -78,11 +78,11 @@ export function ChangePlanPolicyCard() {
   return (
     <SectionSurface
       title="Approval of confirmed changes"
-      description="Whether a destructive change the user confirmed when submitting it still waits here."
+      description="This setting applies only to new Change Plans."
     >
       {state.status === 'loading' && <LoadingState rows={1} />}
       {state.status === 'error' && (
-        <Alert status="error" title="The Change Plan policy could not be loaded">
+        <Alert status="error" title="Approval policy unavailable">
           <Stack gap="2" align="start">
             <FailureMessage failure={state} />
             <Button size="sm" variant="outline" onClick={retry}>Try again</Button>
@@ -99,17 +99,17 @@ export function ChangePlanPolicyCard() {
           >
             <Switch.HiddenInput role="switch" aria-describedby={descriptionId} />
             <Switch.Control><Switch.Thumb /></Switch.Control>
-            <Switch.Label fontWeight="medium">Require a separate approval for every Change Plan</Switch.Label>
+            <Switch.Label fontWeight="medium">Require separate approval</Switch.Label>
           </Switch.Root>
           <Text id={descriptionId} fontSize="sm" color="fg.muted">
             {state.policy.approveOnSubmit
-              ? 'Off: a change confirmed in the dashboard, or sent with the CLI’s --approve flag, is approved when it is submitted and starts at once. Plans submitted without approval, plans with blockers, and plans Swallow proposes on its own still wait here.'
-              : 'On: every destructive change waits here until an admin approves it, even one the user confirmed when submitting it. Turning it off affects only changes submitted afterwards.'}
+              ? 'Confirmed changes can start immediately. Blocked, automatic, and unconfirmed plans still wait.'
+              : 'New plans wait for approval even if you confirmed the change.'}
           </Text>
           <Text fontSize="sm" color="fg.muted">
             {state.policy.updatedAt
               ? `Last changed by ${state.policy.updatedBy || 'an admin'} at ${formatDateTime(state.policy.updatedAt)}.`
-              : 'Never changed; the default lets confirmed changes start at once.'}
+              : 'Default policy in use.'}
           </Text>
           {saveError && (
             <Alert status="error" title="The policy was not changed">

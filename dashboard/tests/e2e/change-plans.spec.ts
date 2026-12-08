@@ -84,8 +84,8 @@ test('Approving a plan confirms the consequence first and follows it until it is
   const dialog = page.getByRole('alertdialog', { name: 'Approve Change Plan' })
   // The dialog opens on the safe choice, so Enter alone never approves.
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
-  await expect(dialog).toContainText('Swallow will carry out every action of this plan for Platform research-slurm, including 2 destructive actions.')
-  await expect(dialog).toContainText('Once its Workflow runs, its destructive actions cannot be undone')
+  await expect(dialog).toContainText('Approve all actions for Platform research-slurm, including 2 destructive actions.')
+  await expect(dialog).toContainText('its destructive actions cannot be undone')
   expect(approved).toBe(false)
   await dialog.getByRole('button', { name: 'Approve plan' }).click()
 
@@ -129,7 +129,7 @@ test('The approval statement counts destructive actions in words and warns of th
   await card.getByRole('button', { name: 'Approve plan' }).click()
   const dialog = page.getByRole('alertdialog', { name: 'Approve Change Plan' })
   await expect(dialog).toContainText('for Platform edge-staging, including 1 destructive action.')
-  await expect(dialog).toContainText('Once its Workflow runs, its destructive action cannot be undone')
+  await expect(dialog).toContainText('its destructive action cannot be undone')
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog).toBeHidden()
 
@@ -137,8 +137,8 @@ test('The approval statement counts destructive actions in words and warns of th
   items = [plan('plan-none', [false])]
   await page.reload()
   await page.getByRole('article', { name: 'Change Plan for Platform edge-staging' }).getByRole('button', { name: 'Approve plan' }).click()
-  await expect(dialog).toContainText('Swallow will carry out every action of this plan for Platform edge-staging.')
-  await expect(dialog).toContainText('None of its actions is destructive')
+  await expect(dialog).toContainText('Approve all actions for Platform edge-staging.')
+  await expect(dialog).toContainText('There are no destructive actions')
   await expect(dialog).not.toContainText('including')
   await expect(dialog).not.toContainText('cannot be undone')
 })
@@ -168,15 +168,15 @@ test('The safety switch reads the policy, turns on and off, and names who change
   await page.goto('/change-plans?site=site-a')
 
   const card = page.locator('section', { has: page.getByRole('heading', { name: 'Approval of confirmed changes' }) })
-  const toggle = card.getByRole('switch', { name: 'Require a separate approval for every Change Plan' })
+  const toggle = card.getByRole('switch', { name: 'Require separate approval' })
   await expect(toggle).not.toBeChecked()
-  await expect(card).toContainText('Off: a change confirmed in the dashboard')
-  await expect(card).toContainText('Never changed; the default lets confirmed changes start at once.')
+  await expect(card).toContainText('Blocked, automatic, and unconfirmed plans still wait.')
+  await expect(card).toContainText('Default policy in use.')
 
   await toggle.locator('..').click()
   await expect(toggle).toBeChecked()
   await expect(page.getByText('Separate approval required')).toBeVisible()
-  await expect(card).toContainText('On: every destructive change waits here until an admin approves it')
+  await expect(card).toContainText('New plans wait for approval even if you confirmed the change.')
   await expect(card).toContainText('Last changed by admin at')
 
   await toggle.locator('..').click()
@@ -191,8 +191,8 @@ test('Rejecting a plan moves it to the recent plans', async ({ page }) => {
   await page.getByRole('article', { name: 'Change Plan for Platform research-slurm' }).getByRole('button', { name: 'Reject plan' }).click()
   const dialog = page.getByRole('alertdialog', { name: 'Reject Change Plan' })
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
-  await expect(dialog).toContainText('Nothing in this plan for Platform research-slurm')
-  await expect(dialog).toContainText('Make the change again, for example Uninstall again, to get a new plan.')
+  await expect(dialog).toContainText('No changes will be made to Platform research-slurm.')
+  await expect(dialog).toContainText('Submit the change again for a new plan.')
   await dialog.getByRole('button', { name: 'Reject plan' }).click()
   await expect(page.getByText('Change Plan rejected')).toBeVisible()
   await expect(page.getByRole('article', { name: 'Change Plan for Platform research-slurm' })).toContainText('Rejected by admin')

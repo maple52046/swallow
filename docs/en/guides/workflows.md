@@ -159,7 +159,7 @@ if what the plan would do changed, a new plan waits for approval. A plan nobody
 decides expires after 24 hours.
 
 The **Approval of confirmed changes** card at the top of the page is the safety
-switch. Turning on **Require a separate approval for every Change Plan** makes every
+switch. Turning on **Require separate approval** makes every
 destructive change wait there, even one you confirmed; turning it off again affects
 only the changes submitted afterwards. The CLI reads and sets it with
 `swallow plans policy`.

@@ -22,7 +22,7 @@ export function HiddenSuites({ experimental, otherUsers }: HiddenSuitesProps) {
       {experimental > 0 && <HiddenExperimentalSuites count={experimental} />}
       {otherUsers > 0 && (
         <Text fontSize="sm" color="fg.muted">
-          {otherUsers === 1 ? '1 suite by another User hidden.' : `${otherUsers} suites by other Users hidden.`} Turn off Hide other users’ suites on the Suites page.
+          {otherUsers} {otherUsers === 1 ? 'suite' : 'suites'} hidden · Turn off “Hide others’ suites” on the Suites page.
         </Text>
       )}
     </Stack>

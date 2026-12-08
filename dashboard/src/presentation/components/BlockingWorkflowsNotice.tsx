@@ -44,7 +44,7 @@ export function BlockingWorkflowsNotice({
         <List.Root aria-label={listLabel}>
           {operations.map((operation) => (
             <List.Item key={operation.id}>
-              {operation.intent} — {operation.status}
+              {operation.intent} — {operation.status.replaceAll('_', ' ')}
             </List.Item>
           ))}
         </List.Root>

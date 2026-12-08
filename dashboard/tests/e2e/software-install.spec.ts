@@ -66,7 +66,7 @@ test('catalog identity stays available when deployment footprint loading fails',
 
   await expect(page.getByRole('heading', { name: 'Software', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open Docker CE' })).toBeVisible()
-  await expect(page.getByText('Deployment context is temporarily unavailable')).toBeVisible()
+  await expect(page.getByText('Deployment counts unavailable')).toBeVisible()
   await expect(page.getByText('Request ID: req-software-list')).toBeVisible()
   await expect(page.getByText('Deployment count unavailable').first()).toBeVisible()
 })
@@ -170,7 +170,7 @@ test('an installed deployment reconfigures one Server with its complete existing
 
   const dialog = page.getByRole('dialog', { name: 'Reconfigure Docker CE' })
   await expect(dialog.getByRole('textbox', { name: 'Version' })).toHaveValue('5:27.3.1-1~ubuntu.24.04~noble')
-  await expect(dialog.getByRole('checkbox', { name: /Enable the Docker Engine API/ })).not.toBeChecked()
+  await expect(dialog.getByRole('checkbox', { name: 'Enable Docker Engine API' })).not.toBeChecked()
   await dialog.getByRole('button', { name: 'Reconfigure', exact: true }).click()
 
   expect(installs).toEqual([
@@ -193,7 +193,7 @@ test('Server detail chooses software first, then configures its fixed target', a
   await page.getByRole('menuitem', { name: /Install software/ }).click()
 
   const dialog = page.getByRole('dialog', { name: 'Install software' })
-  await expect(dialog).toContainText('Choose and configure software for compute-node-005.')
+  await expect(dialog).toContainText('Target: compute-node-005')
   await dialog.getByRole('radio', { name: /Docker CE/ }).locator('..').click()
   await dialog.getByRole('button', { name: 'Next', exact: true }).click()
   await dialog.getByRole('button', { name: 'Install', exact: true }).click()
@@ -270,7 +270,7 @@ test('Install software is disabled with the reason on a Server that cannot take 
   await page.getByRole('button', { name: 'Take action' }).click()
   let item = page.getByRole('menuitem', { name: /Install software/ })
   await expect(item).toHaveAttribute('aria-disabled', 'true')
-  await expect(item).toContainText('The last OS deployment did not succeed.')
+  await expect(item).toContainText('OS deployment failed. Retry or redeploy first.')
   await page.keyboard.press('Escape')
 
   await page.goto('/servers/srv-3/summary?site=site-a')
@@ -380,7 +380,7 @@ test('Prometheus runs as a container on the targets\' installed runtime', async 
   await dialog.getByRole('button', { name: 'Next', exact: true }).click()
 
   await expect(dialog.getByRole('combobox', { name: 'Install method', exact: true })).toContainText('Container')
-  await expect(dialog.getByText('Runs on Podman, the runtime installed on the selected Servers.')).toBeVisible()
+  await expect(dialog.getByText('Runs on Podman.')).toBeVisible()
   await dialog.getByRole('textbox', { name: 'Scrape targets' }).fill('10.0.0.21:9100')
   // Prometheus has no login, so it answers on loopback unless the user opens it up.
   await expect(dialog.getByRole('combobox', { name: 'Answers on', exact: true })).toContainText('This Server only (127.0.0.1)')
@@ -421,10 +421,10 @@ test('a target without a container runtime blocks the container method until nat
   await dialog.getByRole('button', { name: 'Next', exact: true }).click()
 
   await expect(dialog.getByText('No container runtime installed')).toBeVisible()
-  await expect(dialog.getByText('Install Docker CE or Podman on gpu-node-03 first, or choose the native method.')).toBeVisible()
+  await expect(dialog.getByText('Install Docker CE or Podman on gpu-node-03, or choose Native.')).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Install', exact: true })).toBeDisabled()
 
-  await chooseSingleSelectOption(page, 'Install method', 'Native (official release or package)')
+  await chooseSingleSelectOption(page, 'Install method', 'Native')
   await expect(dialog.getByText('No container runtime installed')).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Install', exact: true }).click()
 
@@ -490,7 +490,7 @@ test('a Software kind without dashboard presentation is listed and installs', as
 
   await expect(page.getByRole('heading', { name: 'Other software', exact: true })).toBeVisible()
   const card = page.getByRole('link', { name: 'Open Example Agent' })
-  await expect(card).toContainText('Install Example Agent on deployed Servers and remove it again.')
+  await expect(card).toContainText('Install Example Agent on deployed Servers.')
   await card.click()
   await expect(page).toHaveURL('/software/example-agent?site=site-a')
   // The URL changes before the detail page replaces the catalog, which also says "Other software".
@@ -670,7 +670,7 @@ test('an NFS install cannot be configured until its settings form loads', async 
   await dialog.getByText('Select all available results', { exact: true }).click()
   await dialog.getByRole('button', { name: 'Next', exact: true }).click()
   await dialog.getByRole('checkbox', { name: 'client' }).click({ force: true })
-  await expect(dialog.getByText('The settings form could not be loaded')).toBeVisible()
+  await expect(dialog.getByText('Settings unavailable')).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Retry' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Install', exact: true })).toBeDisabled()
 })

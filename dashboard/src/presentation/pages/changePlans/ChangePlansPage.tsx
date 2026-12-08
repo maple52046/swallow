@@ -135,7 +135,7 @@ export function ChangePlansPage() {
 
   return (
     <div className="console-page">
-      <ActivityHeader subtitle="What each destructive change does, who approved it, and the plans that still wait for approval." />
+      <ActivityHeader subtitle="Review proposed changes and past decisions." />
 
       {admin && <ChangePlanPolicyCard />}
       {state.status === 'loading' && <LoadingState rows={4} />}
@@ -176,8 +176,7 @@ export function ChangePlansPage() {
       >
         {decision && (
           <Text>
-            Nothing in this plan for {changePlanResourceLabel(decision.plan.resource, names)} will be carried out. Make the
-            change again, for example Uninstall again, to get a new plan.
+            No changes will be made to {changePlanResourceLabel(decision.plan.resource, names)}. Submit the change again for a new plan.
           </Text>
         )}
       </ConfirmDialog>
@@ -199,7 +198,7 @@ function ChangePlanSections({ plans, names, now, canDecide, onApprove, onReject 
       <SectionSurface title="Change Plans">
         <EmptyState
           title="No Change Plans"
-          message="A destructive change, such as uninstalling a Platform, records its plan here; a plan that waits for approval is decided here."
+          message="Plans appear here when you request changes such as uninstalling a Platform."
         />
       </SectionSurface>
     )
@@ -216,10 +215,10 @@ function ChangePlanSections({ plans, names, now, canDecide, onApprove, onReject 
   )
   return (
     <Stack gap="6">
-      {section('Waiting for approval', 'Each plan says why it waits. Review each action and its effect before approving the plan as a whole.', groups.pending)}
+      {section('Waiting for approval', 'Review all actions and effects before approving.', groups.pending)}
       {section(
         'Approved',
-        'Each resource’s controller recomputes the plan and applies it, or supersedes it if the spec or observed state changed; a superseded plan that still changes something comes back here for approval. This list refreshes on its own until then.',
+        'If requirements or conditions change, a replacement plan may need approval.',
         groups.approved,
       )}
       {section('Recent plans', 'Applied, rejected, superseded, and expired plans.', groups.finished)}

@@ -123,7 +123,7 @@ export function StartValidationRunDialog({ open, onClose, suites, preset, onSuit
         if (mine === reviewTicket.current) setReview({ status: 'ready', change, reason: 'last-run' })
       },
       (caught: unknown) => {
-        if (mine === reviewTicket.current) setReview({ status: 'error', ...failureOf(caught, 'Could not check whether the suite changed since your last run.') })
+        if (mine === reviewTicket.current) setReview({ status: 'error', ...failureOf(caught, 'Couldn’t check for suite changes.') })
       },
     )
   }
@@ -220,7 +220,7 @@ export function StartValidationRunDialog({ open, onClose, suites, preset, onSuit
       open={open}
       onClose={onClose}
       title="Run a suite"
-      description={step === 1 ? 'Choose the assurance capability and its targets.' : 'Configure the suite and review the work before it starts.'}
+      description={step === 1 ? 'Choose a suite and its targets.' : 'Review the settings and targets before starting.'}
       size="xl"
       dismissDisabled={busy}
       footer={footer}
@@ -317,7 +317,7 @@ export function StartValidationRunDialog({ open, onClose, suites, preset, onSuit
                 disabled={busy}
               />
             )}
-            {!reviewReady && suite && !blocker && <Text color="fg.muted" fontSize="sm">Choose at least one eligible target to continue.</Text>}
+            {!reviewReady && suite && !blocker && <Text color="fg.muted" fontSize="sm">Select an eligible target to continue.</Text>}
           </Stack>
         )}
 

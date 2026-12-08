@@ -163,7 +163,7 @@ export function SoftwareDetailPage() {
         <PageHeader title="Software not found" breadcrumbs={[{ label: 'Software', href: scopedHref('/software') }, { label: 'Not found' }]} />
         <EmptyState
           title="Software not found"
-          message="This software kind is not published by the active catalog."
+          message="This software isn’t in the catalog."
           action={{ label: 'Back to Software', onClick: () => navigate(scopedHref('/software')) }}
         />
       </div>
@@ -309,7 +309,7 @@ export function SoftwareDetailPage() {
         {scopedRows.length === 0 ? (
           <EmptyState
             title={`No ${entry.label} deployments yet`}
-            message="Install this software on one or more deployed Servers to manage it here."
+            message="Install on a deployed Server to manage it here."
           />
         ) : filteredRows.length === 0 ? (
           <EmptyState
@@ -405,7 +405,7 @@ export function SoftwareDetailPage() {
           open
           onClose={() => setViewingSettings(null)}
           title={`${entry.label} settings`}
-          description={`Recorded on ${serverDisplayName(viewingSettings.server)} by its last install or reconfigure.`}
+          description={`Settings from the last install or reconfiguration on ${serverDisplayName(viewingSettings.server)}.`}
           footer={<Button variant="outline" onClick={() => setViewingSettings(null)}>Close</Button>}
         >
           <ModuleSettingsDetails schema={settingsSchema} spec={viewingSettings.assignment.spec} />
@@ -461,7 +461,7 @@ function SoftwareDeploymentActions({ row, managedByPlatformId, scopedHref, onRec
       )}
       {managedByPlatformId && (
         <Button asChild size="sm" variant="ghost">
-          <RouterLink to={scopedHref(`/platforms/${managedByPlatformId}`)} title="Its Platform manages this software on the Server">
+          <RouterLink to={scopedHref(`/platforms/${managedByPlatformId}`)} title="Managed by this Platform">
             Managed by Platform
           </RouterLink>
         </Button>

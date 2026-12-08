@@ -133,8 +133,8 @@ export function FleetUsageCharts({ selectedServerIds, onClearSelection, refreshK
   const groupOptions = kind !== 'servers' && options.status === 'ready' ? options[kind] : []
   const grafana = usage.status === 'ready' ? usage.result.grafana : null
   const idleMessage = kind === 'servers'
-    ? 'Tick Servers in the Server metrics table below to chart them together, or chart a Pool, Zone, or Platform.'
-    : `Choose a ${SCOPE_KIND_LABEL[kind].toLowerCase()} to chart its current members.`
+    ? 'Select Servers below or chart a Pool, Zone, or Platform.'
+    : `Choose a ${SCOPE_KIND_LABEL[kind]} to chart its members.`
 
   const toolbar = (
     <HStack gap="3" wrap="wrap" align="center">
@@ -168,7 +168,7 @@ export function FleetUsageCharts({ selectedServerIds, onClearSelection, refreshK
         />
       )}
       {options.status === 'error' && kind !== 'servers' && (
-        <Text fontSize="sm" color="fg.error" role="alert">{`Groupings are unavailable: ${options.message}`}</Text>
+        <Text fontSize="sm" color="fg.error" role="alert">{`Chart groups unavailable: ${options.message}`}</Text>
       )}
     </HStack>
   )
@@ -176,7 +176,7 @@ export function FleetUsageCharts({ selectedServerIds, onClearSelection, refreshK
   return (
     <UsageCharts
       title="Usage charts"
-      description="Aggregated usage over time for the chosen Servers or grouping."
+      description="Combined usage for the selected Servers or group."
       state={usage}
       descriptors={METRIC_DESCRIPTORS}
       window={window}

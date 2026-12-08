@@ -35,11 +35,11 @@ swallow's modules provide suites:
 In the Dashboard, **Validation → Suites** is a capability catalog grouped into Platform, Server, and custom script suites. Open a card for its checks, parameters, impact, budget, recent Runs, and Schedules. Deep links to an experimental suite remain readable.
 
 An experimental suite is a preview: it runs like any other, but its checks may
-change. The Dashboard hides experimental suites until you turn on **Show
-experimental suites** on the Validation → Suites page; the setting is kept in
+change. The Dashboard hides experimental suites until you turn on **Show experimental**
+on the Validation → Suites page; the setting is kept in
 your browser and is separate from the experimental features setting. Runs and
-schedules of an experimental suite are always shown. Likewise, **Hide other
-users' suites** (off by default, kept in your browser) leaves out script suites
+schedules of an experimental suite are always shown. Likewise, **Hide others’ suites**
+(off by default, kept in your browser) leaves out script suites
 other users wrote; it never hides module suites or your own.
 
 A Server without an AMD GPU, a cluster without containers or MPI turned on, and

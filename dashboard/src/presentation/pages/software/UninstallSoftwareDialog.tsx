@@ -56,7 +56,7 @@ export function UninstallSoftwareDialog({ assignment, serverLabel, onClose, onLa
       onClose={close}
       closeOnInteractOutside={!submitting}
       title={`Uninstall ${label}`}
-      description={`Remove ${label} from ${serverLabel}. The host operating system is left intact.`}
+      description={`Remove ${label} from ${serverLabel}.`}
       footer={
         <>
           <Button variant="ghost" onClick={close} disabled={submitting}>
@@ -70,13 +70,12 @@ export function UninstallSoftwareDialog({ assignment, serverLabel, onClose, onLa
     >
       <Stack gap="4">
         {error && (
-          <Alert status="error" title="The software could not be uninstalled">
+          <Alert status="error" title="Uninstall failed">
             <FailureMessage failure={error} />
           </Alert>
         )}
         <Text>
-          This starts a Workflow that removes {label} from {serverLabel} and marks its Software
-          Assignment absent.
+          The operating system stays installed. The Software Assignment will show Absent.
         </Text>
       </Stack>
     </Modal>

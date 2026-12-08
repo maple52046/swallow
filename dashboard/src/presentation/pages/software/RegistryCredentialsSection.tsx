@@ -55,7 +55,7 @@ export function RegistryCredentialsSection() {
   return (
     <SectionSurface
       title="Registry credentials"
-      description="Saved sign-ins for pulling private images from a Server's Containers tab. A pull uses the credential of the registry in its image reference; without one it is anonymous."
+      description="Save registry sign-ins to pull private images from the Containers tab."
       actions={
         <HStack gap="2">
           <Button size="sm" colorPalette="brand" onClick={() => setDialog({ kind: 'create' })}>
@@ -76,7 +76,7 @@ export function RegistryCredentialsSection() {
           items.length === 0 ? (
             <EmptyState
               title="No registry credentials"
-              message="Pulls are anonymous. Add a credential to pull private images from a registry."
+              message="Add a credential to pull private images."
               icon={<KeyRound />}
             />
           ) : (
@@ -150,8 +150,8 @@ export function RegistryCredentialsSection() {
         }}
       >
         <Text>
-          Pulls from <strong className="mono">{dialog?.kind === 'delete' ? dialog.credential.registry : ''}</strong> become
-          anonymous, so private images there can no longer be pulled. Images already on hosts are not affected.
+          You won’t be able to pull private images from <strong className="mono">{dialog?.kind === 'delete' ? dialog.credential.registry : ''}</strong>.
+          Images already on Servers stay.
         </Text>
       </ConfirmDialog>
     </SectionSurface>
@@ -208,7 +208,7 @@ function RegistryCredentialDialog({
       onClose={() => !submitting && onClose()}
       closeOnInteractOutside={!submitting}
       title={replacing ? `Replace credential for ${credential.registry}` : 'Add registry credential'}
-      description="The password is stored encrypted and is never shown again. A registry access token works in place of a password."
+      description="Saved passwords and tokens aren’t shown again."
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -226,7 +226,7 @@ function RegistryCredentialDialog({
     >
       <Stack gap="4">
         {error && (
-          <Alert status="error" title="The credential could not be saved">
+          <Alert status="error" title="Credential not saved">
             <FailureMessage failure={error} />
           </Alert>
         )}
@@ -244,18 +244,18 @@ function RegistryCredentialDialog({
           />
           <Field.HelperText>
             {replacing ? (
-              'The registry of a credential cannot change; delete it and add a new one instead.'
+              'To change registries, delete this credential and add another.'
             ) : storedRegistry === '' ? (
-              'Host with an optional port, as it appears in image references. Use docker.io for Docker Hub.'
+              'Enter the registry host and optional port; use docker.io for Docker Hub.'
             ) : storedRegistry === DOCKER_HUB_REGISTRY ? (
               <>
-                Saved as <span className="mono">docker.io</span> (Docker Hub): used for images without a registry host, such as{' '}
+                <span className="mono">docker.io</span> (Docker Hub) matches images like{' '}
                 <span className="mono">team/app</span> or <span className="mono">nginx</span>.
               </>
             ) : (
               <>
-                Saved as <span className="mono">{storedRegistry}</span>: used only for images named{' '}
-                <span className="mono">{storedRegistry}/…</span>. Use docker.io for Docker Hub.
+                <span className="mono">{storedRegistry}</span> matches only{' '}
+                <span className="mono">{storedRegistry}/…</span> images.
               </>
             )}
           </Field.HelperText>

@@ -8,7 +8,7 @@ Managed Software 會在已 deployed 的 Server 安裝或移除一個 host-level 
 ## Supported software
 
 - **Docker CE：** 從 configured package source 安裝 Docker runtime。
-  **Enable the Docker Engine API** 選項（預設開啟）讓 swallow 能從 Server 的
+  **Enable Docker Engine API** 選項（預設開啟）讓 swallow 能從 Server 的
   **Containers** tab 管理該 host 的 Docker；見下文。
 - **Podman：** 安裝 request 選擇的 Podman variant。
 - **NFS：** 依 required storage settings 安裝 server 或 client role。

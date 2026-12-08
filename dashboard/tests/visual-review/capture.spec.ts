@@ -404,7 +404,7 @@ test.describe('dashboard visual review', () => {
       }
       // The catalog with its experimental suite shown: the switch on, and the suite's Experimental mark.
       if (visualCase.name === 'validation-suites') {
-        await page.getByRole('checkbox', { name: /Show experimental suites/ }).locator('..').click()
+        await page.getByRole('checkbox', { name: /Show experimental/ }).locator('..').click()
         await expect(page.locator(':text-is("Experimental"):visible').first()).toBeVisible()
         await capture(page, testInfo, `${visualCase.name}-experimental`)
         // The script suite editor, with its sudo switch and the who-can-start choice.
@@ -436,6 +436,16 @@ test.describe('dashboard visual review', () => {
         // A full-page capture taken scrolled down would draw the sticky shell mid-page.
         await page.evaluate(() => window.scrollTo(0, 0))
         await capture(page, testInfo, `${visualCase.name}-result`)
+      }
+      if (visualCase.name === 'software-docker-detail') {
+        await page.getByRole('link', { name: 'Settings', exact: true }).click()
+        await expect(page.getByText('Save registry sign-ins to pull private images from the Containers tab.')).toBeVisible()
+        await expect(page.locator('.console-page')).toHaveCSS('opacity', '1')
+        await capture(page, testInfo, 'software-docker-settings')
+        await page.getByRole('button', { name: 'Add credential' }).click()
+        const dialog = page.getByRole('dialog', { name: 'Add registry credential' })
+        await expect(dialog.getByText('Saved passwords and tokens aren’t shown again.')).toBeVisible()
+        await capture(page, testInfo, 'software-docker-registry-credential', false)
       }
       // The 1440 baseline scrolls the table horizontally, so the desktop runs also capture it at a
       // wide viewport where every column, Health and Actions included, is in view.
@@ -2070,7 +2080,7 @@ test.describe('Software installation flow visual review', () => {
     await page.getByRole('button', { name: 'Take action' }).click()
     await page.getByRole('menuitem', { name: /Install software/ }).click()
     const dialog = page.getByRole('dialog', { name: 'Install software' })
-    await expect(dialog.getByText('Choose and configure software for compute-node-005.')).toBeVisible()
+    await expect(dialog.getByText('Target: compute-node-005')).toBeVisible()
     await prepareCapture(page, appearance)
     if (testInfo.project.name.startsWith('mobile-')) await expectNoHorizontalOverflow(page)
     await capture(page, testInfo, 'software-server-dialog', false)

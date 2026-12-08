@@ -147,15 +147,15 @@ export function SoftwarePage() {
     <div className="console-page sw-software-catalog-page">
       <PageHeader
         title="Software"
-        subtitle="Discover and manage host-level software that Swallow can install on deployed Servers."
+        subtitle="Install and manage software on deployed Servers."
       />
 
       {footprintState.status === 'error' && (
-        <Alert status="warning" title="Deployment context is temporarily unavailable">
+        <Alert status="warning" title="Deployment counts unavailable">
           <HStack justify="space-between" gap="3" align="flex-start" wrap="wrap">
             <Text>
               <FailureMessage
-                failure={{ ...footprintState, message: `${footprintState.message} The installable software catalog is still available.` }}
+                failure={{ ...footprintState, message: `${footprintState.message} You can still browse software.` }}
               />
             </Text>
             <Button size="xs" variant="outline" onClick={() => void refreshFootprint(false)}>Retry</Button>
@@ -166,7 +166,7 @@ export function SoftwarePage() {
       {catalogState.status === 'loading' && <LoadingState rows={3} />}
       {catalogState.status === 'error' && <ErrorState message={catalogState.message} requestId={catalogState.requestId} onRetry={() => void loadCatalog()} />}
       {catalogState.status === 'ready' && catalogState.catalog.length === 0 && (
-        <ErrorState message="The active installation does not publish any Managed Software." onRetry={() => void loadCatalog()} />
+        <ErrorState message="No Managed Software available." onRetry={() => void loadCatalog()} />
       )}
       {catalogState.status === 'ready' && catalogState.catalog.length > 0 && (
         <Stack gap="10">

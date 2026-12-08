@@ -199,8 +199,8 @@ export function platformUninstallAvailability(
 }
 
 function targetProtectionReason(protection: PlatformTargetProtection): string | undefined {
-  if (protection.status === 'checking') return 'Checking target protection.'
-  if (protection.status === 'error') return 'Target protection could not be checked. Refresh and try again.'
+  if (protection.status === 'checking') return 'Checking Server locks'
+  if (protection.status === 'error') return 'Couldn’t check Server locks. Refresh and retry.'
   const names = protection.lockedNames
   if (names.length === 0) return undefined
   if (names.length === 1) return `Server “${names[0]}” is locked. Unlock it before changing hosts.`

@@ -101,7 +101,7 @@ export function UserSuiteDialog({ open, onClose, suite, onSaved, onReload }: Use
       open={open}
       onClose={onClose}
       title={suite ? `Edit ${suite.name}` : 'New script suite'}
-      description="The script runs on each target Server as the account of the User who starts the run; exit code 0 passes, any other code fails."
+      description="The script passes with exit code 0 and fails with any other code."
       size="xl"
       dismissDisabled={busy}
       onSubmit={(event) => {
@@ -112,16 +112,15 @@ export function UserSuiteDialog({ open, onClose, suite, onSaved, onReload }: Use
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
           {stale
-            ? <Button colorPalette="brand" onClick={reload}>Reload the suite</Button>
+            ? <Button colorPalette="brand" onClick={reload}>Reload suite</Button>
             : <Button type="submit" colorPalette="brand" loading={busy} disabled={!ready}>{suite ? 'Save revision' : 'Create suite'}</Button>}
         </>
       }
     >
       <Stack gap="4">
         {stale && (
-          <Alert status="warning" title="The suite changed since you opened it">
-            A newer revision than revision {suite?.revision} was saved, or the suite was retired, while this editor was open. Your
-            change was not saved and nothing was overwritten. Reload the suite to see where it is now, then edit that.
+          <Alert status="warning" title="Suite changed">
+            Your edits weren’t saved. Reload the suite before editing again.
             {stale.requestId ? ` Request ID: ${stale.requestId}` : ''}
           </Alert>
         )}
@@ -146,14 +145,13 @@ export function UserSuiteDialog({ open, onClose, suite, onSaved, onReload }: Use
             disabled={busy}
           />
           {scriptValid ? (
-            <Field.HelperText>Starts with an interpreter line such as #!/bin/bash; without one it runs under /bin/sh. The last 8 KiB of its output is kept as evidence.</Field.HelperText>
+            <Field.HelperText>Defaults to /bin/sh unless specified (e.g. #!/bin/bash); only the last 8 KiB of output is saved.</Field.HelperText>
           ) : (
             <Field.ErrorText>{script.trim() === '' ? 'Enter the script to run.' : 'The script is larger than 64 KiB.'}</Field.ErrorText>
           )}
         </Field.Root>
-        <Alert status="warning" title="Do not put secrets in the script, and expect its output to be read">
-          Every User reads the script as written. Its output becomes the run’s evidence, which everyone who can read the run
-          reads.
+        <Alert status="warning" title="Keep secrets out">
+          All users can read the script. Anyone who can view the run can read its saved output.
         </Alert>
         <Field.Root>
           <Switch.Root checked={sudo} onCheckedChange={(details) => setSudo(details.checked === true)} disabled={busy}>
@@ -174,13 +172,13 @@ export function UserSuiteDialog({ open, onClose, suite, onSaved, onReload }: Use
               value: level, label: STARTER_LEVEL_COPY[level].label, description: STARTER_LEVEL_COPY[level].description,
             }))}
           />
-          <Text fontSize="sm" color="fg.muted">The script runs on each target as the account of whoever starts it, with that User’s rights there.</Text>
+          <Text fontSize="sm" color="fg.muted">The script runs as the starter on each Server.</Text>
         </Stack>
         <Field.Root invalid={!timeoutValid}>
           <Field.Label htmlFor="user-suite-timeout">Timeout (seconds)</Field.Label>
           <Input id="user-suite-timeout" type="number" min={1} max={MAX_TIMEOUT_SECONDS} value={timeoutText} onChange={(event) => setTimeoutText(event.target.value)} disabled={busy} />
           {timeoutValid
-            ? <Field.HelperText>A run past it is stopped and its verdict is an error.</Field.HelperText>
+            ? <Field.HelperText>Runs exceeding the timeout stop with an Error verdict.</Field.HelperText>
             : <Field.ErrorText>Enter whole seconds from 1 to {MAX_TIMEOUT_SECONDS}.</Field.ErrorText>}
         </Field.Root>
         <Field.Root>

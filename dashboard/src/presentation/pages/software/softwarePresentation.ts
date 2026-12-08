@@ -9,13 +9,13 @@ import type { SoftwareAssignmentState, SoftwareKind } from '@/domain/software/ty
 export function softwareInstallBlockerReason(blocker: SoftwareInstallBlocker): string {
   switch (blocker) {
     case 'absent':
-      return 'The provisioner no longer reports this Server.'
+      return 'This Server is absent.'
     case 'not_deployed':
       return 'Install an operating system on this Server first.'
     case 'deployment_running':
       return 'Wait for the OS deployment to finish.'
     case 'deployment_unsuccessful':
-      return 'The last OS deployment did not succeed. Retry or redeploy it first.'
+      return 'OS deployment failed. Retry or redeploy first.'
   }
 }
 
