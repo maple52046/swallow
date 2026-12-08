@@ -328,9 +328,9 @@ test.describe('user interactions', () => {
     await expect(table.getByRole('columnheader', { name: 'MAC address' })).toHaveCount(0)
 
     const firstRow = table.getByRole('row').filter({ hasText: 'gpu-node-01' }).first()
-    await expect(firstRow.getByRole('group', { name: 'CPU: AMD, 64 cores' }).locator('.sw-server-hardware-value > span')).toHaveText(['AMD', '64 cores'])
-    await expect(firstRow.getByRole('group', { name: 'RAM: 512 GiB' }).locator('.sw-server-hardware-value > span')).toHaveText(['512 GiB'])
-    await expect(firstRow.getByRole('group', { name: 'GPU: AMD, 8 GPUs' }).locator('.sw-server-hardware-value > span')).toHaveText(['AMD', '8 GPUs'])
+    await expect(firstRow.getByRole('group', { name: 'CPU: AMD, 64 cores' }).locator('.sw-server-hardware-value > span')).toHaveText(['64 cores', 'AMD'])
+    await expect(firstRow.getByRole('group', { name: 'RAM: 512 GiB' }).locator('.sw-server-hardware-value > span')).toHaveText(['512 GiB', 'RAM'])
+    await expect(firstRow.getByRole('group', { name: 'GPU: AMD, 8 GPUs' }).locator('.sw-server-hardware-value > span')).toHaveText(['8 GPUs', 'AMD'])
     await expect(firstRow.getByText('rack-a', { exact: true })).toBeVisible()
     // The Pool column is the swallow Pool; the provisioner's resource pool stays in the details.
     await expect(firstRow.locator('.sw-server-col--pool')).toHaveText('N/A', { useInnerText: true })

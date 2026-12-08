@@ -63,12 +63,16 @@ function DeploymentImageValue({ tooltip, children }: { tooltip: string; children
 /**
  * Compact Deployment presentation for Server inventory rows and cards.
  *
- * The lifecycle state is always visible tone-aware text, so installed
+ * One line: the lifecycle state is a boxed label in the Network column's classifier style, tinted
+ * by its tone while its text carries the meaning, so installed
  * images no longer make a deployed Server look structurally unrelated to Ready, Failed, or
- * in-progress Servers. Installed image names and running time occupy the secondary line; the
- * caller may inject the Server-specific contextual action into the secondary hierarchy without
- * duplicating lifecycle resolution. RAM deployment and power remain part of Server identity on
- * these inventory surfaces and are intentionally not repeated here.
+ * in-progress Servers. The badge has no tooltip; why a deployment failed or what is running is one
+ * step away through the injected action. After the badge comes the installed image name, or the
+ * running time and the contextual action. In the table a long image name truncates; its tooltip
+ * carries the full name and nothing else, and inventory rows also show it in their details. The
+ * caller may inject the Server-specific contextual action without duplicating lifecycle
+ * resolution. RAM deployment and power remain part of Server identity on these inventory surfaces
+ * and are intentionally not repeated here.
  */
 export function DeploymentSummary({
   axis,
@@ -81,22 +85,21 @@ export function DeploymentSummary({
 }) {
   const phase = resolveDeploymentPhase(axis, provider)
   const imageName = phase.installed?.imageName.trim() || ''
-  const tooltip = phase.label === 'Deployed'
-    ? 'An operating system is deployed on this Server.'
-    : phase.tooltip
   const elapsed = !imageName && phase.inProgress && phase.since
     ? <ElapsedTime since={phase.since.at} description={phase.since.description} />
     : null
   return (
     <Box as="span" className="sw-deployment-summary">
-      <Tooltip content={tooltip}>
-        <Box as="span" className="sw-deployment-summary__state" color={`${phase.color}.fg`}>
-          <Box as="span">{phase.label}</Box>
-          {phase.inProgress && <InProgressSpinner />}
-        </Box>
-      </Tooltip>
+      <Box
+        as="span"
+        className="sw-inventory-classifier sw-deployment-summary__state"
+        data-tone={phase.color}
+      >
+        {phase.label}
+        {phase.inProgress && <InProgressSpinner />}
+      </Box>
       {imageName && (
-        <Tooltip content={`${imageName} · ${tooltip}`}>
+        <Tooltip content={imageName}>
           <Box as="span" className="sw-deployment-summary__image">{imageName}</Box>
         </Tooltip>
       )}

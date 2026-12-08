@@ -437,8 +437,8 @@ test.describe('dashboard visual review', () => {
         await page.evaluate(() => window.scrollTo(0, 0))
         await capture(page, testInfo, `${visualCase.name}-result`)
       }
-      // The Health column appears only when the table has room (87rem), which the 1440 baseline does
-      // not give it, so the desktop runs also capture the table at a wide viewport with its badges.
+      // The 1440 baseline scrolls the table horizontally, so the desktop runs also capture it at a
+      // wide viewport where every column, Health and Actions included, is in view.
       if (visualCase.name === 'servers' && testInfo.project.name.startsWith('desktop-')) {
         await page.setViewportSize({ width: 1800, height: 900 })
         const table = page.getByRole('table', { name: 'Servers' })

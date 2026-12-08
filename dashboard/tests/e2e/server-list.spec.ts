@@ -66,7 +66,7 @@ test('fleet overview, discovery search, quick lenses, and contextual actions sta
   await expect(workflowAction).toHaveAttribute('href', '/workflows/op-running?site=site-a')
   // A swallow deployment that needs review opens its Workflow, which holds the failed Step.
   await expect(reviewAction).toHaveAttribute('href', '/workflows/op-deploy-failed?site=site-a')
-  // The contextual step is a frameless icon-and-text link on Deployment's secondary line.
+  // The contextual step is a frameless icon-and-text link on the Deployment line, after the state badge.
   const contextActions = [[deployAction, 'Deploy OS'], [workflowAction, 'View workflow'], [reviewAction, 'View workflow']] as const
   for (const [action, label] of contextActions) {
     await expect(action).toHaveText(label)
@@ -82,9 +82,15 @@ test('fleet overview, discovery search, quick lenses, and contextual actions sta
   const deploymentActionPlacement = await deployAction.evaluate((link) => {
     const state = link.closest('.sw-deployment-summary')?.querySelector('.sw-deployment-summary__state')
     if (!(state instanceof HTMLElement)) throw new Error('Deployment state is missing')
-    return { stateTop: state.getBoundingClientRect().top, actionTop: link.getBoundingClientRect().top }
+    const stateBox = state.getBoundingClientRect()
+    const actionBox = link.getBoundingClientRect()
+    return {
+      centerDelta: Math.abs((stateBox.top + stateBox.height / 2) - (actionBox.top + actionBox.height / 2)),
+      actionAfterState: actionBox.left >= stateBox.right,
+    }
   })
-  expect(deploymentActionPlacement.actionTop).toBeGreaterThan(deploymentActionPlacement.stateTop)
+  expect(deploymentActionPlacement.centerDelta).toBeLessThanOrEqual(2)
+  expect(deploymentActionPlacement.actionAfterState).toBe(true)
   await deployAction.focus()
   await expect(deployAction).toBeFocused()
   await expect(page.getByRole('tooltip')).toHaveText('Deploy OS')
@@ -298,7 +304,7 @@ test('hardware facets, deterministic grouping, sorting, and URL fallback are sha
   await expect(table.getByText('gpu-node-01', { exact: true })).toHaveCount(0)
   const mixedGpuRow = table.getByRole('row').filter({ hasText: 'gpu-node-03' })
   const mixedGpuSummary = mixedGpuRow.locator('.sw-server-hardware-gpu')
-  await expect(mixedGpuSummary.locator('.sw-server-hardware-value > span')).toHaveText(['AMD + NVIDIA', '12 GPUs'])
+  await expect(mixedGpuSummary.locator('.sw-server-hardware-value > span')).toHaveText(['12 GPUs', 'AMD + NVIDIA'])
   await mixedGpuSummary.hover()
   await expect(page.getByRole('tooltip')).toHaveText('8 × AMD MI300X + 4 × NVIDIA H100')
 
@@ -374,9 +380,9 @@ test('hardware summary shows icon facts for reported capacity and excludes displ
   expect(await computeRow.locator('.sw-server-hardware-entry').evaluateAll((entries) => (
     entries.map((entry) => entry.getAttribute('aria-label'))
   ))).toEqual(['CPU: AMD, 64 cores', 'RAM: 512 GiB', 'GPU: AMD, 8 GPUs'])
-  await expect(computeCPU.locator('.sw-server-hardware-value > span')).toHaveText(['AMD', '64 cores'])
-  await expect(computeRAM.locator('.sw-server-hardware-value > span')).toHaveText(['512 GiB'])
-  await expect(computeGPU.locator('.sw-server-hardware-value > span')).toHaveText(['AMD', '8 GPUs'])
+  await expect(computeCPU.locator('.sw-server-hardware-value > span')).toHaveText(['64 cores', 'AMD'])
+  await expect(computeRAM.locator('.sw-server-hardware-value > span')).toHaveText(['512 GiB', 'RAM'])
+  await expect(computeGPU.locator('.sw-server-hardware-value > span')).toHaveText(['8 GPUs', 'AMD'])
   for (const entry of [computeCPU, computeRAM, computeGPU]) {
     await expect(entry.locator('svg')).toHaveCount(1)
     await expect(entry.locator('svg')).toHaveAttribute('aria-hidden', 'true')
@@ -433,7 +439,7 @@ test('generic compute names retain exact tooltip detail while display-only inven
   const genericCompute = table.getByRole('row').filter({ hasText: 'gpu-node-01' }).first()
   const genericSummary = genericCompute.locator('.sw-server-hardware-gpu')
   // The PCI vendor name shortens to its brand; the tooltip keeps the provider's full text.
-  await expect(genericSummary.locator('.sw-server-hardware-value > span')).toHaveText(['AMD', '8 GPUs'])
+  await expect(genericSummary.locator('.sw-server-hardware-value > span')).toHaveText(['8 GPUs', 'AMD'])
   await genericSummary.focus()
   await expect(page.getByRole('tooltip', { name: '8 × Advanced Micro Devices, Inc. [AMD/ATI] AMD GPU', exact: true })).toBeVisible()
 
@@ -709,9 +715,9 @@ test('mobile cards preserve operational and hardware facts without horizontal ov
   await expect(page.getByRole('article').filter({ hasText: 'gpu-node-03' }).getByTestId('server-sync-badge')).toHaveText('Drift detected')
 
   const card = page.getByRole('article').filter({ hasText: 'gpu-node-01' })
-  await expect(card.getByRole('group', { name: 'CPU: AMD, 64 cores' }).locator('.sw-server-hardware-value > span')).toHaveText(['AMD', '64 cores'])
-  await expect(card.getByRole('group', { name: 'RAM: 512 GiB' }).locator('.sw-server-hardware-value > span')).toHaveText(['512 GiB'])
-  await expect(card.getByRole('group', { name: 'GPU: AMD, 8 GPUs' }).locator('.sw-server-hardware-value > span')).toHaveText(['AMD', '8 GPUs'])
+  await expect(card.getByRole('group', { name: 'CPU: AMD, 64 cores' }).locator('.sw-server-hardware-value > span')).toHaveText(['64 cores', 'AMD'])
+  await expect(card.getByRole('group', { name: 'RAM: 512 GiB' }).locator('.sw-server-hardware-value > span')).toHaveText(['512 GiB', 'RAM'])
+  await expect(card.getByRole('group', { name: 'GPU: AMD, 8 GPUs' }).locator('.sw-server-hardware-value > span')).toHaveText(['8 GPUs', 'AMD'])
   await expect(card.locator('.sw-server-hardware-entry')).toHaveCount(3)
   await expect(card.getByText('Zone', { exact: true })).toBeVisible()
   await expect(card.getByText('rack-a', { exact: true }).first()).toBeVisible()
@@ -770,19 +776,24 @@ test('13-inch layout prioritizes core columns and reveals context when space per
   await expect(table.getByRole('columnheader', { name: 'Placement', exact: true })).toHaveCount(0)
   const serverHeader = table.getByRole('columnheader', { name: 'Server', exact: true })
   expect(await serverHeader.evaluate((header) => header.nextElementSibling?.textContent?.trim())).toBe('Network')
-  const serverColumnWidth = await serverHeader.evaluate((header) => header.getBoundingClientRect().width)
-  expect(serverColumnWidth).toBeGreaterThanOrEqual(223)
-  expect(serverColumnWidth).toBeLessThanOrEqual(225)
   await expect(table.getByRole('columnheader', { name: 'Signals', exact: true })).toHaveCount(0)
-  await expect(table.getByRole('columnheader', { name: 'Health', exact: true })).toBeHidden()
+  await expect(table.getByRole('columnheader', { name: 'Health', exact: true })).toBeVisible()
   await expect(table.getByRole('columnheader', { name: 'Platform', exact: true })).toHaveCount(0)
-  const [deploymentWidth, hardwareWidth] = await Promise.all([
-    table.getByRole('columnheader', { name: 'Deployment', exact: true }).evaluate((header) => header.getBoundingClientRect().width),
-    table.getByRole('columnheader', { name: 'Hardware', exact: true }).evaluate((header) => header.getBoundingClientRect().width),
-  ])
-  expect(Math.abs(deploymentWidth - hardwareWidth)).toBeLessThanOrEqual(1)
+  // Server and Deployment split the width the fixed columns leave, never below their 14rem minimum.
+  const [serverColumnWidth, deploymentWidth, networkWidth] = await Promise.all(['Server', 'Deployment', 'Network'].map((name) => (
+    table.getByRole('columnheader', { name, exact: true }).evaluate((header) => header.getBoundingClientRect().width)
+  )))
+  expect(Math.abs(serverColumnWidth - deploymentWidth)).toBeLessThanOrEqual(1)
+  expect(serverColumnWidth).toBeGreaterThanOrEqual(223)
+  expect(Math.abs(networkWidth - 220)).toBeLessThanOrEqual(1)
 
   const providerFailed = table.getByRole('row').filter({ hasText: 'gpu-node-01' }).first()
+  // The CPU, RAM, and GPU slots sit side by side on one line, the missing GPU slot included.
+  const hardwareSlotTops = await providerFailed.locator('.sw-server-hardware-slot')
+    .evaluateAll((slots) => slots.map((slot) => Math.round(slot.getBoundingClientRect().top)))
+  expect(hardwareSlotTops).toHaveLength(3)
+  expect(new Set(hardwareSlotTops).size).toBe(1)
+  await expect(providerFailed.getByRole('group', { name: 'GPU not reported' })).toHaveText('—GPU')
   const detailsButton = providerFailed.getByRole('button', { name: 'Show details for gpu-node-01' })
   const detailsHeader = table.getByRole('columnheader', { name: 'Row details' })
   await expect(detailsHeader).toBeVisible()
@@ -909,8 +920,7 @@ test('13-inch layout prioritizes core columns and reveals context when space per
   expect(imageOverflow.scrollWidth).toBeGreaterThan(imageOverflow.clientWidth)
   await deployedImage.scrollIntoViewIfNeeded()
   await deployedImage.hover()
-  await expect(page.getByRole('tooltip')).toContainText('Ubuntu 24.04 LTS ROCm Enterprise Accelerator Image')
-  await expect(page.getByRole('tooltip')).toContainText('An operating system is deployed on this Server.')
+  await expect(page.getByRole('tooltip')).toHaveText('Ubuntu 24.04 LTS ROCm Enterprise Accelerator Image')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   await page.setViewportSize({ width: 1800, height: 900 })
