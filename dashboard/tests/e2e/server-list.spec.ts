@@ -402,7 +402,10 @@ test('hardware summary shows icon facts for reported capacity and excludes displ
   await expect(cpuOnlyRow.getByRole('group', { name: /^GPU:/ })).toHaveCount(0)
   await expect(cpuOnlyRow.getByRole('group', { name: 'CPU: AMD, 64 cores' })).toBeVisible()
   await expect(cpuOnlyRow.getByRole('group', { name: 'RAM: 512 GiB' })).toBeVisible()
-  await expect(computeRow.locator('.sw-server-network-label')).toHaveText(['IP', 'MAC'])
+  // The IP address leads and the MAC address follows; the labels are for assistive technology only.
+  await expect(computeRow.locator('.sw-server-network-primary .mono')).toHaveText(/^\d+\.\d+\.\d+\.\d+$/)
+  await expect(computeRow.locator('.sw-server-network-secondary .mono')).toHaveText(/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)
+  await expect(computeRow.locator('.sw-server-network-identity')).toContainText('IP address')
   await expect(computeRow.locator('.sw-server-hardware-icon').first()).toHaveCSS('width', '24px')
   const rowBox = await computeRow.boundingBox()
   expect(rowBox).not.toBeNull()
@@ -785,7 +788,7 @@ test('13-inch layout prioritizes core columns and reveals context when space per
   )))
   expect(Math.abs(serverColumnWidth - deploymentWidth)).toBeLessThanOrEqual(1)
   expect(serverColumnWidth).toBeGreaterThanOrEqual(223)
-  expect(Math.abs(networkWidth - 220)).toBeLessThanOrEqual(1)
+  expect(Math.abs(networkWidth - 172)).toBeLessThanOrEqual(1)
 
   const providerFailed = table.getByRole('row').filter({ hasText: 'gpu-node-01' }).first()
   // The CPU, RAM, and GPU slots sit side by side on one line, the missing GPU slot included.

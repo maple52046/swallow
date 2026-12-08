@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Badge, Box, Button, Flex, Heading, HStack, IconButton, Popover, Portal, Table, Text } from '@chakra-ui/react'
+import { Badge, Box, Button, Flex, Heading, HStack, IconButton, Popover, Portal, Table, Text, VisuallyHidden } from '@chakra-ui/react'
 import {
   ArrowUpRight,
   ChevronDown,
@@ -1581,26 +1581,44 @@ function ServerSyncBadge({ server }: { server: Server }) {
   )
 }
 
-/** High-value network identifiers kept together so they scan as one fact. */
+/**
+ * The Server's primary IP address above its primary MAC address, the one a user reads most often
+ * first. A Server without an address yet (just enrolled, or not deployed) moves its MAC address to
+ * the first line and says so on the second. The two formats tell themselves apart, so the visible
+ * IP and MAC labels are kept for assistive technology only. In the inventory table a value's copy
+ * button appears on row hover or keyboard focus (`src/index.css`); it stays in the tab order, and
+ * cards always show it.
+ */
 function ServerNetworkIdentity({ server }: { server: Server }) {
   const primaryAddress = serverPrimaryAddress(server)
   const primaryMac = server.status.hardware.macAddresses[0]
+  if (!primaryAddress && !primaryMac) {
+    return <span className="sw-server-network-identity sw-server-network-empty">Not reported</span>
+  }
+  const mac = primaryMac && (
+    <span className="sw-server-network-value">
+      <VisuallyHidden>MAC address </VisuallyHidden>
+      <span className="mono">{primaryMac}</span>
+      <CopyButton value={primaryMac} label="Copy MAC address" />
+    </span>
+  )
   return (
     <div className="sw-server-network-identity">
-      <div>
-        <span className="sw-server-network-label">IP</span>
-        <span className="sw-server-network-value">
-          <span className="mono">{textOrDash(primaryAddress)}</span>
-          {primaryAddress && <CopyButton value={primaryAddress} label="Copy IP address" />}
-        </span>
-      </div>
-      <div>
-        <span className="sw-server-network-label">MAC</span>
-        <span className="sw-server-network-value">
-          <span className="mono">{textOrDash(primaryMac)}</span>
-          {primaryMac && <CopyButton value={primaryMac} label="Copy MAC address" />}
-        </span>
-      </div>
+      {primaryAddress ? (
+        <>
+          <span className="sw-server-network-value sw-server-network-primary">
+            <VisuallyHidden>IP address </VisuallyHidden>
+            <span className="mono">{primaryAddress}</span>
+            <CopyButton value={primaryAddress} label="Copy IP address" />
+          </span>
+          {mac && <span className="sw-server-network-secondary">{mac}</span>}
+        </>
+      ) : (
+        <>
+          <span className="sw-server-network-primary">{mac}</span>
+          <span className="sw-server-network-secondary sw-server-network-note">No IP address</span>
+        </>
+      )}
     </div>
   )
 }
