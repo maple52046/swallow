@@ -195,7 +195,7 @@ test('deployment-test activity drives View, Review, Test, and Deploy actions wit
   await expect(tags.locator('.sw-resource-tag').first()).toHaveCSS('border-radius', '4px')
   await expect(governedTitle.locator('.sw-os-image-os-family')).toHaveCSS('border-radius', '0px')
   await governed.getByRole('button', { name: 'More actions for GPU baseline' }).click()
-  await page.getByRole('menuitem', { name: 'Edit image settings' }).click()
+  await page.getByRole('menuitem', { name: 'Edit image' }).click()
   await expect(page.getByRole('heading', { name: 'Edit OS image' })).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).click()
   await governedTitle.getByRole('button', { name: 'Show details for GPU baseline' }).click()
@@ -234,8 +234,8 @@ test('deployment-test activity drives View, Review, Test, and Deploy actions wit
   await testAction.click()
   await expect(page.getByRole('heading', { name: 'Test image deployment' })).toBeVisible()
   await expect(page.getByRole('radio', { name: /Disk deploy/ })).toBeChecked()
-  await expect(page.getByText(/only checks the selected deploy mode and SSH access/i)).toBeVisible()
-  await expect(page.getByText(/does not certify platform compatibility/i)).toBeVisible()
+  await expect(page.getByText(/on a ready Server and check SSH login/)).toBeVisible()
+  await expect(page.getByText(/does not certify Platform compatibility or security/)).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).click()
 
   await expect(untestedTitle.getByText('custom', { exact: true })).toBeVisible()
@@ -249,7 +249,7 @@ test('deployment-test activity drives View, Review, Test, and Deploy actions wit
   await deployAction.click()
   const deployDialog = page.getByRole('dialog', { name: 'Deploy OS' })
   await expect(page).toHaveURL('/provisioning/images')
-  await expect(deployDialog).toContainText('The image is fixed from the catalog.')
+  await expect(deployDialog).toContainText('Selected OS Image: Ubuntu 22.04 LTS')
   await expect(
     deployDialog
       .getByRole('navigation', { name: 'Deployment progress' })

@@ -45,14 +45,14 @@ type LoadMode = 'replace' | 'refresh'
 function deleteBlockedReason(iso: BootISO): string {
   if (iso.inUseBy === 0) return ''
   const servers = iso.inUseBy === 1 ? '1 Server' : `${iso.inUseBy} Servers`
-  return `${servers} use it as Boot Media. Disable Boot Media on them or switch them to another ISO first.`
+  return `In use by ${servers}. Switch ISOs or disable Boot Media first.`
 }
 
 /** What a rebuild changes for the Servers using an ISO, in words for the confirmation. */
 function rebuildConsequence(iso: BootISO): string {
   if (iso.inUseBy === 0) return 'No Server uses it now.'
   const servers = iso.inUseBy === 1 ? '1 Server uses' : `${iso.inUseBy} Servers use`
-  return `${servers} it as Boot Media and will boot the new script from their next boot, including deployments and inspections already started.`
+  return `${servers} it. The next boot uses the replacement, even for deployments and inspections already underway.`
 }
 
 /** "In use by" in words; never a bare number, so 0 reads as unused rather than missing. */
@@ -162,15 +162,15 @@ export function BootISOsPage() {
     setRebuildBusy(true)
     try {
       const iso = await provisioning.rebuildBootISO(rebuilding.id)
-      showToast({ tone: 'success', title: `Boot ISO ${iso.name} rebuilt`, description: 'Its URL is unchanged; Servers using it boot the new script next time.' })
+      showToast({ tone: 'success', title: `Boot ISO ${iso.name} rebuilt`, description: 'Servers use the replacement on their next boot.' })
       setRebuilding(null)
       await load('refresh')
     } catch (error) {
       const failure = failureOf(error, 'Unknown error')
       showToast({
         tone: 'error',
-        title: 'Could not rebuild the Boot ISO',
-        description: failureText({ ...failure, message: `${failure.message} The previous ISO is still served.` }),
+        title: 'Could not rebuild Boot ISO',
+        description: failureText({ ...failure, message: `${failure.message} The previous ISO is unchanged.` }),
       })
     } finally {
       setRebuildBusy(false)
@@ -183,9 +183,9 @@ export function BootISOsPage() {
   const builderReason = ready && !ready.catalog.builder.available ? ready.catalog.builder.reason ?? 'This installation cannot build Boot ISOs.' : ''
   const noProvisioner = ready !== null && ready.integrations.length === 0
   const buildDisabledReason = builderReason
-    ? 'This installation cannot build Boot ISOs; see the notice below.'
+    ? 'Boot ISO builder unavailable'
     : noProvisioner
-      ? 'This Site has no provisioner integration to build an ISO for.'
+      ? 'Add a Provisioner Integration first'
       : ''
 
   return (
@@ -226,7 +226,7 @@ export function BootISOsPage() {
                 Boot media
               </Heading>
               <Text color="fg.muted" fontSize="sm">
-                {ready ? `${ready.catalog.items.length} configured` : 'Loading configured media'}
+                {ready ? `${ready.catalog.items.length} configured` : 'Loading Boot ISOs…'}
               </Text>
             </Stack>
             {ready && (
@@ -238,12 +238,12 @@ export function BootISOsPage() {
 
           {ready?.refreshError && (
             <Alert status="warning" title="Could not refresh Boot ISOs">
-              The last successful setup is still shown. {ready.refreshError}
+              Showing the previous list. {ready.refreshError}
             </Alert>
           )}
           {builderReason && (
             <Alert status="warning" title="Boot ISO builder unavailable">
-              {builderReason} Existing ISO files remain available when they have a served URL.
+              {builderReason} Existing downloads are unaffected.
             </Alert>
           )}
 
@@ -256,8 +256,8 @@ export function BootISOsPage() {
                 title="No Boot ISO configured"
                 message={
                   noProvisioner
-                    ? 'This Site has no provisioner Integration. Most Sites do not need a Boot ISO; connect one only when external DHCP prevents normal network boot.'
-                    : 'This is normal for most Sites. Build an ISO only for Servers that receive their boot network from external DHCP.'
+                    ? 'Add a Provisioner Integration if you need a Boot ISO.'
+                    : 'Build an ISO only if Servers cannot network boot directly.'
                 }
               />
               <HStack className="sw-boot-iso-empty__actions" gap="2" justify="center" wrap="wrap">
@@ -286,7 +286,7 @@ export function BootISOsPage() {
                   siteName={siteName(iso.siteId)}
                   showSite={!siteId}
                   onViewScript={() => setScriptOf(iso)}
-                  rebuildBlocked={builderReason ? 'This installation cannot build Boot ISOs; see the notice above.' : ''}
+                  rebuildBlocked={builderReason ? 'Boot ISO builder unavailable' : ''}
                   onRebuild={() => setRebuilding(iso)}
                   onDelete={() => setDeleting(iso)}
                 />
@@ -302,7 +302,7 @@ export function BootISOsPage() {
           onClose={() => setBuilding(false)}
           onBuilt={(iso) => {
             setBuilding(false)
-            showToast({ tone: 'success', title: `Boot ISO ${iso.name} built`, description: `It chains to ${iso.chainUrl}.` })
+            showToast({ tone: 'success', title: `Boot ISO ${iso.name} built` })
             void load('refresh')
           }}
         />
@@ -318,9 +318,8 @@ export function BootISOsPage() {
       >
         <Stack gap="2">
           <Text>
-            Rebuild <strong>{rebuilding?.name}</strong> from the current iPXE template for rack{' '}
-            <Text as="span" className="sw-mono">{rebuilding?.rackAddress}</Text>? Its file is replaced at the same URL, so
-            no Boot Media setting changes.
+            Replace <strong>{rebuilding?.name}</strong> for rack{' '}
+            <Text as="span" className="sw-mono">{rebuilding?.rackAddress}</Text>? Its URL and Boot Media settings stay unchanged.
           </Text>
           <Text>{rebuilding ? rebuildConsequence(rebuilding) : ''}</Text>
         </Stack>
@@ -334,8 +333,7 @@ export function BootISOsPage() {
         onCancel={() => setDeleting(null)}
       >
         <Text>
-          Delete <strong>{deleting?.name}</strong>? Its file is removed and its URL stops working, so no BMC can mount it
-          again. No Server uses it now. This cannot be undone; you can build a new one at any time.
+          Permanently delete <strong>{deleting?.name}</strong> and its file? Its URL will stop working.
         </Text>
       </ConfirmDialog>
     </div>
@@ -351,7 +349,7 @@ export function BootISOsPage() {
 function BootPathGuide() {
   const steps = [
     { label: 'Server BMC', icon: Server },
-    { label: 'Swallow Boot ISO', icon: Disc },
+    { label: 'Boot ISO', icon: Disc },
     { label: 'Site DHCP', icon: Network },
     { label: 'MAAS rack', icon: Server },
   ]
@@ -364,8 +362,7 @@ function BootPathGuide() {
           External-network boot
         </Heading>
         <Text color="fg.muted">
-          Most Sites do not need this. Use a Boot ISO only when a Server receives DHCP outside the
-          provisioner network and cannot start its normal network-boot path.
+          Use a Boot ISO when Site DHCP prevents a Server from network booting directly.
         </Text>
       </Stack>
       <ol className="sw-boot-iso-flow" aria-label="External-network boot path">
@@ -383,9 +380,7 @@ function BootPathGuide() {
         })}
       </ol>
       <Text className="sw-boot-iso-guide__note" color="fg.muted" fontSize="sm">
-        The BMC mounts the ISO; its boot loader (iPXE on BIOS, GRUB on UEFI) obtains a Site DHCP lease, then chains to the selected
-        MAAS rack. Its boot menu waits 10 seconds for someone at the Server&apos;s console to choose a static IPv4 address instead; that
-        address only reaches the rack, and MAAS still needs DHCP to commission or deploy.
+        Choose static IPv4 at the Server&apos;s console within 10 seconds to reach the rack without DHCP. Inspection and deployment still need DHCP.
       </Text>
     </div>
   )
@@ -452,7 +447,7 @@ function BootISOCard({
             </dd>
           </div>
           <div>
-            <dt>Boot path after Site DHCP</dt>
+            <dt>Boot destinations</dt>
             <dd className="sw-boot-iso-card__paths">
               <span className="sw-boot-iso-card__path">
                 <span>BIOS</span>
@@ -463,7 +458,7 @@ function BootISOCard({
                 <span>UEFI</span>
                 <ArrowRight size={14} aria-hidden />
                 {needsRebuild ? (
-                  <Text as="span" className="sw-boot-iso-card__path-value" color="fg.muted">Through iPXE like BIOS until rebuilt</Text>
+                  <Text as="span" className="sw-boot-iso-card__path-value" color="fg.muted">Uses BIOS path until rebuilt</Text>
                 ) : (
                   <span className="sw-boot-iso-card__path-value sw-mono">{iso.uefiChainUrl}</span>
                 )}
@@ -475,7 +470,7 @@ function BootISOCard({
 
       <div className="sw-boot-iso-card__actions">
         <Tooltip
-          content="This ISO has no served URL. Review the installation's Boot Media base URL."
+          content="Check the Boot Media base URL"
           disabled={served}
         >
           <span>
@@ -506,14 +501,14 @@ function BootISOCard({
               <Menu.Content>
                 <Menu.Item value="view-script" onClick={onViewScript}>
                   <FileCode2 size={15} aria-hidden />
-                  View boot scripts
+                  View scripts
                 </Menu.Item>
                 <Menu.Item value="rebuild" disabled={Boolean(rebuildBlocked)} onClick={onRebuild}>
                   <Hammer size={15} aria-hidden />
                   <Box>
                     <Text>Rebuild Boot ISO</Text>
                     <Text color="fg.muted" fontSize="xs" maxW="18rem">
-                      {rebuildBlocked || 'Re-render from the current template at the same URL.'}
+                      {rebuildBlocked || 'Keeps the same URL.'}
                     </Text>
                   </Box>
                 </Menu.Item>
@@ -536,11 +531,10 @@ function BootISOCard({
 
       {needsRebuild && (
         <div className="sw-boot-iso-card__notice">
-          <Alert status="warning" title="Built before the UEFI hand-off">
+          <Alert status="warning" title="UEFI disk deployment fails">
             <Stack gap="2" alignItems="flex-start">
               <Text as="span">
-                UEFI Servers booting this ISO reach MAAS as BIOS machines, so MAAS gives them no EFI partition and their disk
-                deployment fails installing GRUB. Rebuild it; the URL stays the same.
+                Rebuild this ISO, then inspect its UEFI Servers again before deployment.
               </Text>
               <Tooltip content={rebuildBlocked} disabled={!rebuildBlocked}>
                 <span>
@@ -565,7 +559,7 @@ function BootISOCard({
             {
               label: 'UEFI configuration URL',
               value: needsRebuild ? (
-                <Text as="span" color="fg.muted">None: rebuild to boot UEFI through MAAS&apos;s UEFI path</Text>
+                <Text as="span" color="fg.muted">Unavailable until rebuilt</Text>
               ) : (
                 <CopyableValue value={iso.uefiChainUrl} label="Copy UEFI configuration URL" />
               ),
@@ -620,7 +614,7 @@ function BootISOScriptDialog({ iso, onClose }: { iso: BootISO; onClose: () => vo
       open
       onClose={onClose}
       size="lg"
-      title={`Boot scripts of ${iso.name}`}
+      title={`Boot scripts for ${iso.name}`}
       footer={
         <Button variant="ghost" onClick={onClose}>
           Close
@@ -630,14 +624,14 @@ function BootISOScriptDialog({ iso, onClose }: { iso: BootISO; onClose: () => vo
       <Stack gap="4">
         <Stack gap="2">
           <Heading as="h3" size="sm">iPXE script (BIOS)</Heading>
-          <CodeBlock code={iso.script} language="bash" aria-label={`iPXE script of ${iso.name}`} />
+          <CodeBlock code={iso.script} language="bash" aria-label={`iPXE script for ${iso.name}`} />
         </Stack>
         <Stack gap="2">
           <Heading as="h3" size="sm">GRUB configuration (UEFI)</Heading>
           {iso.grubConfig ? (
-            <CodeBlock code={iso.grubConfig} language="bash" aria-label={`GRUB configuration of ${iso.name}`} />
+            <CodeBlock code={iso.grubConfig} language="bash" aria-label={`GRUB configuration for ${iso.name}`} />
           ) : (
-            <Text color="fg.muted">None: this ISO was built before the UEFI hand-off. Rebuild it.</Text>
+            <Text color="fg.muted">Rebuild this ISO to add UEFI support.</Text>
           )}
         </Stack>
         <DescriptionList
@@ -647,7 +641,7 @@ function BootISOScriptDialog({ iso, onClose }: { iso: BootISO; onClose: () => vo
             {
               label: 'UEFI loads',
               value: bootISONeedsRebuild(iso) ? (
-                <Text as="span" color="fg.muted">Through iPXE like BIOS (built before the UEFI hand-off; rebuild it)</Text>
+                <Text as="span" color="fg.muted">Uses BIOS path until rebuilt</Text>
               ) : (
                 <Text as="span" className="sw-mono">{iso.uefiChainUrl}</Text>
               ),
@@ -661,7 +655,7 @@ function BootISOScriptDialog({ iso, onClose }: { iso: BootISO; onClose: () => vo
                   <CopyButton value={iso.url} label="Copy ISO URL" />
                 </HStack>
               ) : (
-                <Text as="span" color="fg.muted">Not served: this installation has no Boot Media base URL.</Text>
+                <Text as="span" color="fg.muted">Not served · Set the Boot Media base URL.</Text>
               ),
             },
             {

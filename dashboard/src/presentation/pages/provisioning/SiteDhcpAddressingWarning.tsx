@@ -24,12 +24,11 @@ export function SiteDhcpAddressingWarning({ subnets, className }: SiteDhcpAddres
   return (
     <Alert
       status="warning"
-      title="Automatic addressing may conflict with the site DHCP pool"
+      title="Automatic addressing risks duplicate IPs"
       className={className}
     >
-      The provisioner runs no DHCP on {subnetNames}, so any DHCP there is the site&apos;s. Automatic
-      assigns an address the site DHCP server does not know about and may also lease to another
-      machine. Choose DHCP to let the site DHCP server assign the address, gateway, and DNS instead.
+      On {subnetNames}, Site DHCP may assign the same address to another Server.
+      Choose DHCP to avoid the conflict.
     </Alert>
   )
 }

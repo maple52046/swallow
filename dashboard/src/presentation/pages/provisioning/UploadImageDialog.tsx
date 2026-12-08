@@ -51,7 +51,7 @@ function uploadStatus(progress: OSImageUploadProgress | null): UploadStatus {
   if (progress.phase === 'hashing') {
     return { label: percent === null ? 'Checking file…' : `Checking file… ${percent}%`, percent }
   }
-  if (percent === 100) return { label: 'Waiting for the provisioner to finish staging the image…', percent: null }
+  if (percent === 100) return { label: 'Finalizing upload…', percent: null }
   return { label: percent === null ? 'Uploading…' : `Uploading… ${percent}%`, percent }
 }
 
@@ -136,7 +136,6 @@ export function UploadImageDialog({
       onClose={close}
       closeOnInteractOutside={!submitting}
       title="Upload OS image"
-      description="Stream a new image to the selected provisioner. Swallow checks the file in your browser first, keeps no copy, and the provisioner decides whether it becomes a custom image."
       footer={
         <>
           <Button variant="ghost" onClick={close} disabled={submitting}>
@@ -216,7 +215,7 @@ export function UploadImageDialog({
             options={FILETYPE_OPTIONS}
             disabled={submitting}
           />
-          <Field.HelperText>Leave as the provider default unless uploading a disk image.</Field.HelperText>
+          <Field.HelperText>Use the default unless uploading a disk image.</Field.HelperText>
         </Field.Root>
         <Field.Root invalid={defaultUserInvalid}>
           <Field.Label htmlFor="upload-image-default-user">Default user</Field.Label>
@@ -231,9 +230,9 @@ export function UploadImageDialog({
             disabled={submitting}
           />
           {defaultUserInvalid ? (
-            <Field.ErrorText>Use a login name: lowercase letters, digits, "_" or "-", starting with a letter or "_".</Field.ErrorText>
+            <Field.ErrorText>Start with a lowercase letter or "_"; use only lowercase letters, digits, "_" and "-".</Field.ErrorText>
           ) : (
-            <Field.HelperText>The login user the image's cloud-init creates. Swallow automation logs in as this user; it can also be set later.</Field.HelperText>
+            <Field.HelperText>Use the SSH login created by the image&apos;s cloud-init, or set it later.</Field.HelperText>
           )}
         </Field.Root>
         <Field.Root required>

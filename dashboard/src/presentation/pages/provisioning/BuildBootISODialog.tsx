@@ -85,7 +85,7 @@ export function BuildBootISODialog({ integrations, onClose, onBuilt }: BuildBoot
       onClose={() => !busy && onClose()}
       closeOnInteractOutside={!busy}
       title="Build Boot ISO"
-      description="Build the optional iPXE path for Servers that obtain DHCP outside the provisioner network. The BMC mounts the ISO, then iPXE chains to the selected MAAS rack."
+      description="Use a Boot ISO when Site DHCP prevents direct network boot."
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -103,7 +103,7 @@ export function BuildBootISODialog({ integrations, onClose, onBuilt }: BuildBoot
     >
       <Stack gap="4">
         {error && (
-          <Alert status="error" title="The Boot ISO was not built">
+          <Alert status="error" title="Could not build Boot ISO">
             <FailureMessage failure={error} />
           </Alert>
         )}
@@ -131,7 +131,7 @@ export function BuildBootISODialog({ integrations, onClose, onBuilt }: BuildBoot
               onChange={chooseIntegration}
               options={integrations.map((integration) => ({ value: integration.id, label: integration.name }))}
             />
-            <Field.HelperText>Only Servers connected to this Integration can use the ISO.</Field.HelperText>
+            <Field.HelperText>Only Servers in this Integration can use the ISO.</Field.HelperText>
           </Field.Root>
         )}
         <Field.Root required>
@@ -151,14 +151,13 @@ export function BuildBootISODialog({ integrations, onClose, onBuilt }: BuildBoot
             }}
           />
           <Field.HelperText>
-            Suggested from {selectedIntegration ? `${selectedIntegration.name}'s` : 'the selected Integration'} endpoint.
-            Use the hostname or IPv4 address that Servers can reach from the Site DHCP network.
+            Use a reachable hostname or IPv4 address, optionally with a port (suggested from {selectedIntegration ? selectedIntegration.name : 'the Integration'}).
           </Field.HelperText>
         </Field.Root>
         {chainURL && (
           <Box className="sw-boot-iso-chain-preview" aria-live="polite">
             <Text color="fg.muted" fontSize="xs" fontWeight="medium">
-              Boot path preview
+              Boot destination
             </Text>
             <Text fontSize="sm">
               Site DHCP →{' '}
@@ -169,7 +168,7 @@ export function BuildBootISODialog({ integrations, onClose, onBuilt }: BuildBoot
           </Box>
         )}
         <Alert status="warning" title="Secure Boot must be off">
-          The generated iPXE image is unsigned. Disable Secure Boot on Servers that mount this ISO.
+          Disable it on Servers using this ISO.
         </Alert>
         <Box as="details" className="sw-boot-iso-advanced">
           <Box as="summary">Advanced settings</Box>
@@ -188,7 +187,7 @@ export function BuildBootISODialog({ integrations, onClose, onBuilt }: BuildBoot
               }}
             />
             <Field.HelperText>
-              Generated from the Integration name and unique within that Integration.
+              Use a unique name within this Integration.
             </Field.HelperText>
           </Field.Root>
         </Box>

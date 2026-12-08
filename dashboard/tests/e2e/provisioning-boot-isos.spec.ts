@@ -51,7 +51,7 @@ test('cards keep serving, usage, links, technical facts, and guarded actions dis
 
   await expect(page.getByRole('heading', { name: 'External-network boot' })).toBeVisible()
   await expect(page.getByLabel('External-network boot path')).toContainText(
-    'Server BMCSwallow Boot ISOSite DHCPMAAS rack',
+    'Server BMCBoot ISOSite DHCPMAAS rack',
   )
   const taipei = bootISOCard(page, 'taipei-rack')
   const edge = bootISOCard(page, 'edge-rack')
@@ -82,8 +82,8 @@ test('cards keep serving, usage, links, technical facts, and guarded actions dis
   const taipeiMore = taipei.getByRole('button', { name: 'More actions for taipei-rack' })
   await taipeiMore.focus()
   await page.keyboard.press('Enter')
-  await page.getByRole('menuitem', { name: 'View boot scripts' }).click()
-  const script = page.getByRole('dialog', { name: 'Boot scripts of taipei-rack' })
+  await page.getByRole('menuitem', { name: 'View scripts' }).click()
+  const script = page.getByRole('dialog', { name: 'Boot scripts for taipei-rack' })
   await expect(script).toContainText('set maas_rack 10.0.0.2')
   await expect(script).toContainText('v2.0.0 (12798ec)')
   await script.getByRole('button', { name: 'Close' }).first().click()
@@ -91,13 +91,13 @@ test('cards keep serving, usage, links, technical facts, and guarded actions dis
   await taipeiMore.click()
   const blockedDelete = page.getByRole('menuitem', { name: /Delete Boot ISO/ })
   await expect(blockedDelete).toBeDisabled()
-  await expect(blockedDelete).toContainText('Disable Boot Media')
+  await expect(blockedDelete).toContainText('Switch ISOs or disable Boot Media first')
   await page.keyboard.press('Escape')
 
   await edge.getByRole('button', { name: 'More actions for edge-rack' }).click()
   await page.getByRole('menuitem', { name: 'Delete Boot ISO', exact: true }).click()
   const confirm = page.getByRole('alertdialog', { name: 'Delete Boot ISO' })
-  await expect(confirm).toContainText('its URL stops working')
+  await expect(confirm).toContainText('Its URL will stop working')
   await confirm.getByRole('button', { name: 'Delete edge-rack' }).click()
 
   await expect(page.getByText('Boot ISO edge-rack deleted')).toBeVisible()
@@ -122,15 +122,15 @@ test('an ISO built before the UEFI hand-off is flagged and rebuilt in place', as
   const taipei = bootISOCard(page, 'taipei-rack')
   const edge = bootISOCard(page, 'edge-rack')
   await expect(taipei).toContainText('UEFI needs rebuild')
-  await expect(taipei).toContainText('Through iPXE like BIOS until rebuilt')
-  await expect(taipei.getByText('Built before the UEFI hand-off')).toBeVisible()
+  await expect(taipei).toContainText('Uses BIOS path until rebuilt')
+  await expect(taipei.getByText('UEFI disk deployment fails')).toBeVisible()
   await expect(edge).not.toContainText('UEFI needs rebuild')
   await expect(edge).toContainText('http://10.9.0.2:5248/grub/grub.cfg-<mac>')
 
   await taipei.getByRole('button', { name: 'Rebuild taipei-rack' }).click()
   const confirm = page.getByRole('alertdialog', { name: 'Rebuild Boot ISO' })
-  await expect(confirm).toContainText('replaced at the same URL')
-  await expect(confirm).toContainText('1 Server uses it as Boot Media and will boot the new script from their next boot')
+  await expect(confirm).toContainText('Its URL and Boot Media settings stay unchanged')
+  await expect(confirm).toContainText('1 Server uses it. The next boot uses the replacement')
   await confirm.getByRole('button', { name: 'Rebuild taipei-rack' }).click()
 
   await expect(page.getByText('Boot ISO taipei-rack rebuilt')).toBeVisible()
@@ -143,14 +143,14 @@ test('an ISO built before the UEFI hand-off is flagged and rebuilt in place', as
   expect(writes).toEqual(['POST /api/v1/provisioning/boot-isos/iso-taipei/rebuild'])
 
   await taipei.getByRole('button', { name: 'More actions for taipei-rack' }).click()
-  await page.getByRole('menuitem', { name: 'View boot scripts' }).click()
-  const script = page.getByRole('dialog', { name: 'Boot scripts of taipei-rack' })
+  await page.getByRole('menuitem', { name: 'View scripts' }).click()
+  const script = page.getByRole('dialog', { name: 'Boot scripts for taipei-rack' })
   await expect(script.getByRole('heading', { name: 'GRUB configuration (UEFI)' })).toBeVisible()
   await expect(script).toContainText('net_bootp')
   await expect(script).toContainText('configfile /grub/grub.cfg-$mac')
 })
 
-// A rebuild the API refuses keeps the dialog open and says the previous ISO is still served.
+// A refused rebuild keeps the dialog open and says the previous ISO is unchanged.
 test('a failed rebuild keeps the previous ISO and says so', async ({ page }) => {
   await installApiFixtures(page, {
     bootISOs: [{ id: 'iso-taipei', name: 'taipei-rack', integrationId: 'maas-a', rackAddress: '10.0.0.2', legacyTemplate: true }],
@@ -162,8 +162,8 @@ test('a failed rebuild keeps the previous ISO and says so', async ({ page }) => 
   await taipei.getByRole('button', { name: 'Rebuild taipei-rack' }).click()
   const confirm = page.getByRole('alertdialog', { name: 'Rebuild Boot ISO' })
   await confirm.getByRole('button', { name: 'Rebuild taipei-rack' }).click()
-  await expect(page.getByText('Could not rebuild the Boot ISO')).toBeVisible()
-  await expect(page.getByText(/The previous ISO is still served/)).toBeVisible()
+  await expect(page.getByText('Could not rebuild Boot ISO')).toBeVisible()
+  await expect(page.getByText(/The previous ISO is unchanged/)).toBeVisible()
   await expect(confirm).toBeVisible()
   await confirm.getByRole('button', { name: 'Cancel' }).click()
   await expect(taipei).toContainText('UEFI needs rebuild')
@@ -213,7 +213,7 @@ test('a failed build keeps the dialog open with the packaging error', async ({ p
   const dialog = page.getByRole('dialog', { name: 'Build Boot ISO' })
   await dialog.getByRole('button', { name: 'Build Boot ISO', exact: true }).click()
 
-  await expect(dialog).toContainText('The Boot ISO was not built')
+  await expect(dialog).toContainText('Could not build Boot ISO')
   await expect(dialog).toContainText('no space left on device')
 })
 
@@ -279,7 +279,7 @@ test('a Site without a provisioner treats the empty setup as optional and links 
   await page.goto('/infrastructure/boot-isos?site=site-a')
 
   await expect(page.getByText('No Boot ISO configured')).toBeVisible()
-  await expect(page.getByText(/Most Sites do not need a Boot ISO/)).toBeVisible()
+  await expect(page.getByText('Add a Provisioner Integration if you need a Boot ISO.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Manage integrations' })).toHaveAttribute(
     'href',
     '/infrastructure/integrations?site=site-a',

@@ -83,7 +83,7 @@ Development build 會顯示這些功能，並提供 **Account menu → Experimen
 
 多數 Site 不需要 Boot ISO。只有 Server 使用 external DHCP、無法走 provisioner
 管理的 network boot path 時，才需要 **Infrastructure → Boot ISOs**。頁面會呈現選配的
-**Server BMC → Swallow Boot ISO → Site DHCP → MAAS rack** 路徑，以及每個已設定
+**Server BMC → Boot ISO → Site DHCP → MAAS rack** 路徑，以及每個已設定
 ISO 的 card。**Build Boot ISO** 會從所選 Integration endpoint 建議 MAAS rack 位址，
 自動產生的名稱位於 **Advanced settings**。Card 會分開顯示 served 狀態與 Server
 使用情況，固定提供 **Download**，並將 iPXE script、delete、URL、hash 與建置資訊

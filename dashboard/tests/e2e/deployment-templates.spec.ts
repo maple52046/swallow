@@ -113,6 +113,6 @@ test('a genuinely empty catalog explains that the first recipe can be created', 
   await installApiFixtures(page, { templateCatalogScenario: 'empty' })
   await page.goto('/provisioning/templates?site=site-a')
   await expect(page.getByRole('heading', { name: 'No deployment templates' })).toBeVisible()
-  await expect(page.getByText('Create the first reusable OS deployment recipe for one of your Pools.')).toBeVisible()
+  await expect(page.getByText('Create a Template to reuse OS deployment settings.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Create template' })).toHaveCount(2)
 })

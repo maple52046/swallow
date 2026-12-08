@@ -10,12 +10,12 @@ const DEPLOY_TARGET_OPTIONS: ReadonlyArray<{
   {
     value: 'disk',
     label: DEPLOY_TARGET_LABELS.disk,
-    description: 'Install the operating system to the Server disks.',
+    description: 'Install the OS on the Server’s disks.',
   },
   {
     value: 'ram',
     label: DEPLOY_TARGET_LABELS.ram,
-    description: 'Run from memory and leave the Server disks unchanged.',
+    description: 'Run from memory without changing disks.',
   },
 ]
 

@@ -494,7 +494,7 @@ test.describe('user interactions', () => {
 
     const table = page.getByRole('table', { name: 'Server network interfaces' })
     const row = table.getByRole('row', { name: /eno1/ })
-    await expect(row).toContainText('Provider-managed (MAAS AUTO)')
+    await expect(row).toContainText('Provider-managed')
     await expect(row.getByRole('cell', { name: 'up' })).toBeVisible()
     await row.getByRole('button', { name: 'Configure' }).click()
 
@@ -820,7 +820,7 @@ test.describe('user interactions', () => {
     await expect(platformOSStep).toHaveCount(1)
     await expect(platformOSStep.locator('.sw-form-grid')).toHaveCount(0)
     await expect(platformOSStep.getByText(
-      'Choose an OS family, then compare the deployable images in that family. Architecture, size, tags, deploy-mode availability, and distinct provider IDs remain visible.',
+      'Choose an OS family, then an image.',
       { exact: true },
     )).toBeVisible()
     await chooseOSImage(page, 'Ubuntu 24.04 LTS')
@@ -890,7 +890,7 @@ test.describe('user interactions', () => {
     await expect(page.getByText('Deploy mode', { exact: true })).toBeVisible()
     const disk = page.getByRole('radio', { name: 'Disk deploy' })
     await disk.locator('..').locator('.sw-deployment-choice-card').click()
-    await expect(page.getByText('This image does not support this deploy mode')).toBeVisible()
+    await expect(page.getByText('Deploy mode not verified')).toBeVisible()
     await expect(page.getByText(/You can continue, but deployment may fail/)).toBeVisible()
     await expect(next).toBeEnabled()
     await next.click()
@@ -2390,7 +2390,6 @@ test.describe('user interactions', () => {
     await page.getByRole('menuitem', { name: 'Deploy OS', exact: true }).click()
     await expect(page).toHaveURL('/servers/srv-1/summary?site=site-a')
     const dialog = page.getByRole('dialog', { name: 'Deploy OS' })
-    await expect(dialog.getByText('Configure the selected Servers without leaving this page.')).toBeVisible()
     await expect(dialog.getByRole('tab', { name: 'Targets' })).toHaveCount(0)
     await expect(dialog.getByRole('heading', { name: 'Operating system', exact: true })).toBeVisible()
     await expect(dialog.getByRole('region', { name: 'Deployment context' })).toHaveCount(0)
@@ -2416,7 +2415,7 @@ test.describe('user interactions', () => {
     await chooseOSImage(page, 'Ubuntu 22.04 LTS')
     await dialog.getByRole('button', { name: 'Next' }).click()
     await expect(dialog.getByRole('heading', { name: 'Installation', exact: true })).toBeVisible()
-    await chooseSingleSelectOption(page, 'Cloud-init', 'Replace for this deployment')
+    await chooseSingleSelectOption(page, 'Cloud-init', 'Use custom cloud-init')
     await dialog.getByLabel('Cloud-init user data').fill('#cloud-config\nhostname: batch')
     await dialog.getByRole('button', { name: 'Next' }).click()
     await expect(dialog.getByRole('heading', { name: 'Networking', exact: true })).toBeVisible()
@@ -2425,13 +2424,12 @@ test.describe('user interactions', () => {
     await expect(dialog.getByRole('heading', { name: '2 Servers' })).toBeVisible()
     await expect(dialog.getByText('Site', { exact: true })).toBeVisible()
     await expect(dialog.getByText('Provisioner', { exact: true })).toBeVisible()
-    await page.getByLabel('Save as a deployment template').locator('..').click()
+    await page.getByLabel('Save Deployment Template').locator('..').click()
     await page.getByLabel('New deployment template name').fill('Scale-out baseline')
     await dialog.getByRole('button', { name: 'Deploy OS', exact: true }).click()
 
     await expect(page).toHaveURL('/servers?site=site-a')
     await expect(page.getByText('OS deployment started')).toBeVisible()
-    await expect(page.getByText('Server status will update automatically.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'View workflow' })).toBeVisible()
     await expect(page.getByRole('table', { name: 'Servers' })).toBeVisible()
     expect(deploymentRequest?.serverIds).toEqual(['srv-1', 'srv-2'])
@@ -2469,7 +2467,7 @@ test.describe('user interactions', () => {
     const subnet = page.getByRole('combobox', { name: 'Subnet for gpu-node-01' })
     await expect(subnet).toHaveText('192.168.40.0/24')
     await expect(subnet).not.toContainText('(')
-    await expect(dialog.getByLabel('Use the selected subnet for the default route')).toBeChecked()
+    await expect(dialog.getByLabel('Set default route')).toBeChecked()
     await expect(page.getByLabel('Static IPv4 address for gpu-node-01')).toHaveValue('192.168.40.21')
     await expect(page.getByLabel('Static IPv4 address for gpu-node-02')).toHaveValue('')
 
@@ -2519,7 +2517,7 @@ test.describe('user interactions', () => {
     await expect(dialog.getByRole('heading', { name: 'Networking', exact: true })).toBeVisible()
     // Subnets the provisioner serves DHCP on start on Automatic without the site DHCP warning.
     await expect(dialog.getByRole('radio', { name: 'Automatic' })).toBeChecked()
-    await expect(dialog.getByText('Automatic addressing may conflict with the site DHCP pool')).toHaveCount(0)
+    await expect(dialog.getByText('Automatic addressing risks duplicate IPs')).toHaveCount(0)
     await dialog.getByRole('radio', { name: 'Static' }).locator('..').click()
 
     const next = dialog.getByRole('button', { name: 'Next' })
@@ -2570,10 +2568,10 @@ test.describe('user interactions', () => {
     await expect(dialog.getByRole('heading', { name: 'Networking', exact: true })).toBeVisible()
 
     await expect(dialog.getByRole('radio', { name: 'Automatic' })).toBeChecked()
-    const warning = dialog.getByText('Automatic addressing may conflict with the site DHCP pool', { exact: true })
+    const warning = dialog.getByText('Automatic addressing risks duplicate IPs', { exact: true })
     await expect(warning).toBeVisible()
-    await expect(dialog.getByText(/The provisioner runs no DHCP on lab-network \(192\.168\.40\.0\/24\)/)).toBeVisible()
-    await expect(dialog.getByText(/Choose DHCP to let the site DHCP server assign the address/)).toBeVisible()
+    await expect(dialog.getByText(/On lab-network \(192\.168\.40\.0\/24\), Site DHCP may assign the same address/)).toBeVisible()
+    await expect(dialog.getByText(/Choose DHCP to avoid the conflict/)).toBeVisible()
     await expect(dialog.getByLabel(/^Static IPv4 address for/)).toHaveCount(0)
     // The warning never blocks: Automatic remains a valid choice.
     await expect(dialog.getByRole('button', { name: 'Next' })).toBeEnabled()
@@ -2626,7 +2624,7 @@ test.describe('user interactions', () => {
     await expect(page.getByRole('heading', { name: 'OS networking' })).toBeVisible()
 
     await expect(page.getByRole('radio', { name: 'Automatic', exact: true })).toBeChecked()
-    const warning = page.getByText('Automatic addressing may conflict with the site DHCP pool', { exact: true })
+    const warning = page.getByText('Automatic addressing risks duplicate IPs', { exact: true })
     await expect(warning).toBeVisible()
     await page.getByRole('radio', { name: 'DHCP', exact: true }).locator('..').click()
     await expect(warning).toHaveCount(0)

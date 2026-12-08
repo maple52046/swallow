@@ -84,7 +84,7 @@ export function EditImageDialog({
       onClose={close}
       closeOnInteractOutside={!submitting}
       title="Edit OS image"
-      description="Changes how this image is displayed and selected in Swallow. The underlying image artifact is unchanged."
+      description="These settings don’t modify the image file."
       footer={
         <>
           <Button variant="ghost" onClick={close} disabled={submitting}>Cancel</Button>
@@ -100,17 +100,17 @@ export function EditImageDialog({
         <Field.Root>
           <Field.Label htmlFor="os-image-name">Name</Field.Label>
           <Input id="os-image-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Optional display name" maxLength={200} autoFocus />
-          <Field.HelperText>Leave blank to keep the original catalog name.</Field.HelperText>
+          <Field.HelperText>Leave blank to use the original name.</Field.HelperText>
         </Field.Root>
         <Field.Root>
           <Field.Label htmlFor="os-image-os">OS</Field.Label>
           <Input id="os-image-os" value={osSystem} onChange={(event) => setOsSystem(event.target.value)} placeholder="OS family" maxLength={200} />
-          <Field.HelperText>Leave blank to keep the original catalog OS family.</Field.HelperText>
+          <Field.HelperText>Leave blank to use the original OS family.</Field.HelperText>
         </Field.Root>
         <Field.Root>
           <Field.Label htmlFor="os-image-release">Release</Field.Label>
           <Input id="os-image-release" value={release} onChange={(event) => setRelease(event.target.value)} placeholder="Release" maxLength={200} />
-          <Field.HelperText>Leave blank to keep the original catalog release.</Field.HelperText>
+          <Field.HelperText>Leave blank to use the original release.</Field.HelperText>
         </Field.Root>
         <Field.Root>
           <Field.Label htmlFor="os-image-tags">Tags</Field.Label>
@@ -125,7 +125,7 @@ export function EditImageDialog({
               }
             }}
             onBlur={addTag}
-            placeholder="Add a tag and press Enter"
+            placeholder="Type a tag, then press Enter"
             maxLength={200}
           />
           {tags.length > 0 && (
@@ -138,7 +138,6 @@ export function EditImageDialog({
               ))}
             </HStack>
           )}
-          <Field.HelperText>Labels for organizing and searching images.</Field.HelperText>
         </Field.Root>
         <Field.Root invalid={defaultUserInvalid}>
           <Field.Label htmlFor="os-image-default-user">Default user</Field.Label>
@@ -152,7 +151,7 @@ export function EditImageDialog({
             spellCheck={false}
           />
           {defaultUserInvalid
-            ? <Field.ErrorText>Use a login name: lowercase letters, digits, "_" or "-", starting with a letter or "_".</Field.ErrorText>
+            ? <Field.ErrorText>Start with a lowercase letter or "_"; use only lowercase letters, digits, "_" and "-".</Field.ErrorText>
             : <Field.HelperText>{defaultUserHelp(builtinDefaultUser)}</Field.HelperText>}
         </Field.Root>
       </Stack>
@@ -161,9 +160,8 @@ export function EditImageDialog({
 }
 
 function defaultUserHelp(builtinDefaultUser: string): string {
-  const purpose = 'The login user automation uses on Servers deployed with this image.'
-  if (builtinDefaultUser) return `${purpose} Leave blank to keep the current default: ${builtinDefaultUser}.`
-  return `${purpose} For example cloud-user. Leave blank to use the configured fallback candidates.`
+  if (builtinDefaultUser) return `Leave blank to keep the default SSH login: ${builtinDefaultUser}.`
+  return 'Leave blank to try the Site SSH user and common logins.'
 }
 
 /** Confirms permanent provider-side deletion before sending the destructive request. */
@@ -214,8 +212,7 @@ export function DeleteImageDialog({
       <Stack gap="4">
         {error && <Alert status="error" title="Image could not be deleted"><FailureMessage failure={error} /></Alert>}
         <Alert status="warning" title="This cannot be undone">
-          This will permanently remove <strong>{image.status.name || image.id}</strong> ({image.architecture}) from its provider. Deployment templates and
-          in-flight deployments that reference this image may fail after deletion. Make the image available again or update the affected templates before retrying.
+          Permanently delete <strong>{image.status.name || image.id}</strong> ({image.architecture})? To avoid deployment failures, update affected Deployment Templates and let active deployments finish first.
         </Alert>
       </Stack>
     </Modal>

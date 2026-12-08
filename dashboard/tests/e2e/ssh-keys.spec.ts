@@ -144,10 +144,10 @@ test('OS image default user is shown, validated, and saved with the rest of the 
 
   const custom = page.getByRole('row', { name: 'Ubuntu 24.04 ROCm catalog data', exact: true }).first()
   await custom.getByRole('button', { name: 'More actions for Ubuntu 24.04 ROCm' }).click()
-  await page.getByRole('menuitem', { name: 'Edit image settings' }).click()
+  await page.getByRole('menuitem', { name: 'Edit image' }).click()
   const field = page.locator('#os-image-default-user')
   await field.fill('Cloud User')
-  await expect(page.getByText('Use a login name')).toBeVisible()
+  await expect(page.getByText(/Start with a lowercase letter/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
 
   await field.fill('cloud-user')

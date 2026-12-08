@@ -332,16 +332,16 @@ export function OSImagePicker({
         onPointerDownCapture={() => setKeyboardNavigation(false)}
       >
         {initialLoading ? (
-          <div className="sw-os-image-picker__message">Loading deployable images…</div>
+          <div className="sw-os-image-picker__message">Loading images…</div>
         ) : images.length === 0 ? (
-          <div className="sw-os-image-picker__message">No deployable images are available.</div>
+          <div className="sw-os-image-picker__message">No deployable images</div>
         ) : (
           <>
             <section className="sw-os-image-picker__stage" aria-labelledby={familyHeadingId}>
               <div className="sw-os-image-picker__stage-header">
                 <div>
                   <Text id={familyHeadingId} fontWeight="semibold">
-                    1. Choose an OS family
+                    1. OS family
                   </Text>
                   <Text color="fg.muted" fontSize="xs">
                     {families.length} {families.length === 1 ? 'family' : 'families'} · {images.length} images total
@@ -380,7 +380,7 @@ export function OSImagePicker({
               <section className="sw-os-image-picker__stage" aria-labelledby={imageHeadingId}>
                 <div className="sw-os-image-picker__stage-header">
                   <Text id={imageHeadingId} fontWeight="semibold">
-                    2. Choose a {activeFamily.label} image
+                    2. {activeFamily.label} images
                   </Text>
                 </div>
 
@@ -414,7 +414,7 @@ export function OSImagePicker({
                 </HStack>
 
                 {filteredImages.length === 0 ? (
-                  <div className="sw-os-image-picker__message">No images match this search.</div>
+                  <div className="sw-os-image-picker__message">No matching images</div>
                 ) : (
                   <RadioCard.Root
                     aria-label={label}

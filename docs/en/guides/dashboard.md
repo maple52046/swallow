@@ -100,7 +100,7 @@ configured integration naturally produces empty states.
 Most Sites do not need a Boot ISO. Use **Infrastructure → Boot ISOs** only when
 a Server receives external DHCP and cannot use its provisioner's managed
 network-boot path. The page shows the optional
-**Server BMC → Swallow Boot ISO → Site DHCP → MAAS rack** path and one card per
+**Server BMC → Boot ISO → Site DHCP → MAAS rack** path and one card per
 configured ISO. **Build Boot ISO** suggests the MAAS rack address from the
 selected Integration endpoint; the generated name is under **Advanced
 settings**. Cards separate served state from Server usage, keep **Download**
