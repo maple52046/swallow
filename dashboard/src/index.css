@@ -19,6 +19,12 @@
   --sw-shadow: var(--chakra-shadows-panel);
   --sw-transition: 180ms ease;
   --sw-server-identity-control-height: 1.5rem;
+  /*
+   * The line box of a Server inventory row: the Network column's IP and MAC controls are this
+   * tall and this far apart, and a Deployment action keeps the same height as its link actions.
+   */
+  --sw-server-row-line-height: 1.5rem;
+  --sw-server-row-line-gap: 0.375rem;
 }
 
 a:focus-visible {
@@ -3781,18 +3787,32 @@ html:has(.sw-wizard) {
   container: server-inventory-table / inline-size;
 }
 
+/*
+ * Every column except Server and Deployment has a fixed width sized to its widest content. Server
+ * and Deployment are `auto`, so the fixed layout splits the remaining width equally between them;
+ * the table's minimum width is the fixed columns plus both flexible minimums, below which the
+ * frame scrolls instead of squeezing them.
+ */
 .sw-server-inventory-table {
+  --sw-server-fixed-columns: 64.75rem;
+  --sw-server-flexible-column-min: 14rem;
   width: 100%;
-  min-width: 80rem;
+  min-width: calc(var(--sw-server-fixed-columns) + 2 * var(--sw-server-flexible-column-min));
   table-layout: fixed;
 }
 
 .sw-server-inventory-table .sw-col-select { width: 3rem; }
 .sw-server-inventory-table .sw-col-details { width: 2.5rem; }
-.sw-server-inventory-table .sw-server-col--identity { width: 14rem; }
-.sw-server-inventory-table .sw-server-col--network { width: 14rem; }
-.sw-server-inventory-table .sw-server-col--deployment,
-.sw-server-inventory-table .sw-server-col--hardware { width: auto; }
+.sw-server-inventory-table .sw-server-col--identity,
+.sw-server-inventory-table .sw-server-col--deployment { width: auto; }
+/*
+ * The longest value is a MAC address, 17 monospace characters (7.65rem at the xs size). Cell
+ * padding 1.25rem + label 2.75rem + gap 0.25rem + value + gap 0.25rem + copy button 1.5rem.
+ * A longer address (IPv6) truncates; its copy button still copies the whole value.
+ */
+.sw-server-inventory-table .sw-server-col--network { width: 13.75rem; }
+/* Room for the hardware summary's three slots side by side (three 5.25rem tracks plus gaps and cell padding). */
+.sw-server-inventory-table .sw-server-col--hardware { width: 18rem; }
 .sw-server-inventory-table .sw-server-col--zone { width: 5.5rem; }
 .sw-server-inventory-table .sw-server-col--pool { width: 7rem; }
 .sw-server-inventory-table .sw-server-col--health { width: 7rem; }
@@ -3804,10 +3824,6 @@ html:has(.sw-wizard) {
   align-items: center;
   gap: 0.25rem;
   min-width: 0;
-}
-
-.sw-server-inventory-table .sw-server-col--health {
-  display: none;
 }
 
 .sw-server-inventory-table thead {
@@ -3954,7 +3970,7 @@ html:has(.sw-wizard) {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 0.375rem;
+  gap: var(--sw-server-row-line-gap);
 }
 
 .sw-server-network-identity > div {
@@ -3974,7 +3990,10 @@ html:has(.sw-wizard) {
 }
 
 .sw-server-network-identity .mono {
+  min-width: 0;
+  overflow: hidden;
   font-size: var(--chakra-font-sizes-xs);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -3986,34 +4005,61 @@ html:has(.sw-wizard) {
   padding: 0;
 }
 
+/*
+ * Equal tracks keep each resource in the same position on every row; a container too narrow for
+ * three tracks (a mobile card) wraps all of them together instead of one entry at a time.
+ */
 .sw-server-hardware-summary {
-  display: flex;
+  display: grid;
   width: 100%;
   min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr));
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.625rem;
+  gap: 0.375rem 0.5rem;
 }
 
 /* One shared hierarchy for every Deployment phase: state first, details and next step below. */
+/*
+ * One line: the state badge, then the image name or the elapsed time and next step. The badge never
+ * shrinks; the detail after it truncates in the table and wraps in a card.
+ */
 .sw-deployment-summary {
   display: inline-flex;
   min-width: 0;
   max-width: 100%;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.25rem;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
 }
 
-.sw-deployment-summary__state {
-  display: inline-flex;
-  min-width: 0;
-  max-width: 100%;
-  align-items: center;
+/*
+ * The Network column's classifier box without its border, tinted by the phase tone; the label text
+ * carries the meaning.
+ * The double class outranks `.sw-inventory-classifier`, which is declared later.
+ */
+.sw-deployment-summary__state[data-tone='green'] { --sw-deployment-tone: var(--chakra-colors-green-fg); }
+.sw-deployment-summary__state[data-tone='red'] { --sw-deployment-tone: var(--chakra-colors-red-fg); }
+.sw-deployment-summary__state[data-tone='orange'] { --sw-deployment-tone: var(--chakra-colors-orange-fg); }
+.sw-deployment-summary__state[data-tone='blue'] { --sw-deployment-tone: var(--chakra-colors-blue-fg); }
+.sw-deployment-summary__state[data-tone='gray'] { --sw-deployment-tone: var(--chakra-colors-fg-muted); }
+.sw-deployment-summary__state[data-tone='purple'] { --sw-deployment-tone: var(--chakra-colors-purple-fg); }
+
+.sw-inventory-classifier.sw-deployment-summary__state {
+  flex: none;
+  gap: 0.25rem;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--sw-deployment-tone) 12%, transparent);
+  color: var(--sw-deployment-tone);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.sw-server-inventory-table .sw-deployment-summary {
   flex-wrap: nowrap;
-  gap: 0.375rem;
-  font-size: var(--chakra-font-sizes-sm);
-  font-weight: var(--chakra-font-weights-semibold);
+}
+
+.sw-server-inventory-table .sw-deployment-summary__meta {
+  flex: 0 1 auto;
 }
 
 .sw-deployment-summary__meta {
@@ -4050,6 +4096,12 @@ html:has(.sw-wizard) {
   font-weight: var(--chakra-font-weights-semibold);
   text-decoration: none;
   white-space: nowrap;
+}
+
+/* Outranks the Button recipe's height so Deploy OS keeps the row's line box like the link actions. */
+.sw-deployment-summary__meta .sw-server-context-action {
+  height: var(--sw-server-row-line-height);
+  min-height: 0;
 }
 
 .sw-server-context-action svg {
@@ -4100,15 +4152,21 @@ html:has(.sw-wizard) {
   width: 2.75rem;
 }
 
-/* Entries keep their natural width and wrap to the next line; one shrinks only when it alone is wider than the cell. */
-.sw-server-hardware-entry {
+.sw-server-hardware-slot {
   display: inline-flex;
-  flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
   align-items: center;
   gap: 0.375rem;
   color: var(--chakra-colors-fg);
+}
+
+.sw-server-hardware-missing {
+  color: var(--chakra-colors-fg-muted);
+}
+
+.sw-server-hardware-missing .sw-server-hardware-icon {
+  opacity: 0.5;
 }
 
 .sw-server-hardware-icon {
@@ -4137,7 +4195,15 @@ html:has(.sw-wizard) {
   white-space: nowrap;
 }
 
+/* Smaller than the amount: brands are often all capitals (AMD), which read larger at the same size. */
+.sw-server-hardware-label {
+  color: var(--chakra-colors-fg-muted);
+  font-size: var(--chakra-font-sizes-2xs);
+  font-weight: var(--chakra-font-weights-medium);
+}
+
 .sw-server-hardware-empty {
+  grid-column: 1 / -1;
   color: var(--chakra-colors-fg-muted);
   font-size: var(--chakra-font-sizes-sm);
   font-weight: var(--chakra-font-weights-semibold);
@@ -4152,6 +4218,8 @@ html:has(.sw-wizard) {
 
 .sw-server-inventory-table .sw-deployment-summary__image {
   display: block;
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4277,16 +4345,6 @@ html:has(.sw-wizard) {
 .sw-server-pagination {
   padding: 0.875rem 1.5rem 1.25rem;
   border-block-start: 1px solid var(--chakra-colors-border-muted);
-}
-
-@container server-inventory-table (min-width: 87rem) {
-  .sw-server-inventory-table {
-    min-width: 87rem;
-  }
-
-  .sw-server-inventory-table .sw-server-col--health {
-    display: table-cell;
-  }
 }
 
 

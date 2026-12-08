@@ -7,26 +7,47 @@ import { hardwareBrand } from '@/presentation/components/serverHardwarePresentat
 import { Tooltip } from '@/presentation/components/ui/tooltip'
 
 /**
- * One independently reported resource in the hardware summary. Keeping the icon, short fact,
+ * One independently reported resource in the hardware summary. Keeping the short fact,
  * accessible name, and optional exact-value tooltip together makes another resource an additive
  * entry instead of a new component layout.
+ *
+ * Every entry renders the same two lines so the resources scan as one rhythm: `amount` is the
+ * comparable capacity (cores, memory size, GPU count) and `label` names what it measures (the
+ * CPU or GPU brand, or the resource kind when no brand is reported). An entry missing its
+ * capacity shows the brand as `amount` and the resource kind as `label`.
  */
 interface HardwareSummaryEntry {
   key: 'cpu' | 'memory' | 'gpu'
-  Icon: LucideIcon
-  valueLines: readonly string[]
+  amount: string
+  label: string
   accessibleName: string
   tooltip?: string
 }
 
 /**
+ * The summary's fixed slots in display order. `kind` is the resource name shown, and announced,
+ * in a slot whose resource the inventory has not reported.
+ */
+const HARDWARE_SLOTS: ReadonlyArray<{ key: HardwareSummaryEntry['key']; Icon: LucideIcon; kind: string }> = [
+  { key: 'cpu', Icon: Cpu, kind: 'CPU' },
+  { key: 'memory', Icon: MemoryStick, kind: 'RAM' },
+  { key: 'gpu', Icon: Microchip, kind: 'GPU' },
+]
+
+/**
  * Presents the Server inventory's CPU, memory, and compute-GPU capacity in dense tables and cards.
  *
- * Every reported resource keeps a visible short fact beside a decorative icon and an accessible
- * name that identifies the resource. CPU and GPU entries expose exact provider strings through a
- * keyboard-focusable tooltip. Display controllers are deliberately excluded: the API classifies
- * them separately from workload accelerator capacity, matching the Server list's GPU filters.
- * A partially observed Server renders only known entries; no known entry renders “Not reported”.
+ * The three resources always occupy the same slots in the same order, CPU, RAM, GPU, so a column
+ * of Servers lines up and can be compared top to bottom. The slots are equal-width grid tracks
+ * that wrap together on a narrow container (a mobile card stacks them), never one entry at a
+ * time. Every reported resource keeps a visible short fact beside a decorative icon and an
+ * accessible name that identifies the resource. CPU and GPU entries expose exact provider strings
+ * through a keyboard-focusable tooltip. Display controllers are deliberately excluded: the API
+ * classifies them separately from workload accelerator capacity, matching the Server list's GPU
+ * filters, so a Server with only display controllers shows its GPU slot as not reported.
+ *
+ * A partially observed Server keeps the unknown slots as a muted dash, named “not reported” for
+ * assistive technology; a Server with no known resource renders a single “Not reported”.
  */
 export function ServerHardwareSummary({ server }: { server: Server }) {
   const cpuModel = server.status.cpuModel.trim()
@@ -38,12 +59,12 @@ export function ServerHardwareSummary({ server }: { server: Server }) {
 
   if (cpuModel || cpuCores) {
     const cpuBrand = cpuModel ? hardwareBrand(cpuModel) ?? 'CPU' : ''
-    const valueLines = [cpuBrand, cpuCores ? `${cpuCores} cores` : ''].filter(Boolean)
+    const coreCount = cpuCores ? `${cpuCores} cores` : ''
     entries.push({
       key: 'cpu',
-      Icon: Cpu,
-      valueLines,
-      accessibleName: `CPU: ${[cpuBrand, cpuCores ? `${cpuCores} cores` : ''].filter(Boolean).join(', ')}`,
+      amount: coreCount || cpuBrand,
+      label: coreCount && cpuBrand ? cpuBrand : 'CPU',
+      accessibleName: `CPU: ${[cpuBrand, coreCount].filter(Boolean).join(', ')}`,
       ...(cpuModel ? { tooltip: cpuModel } : {}),
     })
   }
@@ -51,8 +72,8 @@ export function ServerHardwareSummary({ server }: { server: Server }) {
   if (memory) {
     entries.push({
       key: 'memory',
-      Icon: MemoryStick,
-      valueLines: [memory],
+      amount: memory,
+      label: 'RAM',
       accessibleName: `RAM: ${memory}`,
     })
   }
@@ -66,8 +87,8 @@ export function ServerHardwareSummary({ server }: { server: Server }) {
     const countLabel = `${gpuCount.toLocaleString()} ${gpuCount === 1 ? 'GPU' : 'GPUs'}`
     entries.push({
       key: 'gpu',
-      Icon: Microchip,
-      valueLines: [vendorLabel, countLabel],
+      amount: countLabel,
+      label: vendorLabel,
       accessibleName: `GPU: ${vendorLabel}, ${countLabel}`,
       tooltip: gpuInventoryProfile(computeGPUs),
     })
@@ -83,11 +104,29 @@ export function ServerHardwareSummary({ server }: { server: Server }) {
 
   return (
     <div className="sw-server-hardware-summary">
-      {entries.map(({ key, Icon, valueLines, accessibleName, tooltip }) => {
+      {HARDWARE_SLOTS.map(({ key, Icon, kind }) => {
+        const reported = entries.find((entry) => entry.key === key)
+        if (!reported) {
+          return (
+            <span
+              key={key}
+              className="sw-server-hardware-slot sw-server-hardware-missing"
+              role="group"
+              aria-label={`${kind} not reported`}
+            >
+              <Icon className="sw-server-hardware-icon" aria-hidden />
+              <span className="sw-server-hardware-value" aria-hidden>
+                <span className="sw-server-hardware-amount">—</span>
+                <span className="sw-server-hardware-label">{kind}</span>
+              </span>
+            </span>
+          )
+        }
+        const { amount, label, accessibleName, tooltip } = reported
         const entry = (
           <span
             key={key}
-            className={`sw-server-hardware-entry sw-server-hardware-${key}`}
+            className={`sw-server-hardware-slot sw-server-hardware-entry sw-server-hardware-${key}`}
             role="group"
             aria-label={accessibleName}
             tabIndex={tooltip ? 0 : undefined}
@@ -95,7 +134,8 @@ export function ServerHardwareSummary({ server }: { server: Server }) {
           >
             <Icon className="sw-server-hardware-icon" aria-hidden />
             <span className="sw-server-hardware-value">
-              {valueLines.map((line) => <span key={line}>{line}</span>)}
+              <span className="sw-server-hardware-amount">{amount}</span>
+              <span className="sw-server-hardware-label">{label}</span>
             </span>
           </span>
         )
