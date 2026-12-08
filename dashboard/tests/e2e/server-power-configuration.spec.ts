@@ -194,7 +194,7 @@ test('the Server list power dialog reads the configuration first when the projec
 })
 
 test('the Server list power dialog flags a driver the provisioner cannot read', async ({ page }) => {
-  await installApiFixtures(page, { powerStates: { 'srv-1': 'error' } })
+  await installApiFixtures(page, { powerStates: { 'srv-1': 'error' }, livePowerStates: { 'srv-1': 'error' } })
   await page.goto('/servers?site=site-a')
   const row = page.getByRole('row').filter({ hasText: 'gpu-node-01' }).first()
   await row.getByRole('button', { name: /^Power actions for gpu-node-01/ }).click()
@@ -239,4 +239,28 @@ test('an inspection stopped for a missing power driver points to the Power Confi
   await page.getByRole('button', { name: 'Set power configuration' }).click()
   await expect(page).toHaveURL(/\/servers\/srv-2\/summary/)
   await expect(page.getByRole('region', { name: 'Power control' })).toBeVisible()
+})
+
+test('the Server list power dialog leads with the one action that changes the live power state', async ({ page }) => {
+  // The list still says srv-1 is on, but the live read finds it off: the live state decides.
+  await installApiFixtures(page, { ephemeralServerIds: ['srv-2'], livePowerStates: { 'srv-1': 'off', 'srv-2': 'on' } })
+  await page.goto('/servers?site=site-a')
+  const powerButton = (name: string) => page.getByRole('row').filter({ hasText: name }).first().getByRole('button', { name: new RegExp(`^Power actions for ${name}`) })
+
+  await powerButton('gpu-node-01').click()
+  let dialog = page.getByRole('dialog', { name: 'Power actions' })
+  await expect(dialog).toContainText('Current power state: Powered off.')
+  await expect(dialog.getByRole('button', { name: 'Power on', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Power off', exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Power off anyway' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+  await powerButton('gpu-node-02').click()
+  dialog = page.getByRole('dialog', { name: 'Power actions' })
+  await expect(dialog).toContainText('Current power state: Powered on.')
+  await expect(dialog.getByRole('button', { name: 'Power off', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Power on', exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Power on anyway' })).toBeVisible()
+  // A RAM deployment that is on warns that powering off loses its data.
+  await expect(dialog.getByText('RAM deployment', { exact: true })).toBeVisible()
 })

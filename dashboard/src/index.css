@@ -880,29 +880,7 @@ tbody .sw-sticky-selection { z-index: 2; }
 }
 /* ---- Power-actions dialog tiles ------------------------------------------ */
 
-.sw-power-action-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; justify-items: center; }
-.sw-power-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  inline-size: 7rem;
-  aspect-ratio: 1 / 1;
-  padding: 1rem;
-  border: var(--sw-border);
-  border-radius: var(--chakra-radii-lg);
-  background-color: var(--chakra-colors-bg-panel);
-  color: var(--chakra-colors-fg);
-  white-space: normal;
-  text-align: center;
-  height: auto;
-}
-.sw-power-tile:hover { background-color: var(--chakra-colors-bg-subtle); }
-.sw-power-tile[aria-disabled='true'] { opacity: 0.6; cursor: not-allowed; }
-.sw-power-tile__icon { display: inline-flex; line-height: 0; }
-.sw-power-tile__icon--success { color: var(--chakra-colors-green-fg); }
-.sw-power-tile__icon--danger { color: var(--chakra-colors-red-fg); }
+.sw-power-anyway { display: flex; justify-content: center; margin-block-start: 0.75rem; }
 
 /* ---- Operation timeline (numbered) --------------------------------------- */
 
