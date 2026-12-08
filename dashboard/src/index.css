@@ -60,6 +60,18 @@ a:focus-visible {
   line-height: 1;
 }
 
+/* The inventory classifier's square, small-type shape, tinted blue like every tag. */
+.sw-resource-tag.sw-resource-tag--compact {
+  min-height: 1.25rem;
+  padding-inline: 0.3125rem;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--chakra-colors-blue-fg) 14%, transparent);
+  color: var(--chakra-colors-blue-fg);
+  font-size: var(--chakra-font-sizes-xs);
+  font-weight: var(--chakra-font-weights-semibold);
+  letter-spacing: 0.02em;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;
@@ -3841,10 +3853,14 @@ html:has(.sw-wizard) {
  * 1.5rem. A longer address (IPv6) truncates; its copy button still copies the whole value.
  */
 .sw-server-inventory-table .sw-server-col--network { width: 10.75rem; }
-/* Room for the hardware summary's three slots side by side (three 5.25rem tracks plus gaps and cell padding). */
-.sw-server-inventory-table .sw-server-col--hardware { width: 18rem; }
+/*
+ * Room for the hardware summary's three slots side by side (three 5.25rem tracks plus gaps and cell
+ * padding) and the same breathing room after them as the narrower columns keep.
+ */
+.sw-server-inventory-table .sw-server-col--hardware { width: 19.5rem; }
 .sw-server-inventory-table .sw-server-col--zone { width: 5.5rem; }
-.sw-server-inventory-table .sw-server-col--pool { width: 7rem; }
+/* A short Pool name or the Set control; a long name truncates. */
+.sw-server-inventory-table .sw-server-col--pool { width: 5.5rem; }
 .sw-server-inventory-table .sw-server-row-actions { width: 8rem; }
 
 .sw-server-pool,
@@ -4035,16 +4051,20 @@ html:has(.sw-wizard) {
   outline-offset: 1px;
 }
 
-/* Text the size of the tags beside it, on the same line height. */
+/* A compact tag beside the Server's tags, in the warning orange instead of their blue. */
 .sw-server-ram-flag {
   display: inline-flex;
   flex: none;
+  min-height: 1.125rem;
   align-items: center;
-  gap: 0.25rem;
-  block-size: var(--sw-server-identity-control-height);
+  gap: 0.1875rem;
+  padding-inline: 0.3125rem;
+  background: color-mix(in srgb, var(--chakra-colors-orange-fg) 14%, transparent);
   color: var(--chakra-colors-orange-fg);
-  font-size: var(--chakra-font-sizes-xs);
+  font-size: 0.625rem;
   font-weight: var(--chakra-font-weights-semibold);
+  letter-spacing: 0.02em;
+  line-height: 1;
 }
 
 .sw-server-lock-icon {
@@ -4191,26 +4211,8 @@ html:has(.sw-wizard) {
   gap: 0.25rem 0.5rem;
 }
 
-/*
- * The inventory classifier box without its border, tinted by the phase tone; the label text
- * carries the meaning.
- * The double class outranks `.sw-inventory-classifier`, which is declared later.
- */
-.sw-deployment-summary__state[data-tone='green'] { --sw-deployment-tone: var(--chakra-colors-green-fg); }
-.sw-deployment-summary__state[data-tone='red'] { --sw-deployment-tone: var(--chakra-colors-red-fg); }
-.sw-deployment-summary__state[data-tone='orange'] { --sw-deployment-tone: var(--chakra-colors-orange-fg); }
-.sw-deployment-summary__state[data-tone='blue'] { --sw-deployment-tone: var(--chakra-colors-blue-fg); }
-.sw-deployment-summary__state[data-tone='gray'] { --sw-deployment-tone: var(--chakra-colors-fg-muted); }
-.sw-deployment-summary__state[data-tone='purple'] { --sw-deployment-tone: var(--chakra-colors-purple-fg); }
-
-.sw-inventory-classifier.sw-deployment-summary__state {
+.sw-deployment-summary__state {
   flex: none;
-  gap: 0.25rem;
-  border-color: transparent;
-  background: color-mix(in srgb, var(--sw-deployment-tone) 12%, transparent);
-  color: var(--sw-deployment-tone);
-  text-transform: none;
-  letter-spacing: 0.02em;
 }
 
 .sw-server-inventory-table .sw-deployment-summary {

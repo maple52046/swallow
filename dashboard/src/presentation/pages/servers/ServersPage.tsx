@@ -9,7 +9,6 @@ import {
   Filter,
   Lock,
   MemoryStick,
-  PlugZap,
   Plus,
   RefreshCw,
   Rocket,
@@ -17,6 +16,7 @@ import {
   Tags,
   TriangleAlert,
   UploadCloud,
+  Unplug,
   UsersRound,
   type LucideIcon,
 } from 'lucide-react'
@@ -1555,7 +1555,7 @@ function ServerIdentity({
           {server.status.provisioning?.ephemeral && (
             <Tooltip content="RAM deployment · Data written to this Server is lost on power off or reboot">
               <span className="sw-server-ram-flag" role="img" aria-label="RAM deployment">
-                <MemoryStick size={14} aria-hidden />
+                <MemoryStick size={12} aria-hidden />
                 <span aria-hidden>RAM</span>
               </span>
             </Tooltip>
@@ -1670,7 +1670,7 @@ const POWER_CONTROL_BUTTON_PRESENTATION = {
  * fills the table's Power column and leads a mobile card's attribute line, tinted so it reads as a
  * control. The short state label makes the current fact scannable; the accessible name and tooltip
  * retain the complete action and state wording. A Server whose projected power control is `none`
- * (N/A with a plug icon) or `manual` says so instead of an unread state, and its tooltip and accessible
+ * (N/A with an unplugged-cord icon) or `manual` says so instead of an unread state, and its tooltip and accessible
  * name say the button sets up the Power Configuration. Without `onOpen` (a reader who may not act
  * on the Server) only the state is shown.
  */
@@ -1687,9 +1687,9 @@ function ServerPowerButton({ server, onOpen }: { server: Server; onOpen?: () => 
   const control = projectedPowerControl(server)
   const withoutDriver = control === 'none' || control === 'manual' ? POWER_CONTROL_BUTTON_PRESENTATION[control] : null
   const presentation = withoutDriver ?? POWER_BUTTON_PRESENTATION[server.status.provisioning.powerState]
-  // Without a driver the state icon could only say "unknown"; the plug names the missing connection
-  // and takes the label's colour (it inherits `currentColor`).
-  const icon = control === 'none' ? <PlugZap size={16} aria-hidden /> : <ServerPowerIndicator server={server} />
+  // Without a driver the state icon could only say "unknown"; the unplugged cord names the missing
+  // connection and takes the label's colour (it inherits `currentColor`).
+  const icon = control === 'none' ? <Unplug size={16} aria-hidden /> : <ServerPowerIndicator server={server} />
   if (!onOpen) {
     return (
       <span className="sw-server-power-unavailable" aria-label={fullLabel}>
@@ -1774,20 +1774,19 @@ function ServerContextActionLink({
     ? `${action.label} · ${SERVER_ACTIVITY_SECTION_TITLES[action.section]}`
     : action.label
   const Icon = SERVER_CONTEXT_ACTION_ICONS[action.label]
+  // Deploy OS says everything in its label, so it carries no tooltip.
   if (action.label === 'Deploy OS') {
     return (
-      <Tooltip content={tooltip}>
-        <Button
-          variant="plain"
-          size="xs"
-          className="sw-server-context-action"
-          aria-label={`${action.label} for ${serverDisplayName(server)}`}
-          onClick={onDeploy}
-        >
-          <Icon size={13} aria-hidden />
-          <span className="sw-server-context-action__label">{action.label}</span>
-        </Button>
-      </Tooltip>
+      <Button
+        variant="plain"
+        size="xs"
+        className="sw-server-context-action"
+        aria-label={`${action.label} for ${serverDisplayName(server)}`}
+        onClick={onDeploy}
+      >
+        <Icon size={13} aria-hidden />
+        <span className="sw-server-context-action__label">{action.label}</span>
+      </Button>
     )
   }
   return (
@@ -1816,9 +1815,9 @@ function TagSummary({ server, onEdit }: { server: Server; onEdit?: () => void })
     if (tags.length === 0) return null
     return (
       <HStack className="sw-server-tag-summary" gap="1" wrap="wrap">
-        {tags.slice(0, 2).map((tag) => <ResourceTag key={tag}>{tag}</ResourceTag>)}
+        {tags.slice(0, 2).map((tag) => <ResourceTag key={tag} compact>{tag}</ResourceTag>)}
         {tags.length > 2 && (
-          <Tooltip content={tags.join(', ')}><ResourceTag ariaLabel={`${tags.length - 2} more tags`}>+{tags.length - 2}</ResourceTag></Tooltip>
+          <Tooltip content={tags.join(', ')}><ResourceTag compact ariaLabel={`${tags.length - 2} more tags`}>+{tags.length - 2}</ResourceTag></Tooltip>
         )}
       </HStack>
     )
@@ -1850,8 +1849,8 @@ function TagSummary({ server, onEdit }: { server: Server; onEdit?: () => void })
             }}
           >
             <VisuallyHidden>Edit tags for {serverDisplayName(server)}:</VisuallyHidden>
-            {tags.slice(0, 2).map((tag) => <ResourceTag key={tag}>{tag}</ResourceTag>)}
-            {tags.length > 2 && <ResourceTag ariaLabel={`${tags.length - 2} more tags`}>+{tags.length - 2}</ResourceTag>}
+            {tags.slice(0, 2).map((tag) => <ResourceTag key={tag} compact>{tag}</ResourceTag>)}
+            {tags.length > 2 && <ResourceTag compact ariaLabel={`${tags.length - 2} more tags`}>+{tags.length - 2}</ResourceTag>}
           </button>
         </Tooltip>
       )}

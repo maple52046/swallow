@@ -63,8 +63,8 @@ function DeploymentImageValue({ tooltip, children }: { tooltip: string; children
 /**
  * Compact Deployment presentation for Server inventory rows and cards.
  *
- * One line: the lifecycle state is a label in the inventory classifier style (`src/index.css`),
- * tinted by its tone while its text carries the meaning, so installed images no longer make a
+ * One line: the lifecycle state is a tone-tinted badge in the resource tag's shape, whose text
+ * carries the meaning, so installed images no longer make a
  * deployed Server look structurally unrelated to Ready, Failed, or in-progress Servers. The label
  * has no tooltip; why a deployment failed or what is running is one
  * step away through the injected action. After the label comes the installed image name, or the
@@ -90,14 +90,10 @@ export function DeploymentSummary({
     : null
   return (
     <Box as="span" className="sw-deployment-summary">
-      <Box
-        as="span"
-        className="sw-inventory-classifier sw-deployment-summary__state"
-        data-tone={phase.color}
-      >
+      <Badge className="sw-resource-tag sw-deployment-summary__state" colorPalette={phase.color} variant="subtle" gap="1">
         {phase.label}
         {phase.inProgress && <InProgressSpinner />}
-      </Box>
+      </Badge>
       {imageName && (
         <Tooltip content={imageName}>
           <Box as="span" className="sw-deployment-summary__image">{imageName}</Box>
@@ -359,8 +355,7 @@ const SERVER_HEALTH_ICONS: Record<HealthState, LucideIcon> = {
 /**
  * A Server's health as the inventory table reads it: the same badge as `HealthBadge`, except that a
  * deployed Server swallow does not monitor reads Paused in the RAM deployment mark's orange text on
- * a neutral background, so it is not mistaken for Unknown's orange badge, with the reason in its
- * tooltip (`serverHealthPresentation`); other N/A values are muted (`src/index.css`). A decorative
+ * a neutral background, so it is not mistaken for Unknown's orange badge (`serverHealthPresentation`); other N/A values are muted (`src/index.css`). A decorative
  * monitor icon leads each label, in the label's colour. A visually hidden prefix names
  * the axis.
  */
