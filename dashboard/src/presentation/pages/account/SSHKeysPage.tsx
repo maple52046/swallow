@@ -149,7 +149,7 @@ export function SSHKeysPage() {
     setSyncing(true)
     try {
       await sshKeys.requestSync()
-      showToast({ tone: 'info', title: 'Sync requested', description: 'Provisioner status refreshes in a few seconds.' })
+      showToast({ tone: 'info', title: 'Sync requested', description: 'Check the sync status in a few seconds.' })
       setSyncRequests((value) => value + 1)
     } catch (caught) {
       showToast({ tone: 'error', title: 'Sync could not be requested', description: failureText(failureOf(caught, '')) })
@@ -164,7 +164,7 @@ export function SSHKeysPage() {
     <div className="console-page">
       <PageHeader
         title="SSH keys"
-        subtitle="The deployment key swallow uses to manage Servers, and your own keys for logging in to them."
+        subtitle="Manage SSH keys for deployment and Server sign-in."
         actions={
           admin && (
             <Button variant="outline" onClick={() => void requestSync()} loading={syncing} disabled={state.status !== 'ready'}>
@@ -181,7 +181,7 @@ export function SSHKeysPage() {
         <Stack gap="6">
           <SectionSurface
             title="Deployment key"
-            description="Generated when swallow was installed. Swallow logs in with it for SSH readiness and Ansible unless a Site overrides the key."
+            description="Swallow uses this key to manage Servers unless their Site sets another key."
             actions={
               admin && state.data.deploymentKey && (
                 <HStack gap="2" wrap="wrap">
@@ -216,7 +216,7 @@ export function SSHKeysPage() {
             ) : (
               <EmptyState
                 title="No deployment key"
-                message="It is created during installation. On the installation host run `swallowctl install` or `swallowctl upgrade` (or `swallow-api deployment-key ensure`), then refresh this page. OS and Platform deployment are refused until it exists."
+                message="OS and Platform deployments are blocked. Run `swallowctl install` or `swallowctl upgrade` on the installation host, then refresh."
               />
             )}
           </SectionSurface>
@@ -224,8 +224,8 @@ export function SSHKeysPage() {
           <SectionSurface
             title="Your access keys"
             description={admin
-              ? 'Public keys you log in with. Servers deployed after a key is synced accept it for their default user.'
-              : 'Public keys you log in with. Servers of your Pools that you may log in to accept them for your own account.'}
+              ? 'Newly deployed Servers accept synced keys for their default user.'
+              : 'Use these keys to sign in to Servers you can access through your Pools.'}
             actions={
               <HStack gap="2" wrap="wrap">
                 <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'import' })}>
@@ -243,7 +243,7 @@ export function SSHKeysPage() {
             {accessKeys.length === 0 ? (
               <EmptyState
                 title="No access keys"
-                message="Import a public key you already use, or generate a new key pair."
+                message="Import a public key or generate a key pair."
                 action={{ label: 'Import key', onClick: () => setDialog({ kind: 'import' }) }}
               />
             ) : (

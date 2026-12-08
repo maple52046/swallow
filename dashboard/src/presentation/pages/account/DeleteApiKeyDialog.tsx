@@ -66,10 +66,10 @@ export function DeleteApiKeyDialog({ apiKey, onClose, onDeleted }: DeleteApiKeyD
           </Alert>
         )}
         <Text>
-          Scripts, CI jobs, and CLI profiles using <strong>{apiKey.name}</strong> ({apiKey.prefix}…) stop working immediately.
+          Scripts, CI, and CLI profiles using <strong>{apiKey.name}</strong> ({apiKey.prefix}…) lose access immediately.
         </Text>
         <Alert status="warning" title="This cannot be undone">
-          A deleted key cannot be restored. Create a new key and update its users if you still need access.
+          To restore access, create a new key and update anything that uses this one.
         </Alert>
       </Stack>
     </Modal>

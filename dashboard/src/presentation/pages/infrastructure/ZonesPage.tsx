@@ -211,8 +211,8 @@ export function ZonesPage() {
         <ResourceDeleteDialog
           resourceLabel="Zone"
           name={deleting.spec.name}
-          intro="Removing this zone deletes it from Swallow and, when the site's provisioner supports grouping, from the provisioner too."
-          warning="The provisioner may refuse if the zone still has servers."
+          intro="This also removes the Zone from the Site’s Provisioner if it supports Zones."
+          warning="Deletion may fail if the Zone still has Servers."
           onClose={() => setDeleting(null)}
           onDelete={() => infrastructure.deleteZone(deleting.id)}
           onDeleted={() => void handleDeleted()}

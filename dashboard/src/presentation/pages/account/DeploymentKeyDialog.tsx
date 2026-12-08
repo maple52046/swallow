@@ -82,9 +82,8 @@ export function DeploymentKeyDialog({ mode, current, onClose, onChanged }: Deplo
             <FailureMessage failure={error} />
           </Alert>
         )}
-        <Alert status="warning" title="Servers deployed earlier keep the old key">
-          Servers already deployed authorize only the current key ({current.spec.fingerprint}). After this change swallow cannot log in to them with the new key
-          unless their Site overrides the key or they are redeployed.
+        <Alert status="warning" title="Deployed Servers keep the old key">
+          They keep using {current.spec.fingerprint}. Swallow loses access unless their Site overrides the key or you redeploy them.
         </Alert>
         {isReplace ? (
           <>
@@ -104,7 +103,7 @@ export function DeploymentKeyDialog({ mode, current, onClose, onChanged }: Deplo
                 disabled={submitting}
                 autoFocus
               />
-              <Field.HelperText>An unencrypted OpenSSH, PKCS#1, PKCS#8, or SEC1 key. It is stored encrypted and never shown again.</Field.HelperText>
+              <Field.HelperText>Use an unencrypted OpenSSH, PKCS#1, PKCS#8, or SEC1 key. It cannot be viewed after saving.</Field.HelperText>
             </Field.Root>
             <Field.Root>
               <Field.Label htmlFor="deployment-key-name">Name</Field.Label>
@@ -120,8 +119,7 @@ export function DeploymentKeyDialog({ mode, current, onClose, onChanged }: Deplo
           </>
         ) : (
           <Text>
-            Swallow generates a new ed25519 key pair for <strong>{current.spec.name}</strong>, registers its public key in each key-capable provisioner,
-            and removes the previous one. The private key is never shown.
+            A new ed25519 key pair replaces <strong>{current.spec.name}</strong>. You cannot view the private key.
           </Text>
         )}
       </Stack>

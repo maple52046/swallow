@@ -51,7 +51,7 @@ export function useTargetLockProtection(
           setState({
             targetKey,
             lockedTargets: [],
-            error: 'Target protection could not be checked. Refresh and try again.',
+            error: 'Couldn’t check Server locks. Refresh and retry.',
           })
         }
       })

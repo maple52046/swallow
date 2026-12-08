@@ -24,8 +24,8 @@ export function CredentialGuidanceNote({ providerKind }: { providerKind: string 
           {guidance.impact}
         </Text>
         <Text color="fg.muted">
-          Write-only: Swallow stores it encrypted and never shows it again — you can only replace it.
-          {guidance.optional ? ' Optional: leave empty for anonymous access.' : ''}
+          You can replace it but cannot view it after saving.
+          {guidance.optional ? ' Leave blank for anonymous access.' : ''}
         </Text>
       </Stack>
     </Alert>

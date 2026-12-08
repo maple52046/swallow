@@ -70,7 +70,7 @@ test.describe('user interactions', () => {
       await expect(page.getByLabel('Username')).toBeVisible()
       await expect(page.getByLabel('Password')).toBeVisible()
       await expect(page.getByTestId('login-panel')).toBeVisible()
-      await expect(page.getByText('Infrastructure, clearly managed.')).toBeVisible({ visible: viewport.width >= 768 })
+      await expect(page.getByText('Infrastructure', { exact: true })).toBeVisible({ visible: viewport.width >= 768 })
 
       const layout = await page.getByTestId('login-panel').evaluate((panel) => {
         const rect = panel.getBoundingClientRect()
@@ -2772,7 +2772,7 @@ test.describe('user interactions', () => {
     await page.getByRole('button', { name: 'Create site' }).click()
     const siteDialog = page.getByRole('dialog', { name: 'Create site' })
     await expect(siteDialog.getByRole('heading', { name: 'Create site' }).locator('..')).toHaveCSS('flex-direction', 'column')
-    await expect(siteDialog).toHaveAccessibleDescription(/physical or logical infrastructure location/)
+    await expect(siteDialog).toHaveAccessibleDescription('A Site can be a datacenter, cage, or lab.')
     await expect(page.getByLabel('Name')).toBeFocused()
     await page.getByLabel('Name').fill('Singapore DC')
     await page.getByLabel('Description').fill('Regional compute facility')
@@ -2785,7 +2785,7 @@ test.describe('user interactions', () => {
     await page.getByRole('tab', { name: 'Integrations' }).click()
     await expect(page).toHaveURL('/infrastructure/integrations?site=site-3')
 
-    await page.locator('.sw-page-header').getByRole('button', { name: 'Create integration' }).click()
+    await page.locator('.sw-page-header').getByRole('button', { name: 'Add integration' }).click()
     await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Site', exact: true })).toHaveText('Singapore DC')
     await page.getByLabel('Name').fill('MAAS Singapore')
     await page.getByLabel('Endpoint').fill('https://maas.sg.example')

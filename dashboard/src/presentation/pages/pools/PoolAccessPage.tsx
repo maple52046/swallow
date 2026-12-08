@@ -109,12 +109,12 @@ export function PoolAccessPage() {
       <PageHeader
         title={title}
         breadcrumbs={[{ label: 'Pools', href: scopedHref('/pools') }, { label: title }]}
-        subtitle="Members log in to this Pool's Servers with their SSH keys. Owners operate the Pool and decide who has sudo."
+        subtitle="Members sign in with SSH keys; owners manage the Pool and sudo access."
         actions={addAction}
       />
       {access.status === 'loading' && <LoadingState rows={4} />}
       {access.status === 'unavailable' && (
-        <EmptyState title="Pool not found" message="The Pool does not exist, or you are not one of its members." />
+        <EmptyState title="Pool not found" message="The Pool may not exist, or you may not have access." />
       )}
       {access.status === 'error' && <ErrorState message={access.message} requestId={access.requestId} onRetry={access.reload} />}
       {access.status === 'ready' && (
@@ -128,11 +128,11 @@ export function PoolAccessPage() {
           />
           <SectionSurface
             title="Members"
-            description="Changes reach the Servers within a minute. A Platform may narrow what members can do on its nodes; on a Slurm cluster they log in only to login nodes, without sudo."
+            description="Changes reach Servers within a minute. Platforms may restrict access: Slurm members get login nodes only, without sudo."
             flush={access.data.members.length > 0}
           >
             {access.data.members.length === 0 ? (
-              <EmptyState title="No members" message={canManage ? 'Add the people who should use this Pool.' : 'This Pool has no members yet.'} />
+              <EmptyState title="No members" message={canManage ? 'Add people to grant Pool access.' : 'Only owners and admins can add members.'} />
             ) : (
               <MemberList
                 members={access.data.members}

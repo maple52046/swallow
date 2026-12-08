@@ -89,7 +89,6 @@ export function CreateApiKeyDialog({ onClose, onCreated }: CreateApiKeyDialogPro
         onClose={close}
         closeOnInteractOutside={false}
         title="Save your API key"
-        description="This is the only time the key is shown. Swallow keeps only a hash of it."
         footer={
           <Button colorPalette="brand" onClick={close} disabled={!saved}>
             Done
@@ -97,8 +96,8 @@ export function CreateApiKeyDialog({ onClose, onCreated }: CreateApiKeyDialogPro
         }
       >
         <Stack gap="4">
-          <Alert status="warning" title="It cannot be shown again">
-            Copy the key now and store it in your password manager or CI secret store. If you lose it, delete this key and create a new one.
+          <Alert status="warning" title="This key is shown once">
+            Copy it to a password manager or CI secret store. If lost, delete and replace it.
           </Alert>
           <Field.Root>
             <Field.Label htmlFor="api-key-created-secret">API key {created.name}</Field.Label>
@@ -108,11 +107,11 @@ export function CreateApiKeyDialog({ onClose, onCreated }: CreateApiKeyDialogPro
             </InputGroup>
           </Field.Root>
           <Box>
-            <Text fontWeight="medium" fontSize="sm" mb="1">Use it with the CLI</Text>
+            <Text fontWeight="medium" fontSize="sm" mb="1">CLI example</Text>
             <CodeBlock code={CLI_EXAMPLE} language="bash" aria-label="CLI example" />
           </Box>
           <Checkbox checked={saved} onCheckedChange={setSaved}>
-            I have saved the API key
+            API key saved
           </Checkbox>
         </Stack>
       </Modal>
@@ -125,7 +124,7 @@ export function CreateApiKeyDialog({ onClose, onCreated }: CreateApiKeyDialogPro
       onClose={close}
       closeOnInteractOutside={!submitting}
       title="Create API key"
-      description="An API key lets scripts, CI, and the CLI call Swallow as you without a password."
+      description="Access Swallow from scripts, CI, or the CLI."
       onSubmit={(event) => {
         event.preventDefault()
         void create()
@@ -160,7 +159,7 @@ export function CreateApiKeyDialog({ onClose, onCreated }: CreateApiKeyDialogPro
             disabled={submitting}
             autoFocus
           />
-          <Field.HelperText>Unique among your keys, so you can tell where each one is used.</Field.HelperText>
+          <Field.HelperText>Use a unique name for each key.</Field.HelperText>
         </Field.Root>
         <Field.Root>
           <Field.Label htmlFor="api-key-create-expiry">Expires</Field.Label>
@@ -174,7 +173,7 @@ export function CreateApiKeyDialog({ onClose, onCreated }: CreateApiKeyDialogPro
           />
         </Field.Root>
         <Text color="fg.muted" fontSize="sm">
-          The key acts with your permissions. Delete it at any time to revoke it immediately.
+          This key has your permissions. Deleting it revokes access immediately.
         </Text>
       </Stack>
     </Modal>

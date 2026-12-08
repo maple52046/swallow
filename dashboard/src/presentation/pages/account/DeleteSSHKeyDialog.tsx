@@ -16,11 +16,11 @@ interface DeleteSSHKeyDialogProps {
 }
 
 /**
- * Confirms deleting one of the signed-in admin's Access Keys.
+ * Confirms deleting one of the signed-in user's Access Keys.
  *
- * The consequence is stated before the request: swallow removes the key from provisioners where it
- * registered it, so Servers deployed afterwards stop accepting it, but Servers already deployed keep
- * it in their authorized_keys. A backend refusal keeps the dialog open with the reason.
+ * Deletion revokes Directory-based sign-in and removes the key from any provisioner that registered
+ * it for future deployments. Copies in existing Servers' authorized_keys are not removed.
+ * A backend refusal keeps the dialog open with the reason.
  */
 export function DeleteSSHKeyDialog({ sshKey, onClose, onDeleted }: DeleteSSHKeyDialogProps) {
   const { sshKeys } = useApp()
@@ -69,11 +69,10 @@ export function DeleteSSHKeyDialog({ sshKey, onClose, onDeleted }: DeleteSSHKeyD
           </Alert>
         )}
         <Text>
-          Swallow removes <strong>{sshKey.spec.name}</strong> ({sshKey.spec.fingerprint}) from every provisioner where it registered
-          it, so Servers deployed from now on will not accept it.
+          Deleting <strong>{sshKey.spec.name}</strong> ({sshKey.spec.fingerprint}) removes it from future deployments and Directory sign-in.
         </Text>
-        <Alert status="warning" title="Deployed Servers keep the key">
-          Servers that were already deployed still have this key in their authorized_keys. Remove it on those hosts, or redeploy them, if it must stop working there.
+        <Alert status="warning" title="Installed copies still work">
+          Remove the key from affected Servers&apos; authorized_keys files or redeploy those Servers.
         </Alert>
       </Stack>
     </Modal>

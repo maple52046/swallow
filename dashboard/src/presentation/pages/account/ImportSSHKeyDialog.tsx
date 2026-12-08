@@ -51,7 +51,7 @@ export function ImportSSHKeyDialog({ onClose, onImported }: ImportSSHKeyDialogPr
       onClose={close}
       closeOnInteractOutside={!submitting}
       title="Import SSH key"
-      description="Add a public key you already have. Swallow registers it in each key-capable provisioner so Servers deployed afterwards accept it."
+      description="Add an existing public key for Server sign-in."
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -101,7 +101,7 @@ export function ImportSSHKeyDialog({ onClose, onImported }: ImportSSHKeyDialogPr
             spellCheck={false}
             disabled={submitting}
           />
-          <Field.HelperText>One line from a .pub file. ed25519, ECDSA, and RSA (2048 bits or more) keys are accepted.</Field.HelperText>
+          <Field.HelperText>Paste one line from an ed25519, ECDSA, or RSA (2048+ bits) .pub file.</Field.HelperText>
         </Field.Root>
       </Stack>
     </Modal>

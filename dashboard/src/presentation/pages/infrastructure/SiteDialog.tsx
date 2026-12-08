@@ -54,7 +54,7 @@ export function SiteDialog({ site, onClose, onSaved }: SiteDialogProps) {
       onClose={close}
       closeOnInteractOutside={!submitting}
       title={editing ? 'Edit site' : 'Create site'}
-      description="A Site is a physical or logical infrastructure location such as a datacenter, cage, or lab."
+      description="A Site can be a datacenter, cage, or lab."
       onSubmit={(event) => {
         event.preventDefault()
         void submit()

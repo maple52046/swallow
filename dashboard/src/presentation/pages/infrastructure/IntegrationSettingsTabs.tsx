@@ -27,7 +27,7 @@ function SaveRow({ dirty, saving, canSave }: { dirty: boolean; saving: boolean; 
   return (
     <HStack justify="space-between" gap="3" wrap="wrap">
       <Text role="status" fontSize="sm" color={dirty ? 'fg' : 'fg.muted'}>
-        {dirty ? 'Unsaved changes. They are kept while you switch tabs, not when you leave this page.' : 'All changes saved.'}
+        {dirty ? 'Unsaved changes stay across tabs until you leave.' : 'All changes saved.'}
       </Text>
       <Button type="submit" size="sm" colorPalette="brand" loading={saving} disabled={!canSave}>
         Save changes
@@ -84,7 +84,7 @@ export function IntegrationGeneralTab() {
       <IntegrationSettingsPanel
         id="integration-general"
         title="General"
-        description="How this Integration is named and reached. Site, role, and provider are fixed when it is created."
+        description="Site, role, and provider cannot change."
       >
         {error && (
           <Alert status="error" title="Integration could not be saved">
@@ -117,7 +117,7 @@ export function IntegrationGeneralTab() {
           <Checkbox id="integration-enabled" checked={draft.enabled} disabled={saving} onCheckedChange={(checked) => update({ enabled: checked })}>
             Enabled
           </Checkbox>
-          <Field.HelperText>A paused Integration keeps its data, but swallow stops syncing and using it.</Field.HelperText>
+          <Field.HelperText>Pausing stops use and sync without deleting data.</Field.HelperText>
         </Field.Root>
         <SaveRow dirty={dirty} saving={saving} canSave={dirty && valid && !saving} />
       </IntegrationSettingsPanel>
@@ -175,8 +175,8 @@ export function IntegrationConnectionTab() {
         title="Connection"
         description={
           integration.kind === 'repository'
-            ? "Where the Site's Servers read the Local Repository. Saved with this Integration."
-            : 'How swallow talks to the provider and what it does with newly enrolled Servers. Saved with this Integration.'
+            ? 'Where Servers reach the Local Repository.'
+            : 'Connection and enrollment settings for this Integration.'
         }
       >
         {error && (
@@ -249,8 +249,8 @@ export function IntegrationCredentialTab() {
         title="Credential"
         description={
           replacing
-            ? `A ${term} is stored. swallow keeps it encrypted and never shows it; you can replace it here.`
-            : `No ${term} is stored yet. swallow needs one to reach the provider.`
+            ? `${term} set.`
+            : `No ${term} set.`
         }
       >
         {error && (
@@ -272,8 +272,8 @@ export function IntegrationCredentialTab() {
           />
           <Field.HelperText>
             {replacing
-              ? 'Replaces the stored value. It cannot be viewed again after saving.'
-              : 'Stored encrypted. It cannot be viewed again after saving.'}
+              ? 'Saving replaces the current credential.'
+              : 'Used for this Integration only.'}
           </Field.HelperText>
         </Field.Root>
         <Stack align="flex-end">

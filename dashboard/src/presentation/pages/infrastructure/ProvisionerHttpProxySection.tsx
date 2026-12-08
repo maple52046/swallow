@@ -46,8 +46,8 @@ export function ProvisionerHttpProxySection({ integration }: ProvisionerHttpProx
       integration={integration}
       id="integration-http-proxy"
       title="HTTP proxy"
-      description="The proxy MAAS gives the machines it deploys for packages. swallow keeps it and applies it to MAAS; it is not saved with this Integration's connection."
-      credentialNeededFor="reads and applies the proxy"
+      description="Choose how newly deployed Servers reach package repositories."
+      credentialNeededFor="view or change the proxy"
     >
       <HttpProxySetting integrationId={integration.id} />
     </ProvisionerLiveSettingSection>
@@ -65,8 +65,8 @@ function HttpProxySetting({ integrationId }: { integrationId: string }) {
     <AsyncSection
       state={proxy}
       loadingRows={2}
-      unavailableTitle="HTTP proxy settings are unavailable"
-      unavailableHint="Return to the Integrations list and refresh it."
+      unavailableTitle="HTTP proxy unavailable"
+      unavailableHint="Refresh the Integrations list."
     >
       {(current) => <HttpProxyForm integrationId={integrationId} current={current} />}
     </AsyncSection>
@@ -118,7 +118,7 @@ function HttpProxyForm({ integrationId, current }: { integrationId: string; curr
       showToast({
         tone: 'success',
         title: 'HTTP proxy saved',
-        description: 'swallow applies it to MAAS shortly; deployments MAAS starts afterwards use it.',
+        description: 'New deployments use the proxy once it is applied.',
       })
     } catch (caught) {
       setError(failureOf(caught, 'The HTTP proxy could not be saved.'))
@@ -149,7 +149,7 @@ function HttpProxyForm({ integrationId, current }: { integrationId: string; curr
             options={MODE_OPTIONS}
             disabled={saving}
           />
-          <Field.HelperText>{modeText?.help ?? 'Choose how deployed machines reach package repositories.'}</Field.HelperText>
+          <Field.HelperText>{modeText?.help ?? 'Choose how Servers reach package repositories.'}</Field.HelperText>
         </Field.Root>
         {needsUrl && (
           <Field.Root required invalid={showUrlProblem}>
@@ -186,7 +186,7 @@ function HttpProxyForm({ integrationId, current }: { integrationId: string; curr
             <ConvergenceStatus conditions={setting.status.conditions} generation={setting.generation} />
           )}
           <Text fontSize="sm" color="fg.muted">
-            MAAS reports: {observed ? httpProxySummary(observed) : 'not read yet'}.
+            Current proxy: {observed ? httpProxySummary(observed) : 'not checked yet'}.
           </Text>
         </Stack>
         <Button type="button" size="sm" colorPalette="brand" variant="outline" loading={saving} disabled={!canSave} onClick={() => void save()}>
@@ -200,6 +200,6 @@ function HttpProxyForm({ integrationId, current }: { integrationId: string; curr
 /** One configuration in words, naming a mode this console does not know by its value. */
 function httpProxySummary(config: ProvisionerHttpProxyConfig): string {
   const text: { label: string } | undefined = HTTP_PROXY_MODE_TEXT[config.mode]
-  const label = text ? text.label : `an unrecognised mode (${config.mode})`
+  const label = text ? text.label : `unknown mode (${config.mode})`
   return `${label}${config.httpProxy ? ` (${config.httpProxy})` : ''}`
 }

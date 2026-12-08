@@ -65,12 +65,12 @@ test('An admin sees the Directory and confirms the admin sudo setting before it 
   await expect(page.getByText('3 users, 4 groups, 3 sudo rules, 5 hosts')).toBeVisible()
   await expect(page.getByText('First uid and gid')).toBeVisible()
 
-  await page.getByText('Admins use sudo without a password: on').click()
+  await page.getByText('Passwordless admin sudo: on').click()
   const dialog = page.getByRole('alertdialog')
-  await expect(dialog).toContainText('must type their Swallow password')
+  await expect(dialog).toContainText('admins need their Swallow password for sudo on every Server')
   await dialog.getByRole('button', { name: 'Turn off' }).click()
   await expect(page.getByText('Access settings saved')).toBeVisible()
-  await expect(page.getByText('Admins use sudo without a password: off')).toBeVisible()
+  await expect(page.getByText('Passwordless admin sudo: off')).toBeVisible()
 })
 
 test('An admin creates, renames, and deletes an installation-wide Pool on the Pools page', async ({ page }) => {
@@ -104,7 +104,7 @@ test('An admin creates, renames, and deletes an installation-wide Pool on the Po
 
   await table.getByRole('button', { name: 'Delete gpu-shared' }).click()
   const confirm = page.getByRole('alertdialog')
-  await expect(confirm).toContainText('with its members and sudo defaults; nothing changes in the provisioner')
+  await expect(confirm).toContainText('This deletes the Pool Memberships and sudo defaults. External Pools are unchanged.')
   await confirm.getByRole('textbox', { name: 'Pool name confirmation' }).fill('gpu-shared')
   await confirm.getByRole('button', { name: 'Delete pool' }).click()
   await expect(page.getByText('Pool deleted')).toBeVisible()
@@ -145,7 +145,7 @@ test('An owner adds a member, overrides its sudo, and sees the effective values 
   await expect(page.getByText('bob updated')).toBeVisible()
   await expect(members.getByRole('row', { name: /bob/ })).toContainText('Yes, member override')
 
-  await page.getByText('Members have sudo: no').click()
+  await page.getByText('Member sudo: no').click()
   await page.getByRole('button', { name: 'Save defaults' }).click()
   await expect(page.getByText('Sudo defaults saved')).toBeVisible()
   await expect(members.getByRole('row', { name: /admin/ })).toContainText('Yes, Pool default')
@@ -160,13 +160,13 @@ test('An owner adds an account it picks from the Pool\'s candidates, right from 
   await installApiFixtures(page, { identity: 'owner' })
   await page.goto('/pools?site=site-a')
 
-  await page.getByRole('button', { name: 'Add a member to research' }).first().click()
-  const dialog = page.getByRole('dialog', { name: 'Add a member to research' })
+  await page.getByRole('button', { name: 'Add member to research' }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Add member to research' })
   // alice and bob are members already, so the only account left to add is admin.
   const matches = dialog.getByRole('group', { name: 'Matching accounts' })
   await expect(matches.getByRole('button')).toHaveText(['admin'])
   await dialog.locator('#member-add-username').fill('zz')
-  await expect(dialog.getByText('No account that is not already a member matches “zz”.')).toBeVisible()
+  await expect(dialog.getByText('No eligible accounts match “zz”.')).toBeVisible()
   await dialog.locator('#member-add-username').fill('ad')
   await matches.getByRole('button', { name: 'Choose admin' }).click()
   await expect(dialog.locator('#member-add-username')).toHaveValue('admin')
@@ -191,13 +191,13 @@ test('A member sees only its own areas, reads its Pool, and cannot act on Server
 
   await page.goto('/pools?site=site-a')
   await expect(page.getByRole('table', { name: 'Pools' }).getByRole('link', { name: 'research', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Add a member to research' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add member to research' })).toHaveCount(0)
 
   await page.goto('/pools/pool-research?site=site-a')
   await expect(page.getByRole('heading', { name: 'research', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add member' })).toHaveCount(0)
   await expect(page.getByRole('combobox', { name: 'Sudo of bob' })).toHaveCount(0)
-  await expect(page.getByText('Only the Pool\'s owners and admins can change these.')).toBeVisible()
+  await expect(page.getByText('Only owners and admins can edit defaults.')).toBeVisible()
 })
 
 /** Records the paths of admin-only reads a screen must not make for a user who is not an admin. */

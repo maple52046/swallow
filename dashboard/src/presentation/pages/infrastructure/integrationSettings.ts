@@ -57,7 +57,7 @@ export function roleLabel(kind: string): string {
 export function integrationSettingsProblem(kind: string, settings: Record<string, string>): string | null {
   if (kind !== 'repository') return null
   const origin = settings[CONTENT_ORIGIN_SETTING] ?? ''
-  if (!origin) return 'Enter the address Servers read the repository at.'
-  if (!isValidContentOrigin(origin)) return 'Use a scheme, host, and port without a path, for example http://10.0.0.5:8080.'
+  if (!origin) return 'Enter the repository address Servers can reach.'
+  if (!isValidContentOrigin(origin)) return 'Use a scheme, host, and port only (e.g. http://10.0.0.5:8080).'
   return null
 }

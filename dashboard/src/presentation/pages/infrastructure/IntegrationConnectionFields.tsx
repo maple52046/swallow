@@ -45,7 +45,7 @@ export function IntegrationConnectionFields({ kind, providerKind, settings, onSe
           />
           {problem ? <Field.ErrorText>{problem}</Field.ErrorText> : null}
           <Field.HelperText>
-            Where the Site&apos;s Servers read packages, images, and files. It may differ from the endpoint, which only swallow needs to reach.
+            Use an address reachable from the Site&apos;s Servers; it can differ from the endpoint.
           </Field.HelperText>
         </Field.Root>
       </div>
@@ -56,7 +56,7 @@ export function IntegrationConnectionFields({ kind, providerKind, settings, onSe
       <Field.Root disabled={disabled}>
         <Field.Label>Request timeout</Field.Label>
         <Input value={settings.timeout ?? ''} placeholder="30s" onChange={(event) => onSettingChange('timeout', event.target.value)} />
-        <Field.HelperText>Go duration such as 30s or 2m.</Field.HelperText>
+        <Field.HelperText>For example, 30s or 2m.</Field.HelperText>
       </Field.Root>
       <Field.Root disabled={disabled}>
         <Field.Label>TLS verification</Field.Label>
@@ -79,9 +79,9 @@ export function IntegrationConnectionFields({ kind, providerKind, settings, onSe
             disabled={disabled}
             onCheckedChange={(checked) => onSettingChange(AUTO_INSPECT_SETTING, checked ? '' : 'false')}
           >
-            Inspect newly enrolled Servers automatically
+            Inspect after enrollment
           </Checkbox>
-          <Field.HelperText>Swallow waits until enrollment ends, then inspects the hardware so the Server becomes Ready.</Field.HelperText>
+          <Field.HelperText>Turn off to inspect new Servers manually.</Field.HelperText>
         </Field.Root>
       )}
       {providerKind === 'prometheus' && (
@@ -111,7 +111,7 @@ export function IntegrationConnectionFields({ kind, providerKind, settings, onSe
             disabled={disabled}
             onCheckedChange={(checked) => onSettingChange('controllerLeaseDiscovery', checked ? 'true' : '')}
           >
-            Discover dedicated k0s controllers from leases
+            Discover dedicated k0s controllers
           </Checkbox>
         </Field.Root>
       )}

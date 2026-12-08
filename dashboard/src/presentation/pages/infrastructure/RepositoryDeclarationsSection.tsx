@@ -12,9 +12,9 @@ import { declarersText } from './localRepositoryPresentation'
 export function RepositoryDeclarationsSection({ python }: { python: readonly LocalRepositoryPythonRequirement[] }) {
   const title = 'Declared Python packages'
   return (
-    <SectionSurface title={title} description="Fetched on first request through the pypi source." className="sw-local-repository-section" flush>
+    <SectionSurface title={title} description="Packages are fetched on first request." className="sw-local-repository-section" flush>
       {python.length === 0 ? (
-        <div className="sw-section-empty">No module of this build declares a Python package.</div>
+        <div className="sw-section-empty">No Python packages declared.</div>
       ) : (
         <Box as="ul" className="sw-local-repository-declarations__list" aria-label={title}>
           {python.map((entry) => (

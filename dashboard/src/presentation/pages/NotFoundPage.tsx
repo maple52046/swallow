@@ -10,7 +10,7 @@ export function NotFoundPage() {
     <RouteErrorTemplate
       code="404"
       title="Page not found"
-      message="Check the URL or return to Overview."
+      message="Check the URL."
       action={
         <Button colorPalette="brand" onClick={() => navigate('/')}>
           <Home size={16} />

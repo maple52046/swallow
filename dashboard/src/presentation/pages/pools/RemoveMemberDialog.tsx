@@ -51,11 +51,11 @@ export function RemoveMemberDialog({ poolId, poolName, member, isSelf, onClose, 
           </Alert>
         )}
         <Text>
-          Within a minute <strong>{member.username}</strong> can no longer log in to {poolName}&apos;s Servers or use sudo there. SSH sessions already open are not ended, and their files stay.
+          <strong>{member.username}</strong> loses SSH and sudo access to {poolName}&apos;s Servers within a minute. Open SSH sessions and files stay.
         </Text>
         {isSelf && (
           <Alert status="warning" title="You are removing yourself">
-            You lose access to this Pool as soon as you confirm. Only another owner or an admin can add you back.
+            You lose Pool access immediately. Only another owner or an admin can add you back.
           </Alert>
         )}
       </Stack>

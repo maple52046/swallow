@@ -105,7 +105,7 @@ export function PlatformLifecycleActions({ platform, operation, targetServerIds,
   )
 
   const lockedDisabledReason = targetProtection.checking
-    ? 'Checking Server locks.'
+    ? 'Checking Server locks'
     : targetProtection.error
       ? targetProtection.error
       : targetProtection.lockedNames.length > 0

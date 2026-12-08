@@ -64,10 +64,10 @@ export function syncStatePresentation(state: string, synchronizing: boolean): It
  * judging readiness itself.
  */
 export function readyDeploymentsText(mode: string, unserved: number): string {
-  if (mode !== 'cache') return 'Deployments are accepted and fetch every artifact from the local repository.'
-  if (unserved === 0) return 'Deployments are accepted and fetch what the local repository serves from it; it serves every source and file.'
+  if (mode !== 'cache') return 'Deployments use only the Local Repository.'
+  if (unserved === 0) return 'All sources and files are available locally.'
   const missing = unserved === 1 ? '1 source or file is' : `${unserved} sources or files are`
-  return `Deployments are accepted. ${missing} not served yet; deployments fetch what they need of those from the upstream sources meanwhile.`
+  return `${missing} still fetched from upstream.`
 }
 
 /**
@@ -79,10 +79,10 @@ export function readyDeploymentsText(mode: string, unserved: number): string {
  */
 export function notReadyText(ready: Condition | undefined, judged: boolean): string {
   if (ready?.status === 'false' && ready.reason === 'not_serving') {
-    return 'The worker has not checked the repository since deployments started using it; it synchronizes it shortly.'
+    return 'Waiting for the first check with the new settings.'
   }
   if (ready?.status === 'false' && ready.message) return ready.message
-  return judged ? 'Deployments that fetch from it are refused until it is ready.' : 'The worker has not looked at this Integration yet.'
+  return judged ? 'Deployments that need this repository are blocked.' : 'This Integration has not been checked yet.'
 }
 
 /**

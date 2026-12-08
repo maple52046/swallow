@@ -59,7 +59,7 @@ export function CreateUserDialog({ onClose, onCreated }: CreateUserDialogProps) 
       onClose={close}
       closeOnInteractOutside={!submitting}
       title="Create user"
-      description="The person signs in to Swallow with this username and password, and logs in to the Servers of their Pools with their SSH keys."
+      description="Use a password for Swallow and SSH keys for Pool Servers."
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -96,9 +96,9 @@ export function CreateUserDialog({ onClose, onCreated }: CreateUserDialogProps) 
             autoFocus
           />
           {usernameInvalid ? (
-            <Field.ErrorText>Start with a lowercase letter or _, then use lowercase letters, digits, _ or -.</Field.ErrorText>
+            <Field.ErrorText>Start with a lowercase letter or _; continue with lowercase letters, digits, _ or -.</Field.ErrorText>
           ) : (
-            <Field.HelperText>Also the Linux login. It cannot be changed later.</Field.HelperText>
+            <Field.HelperText>The username is also the Linux login and cannot change.</Field.HelperText>
           )}
         </Field.Root>
         <Field.Root required invalid={problem !== null}>
@@ -110,7 +110,7 @@ export function CreateUserDialog({ onClose, onCreated }: CreateUserDialogProps) 
             autoComplete="new-password"
             disabled={submitting}
           />
-          {problem ? <Field.ErrorText>{problem}</Field.ErrorText> : <Field.HelperText>At least 8 characters. Give it to the person privately; they can change it.</Field.HelperText>}
+          {problem ? <Field.ErrorText>{problem}</Field.ErrorText> : <Field.HelperText>Use at least 8 characters and share the password privately.</Field.HelperText>}
         </Field.Root>
         <Field.Root>
           <Field.Label htmlFor="user-create-role">Role</Field.Label>

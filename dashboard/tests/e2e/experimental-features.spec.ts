@@ -50,7 +50,7 @@ test('Experimental features are on in development and switch live from the accou
 
   await page.getByRole('button', { name: 'Account menu' }).click()
   await page.getByRole('menuitem', { name: 'Experimental features' }).click()
-  await dialog.getByRole('button', { name: 'Reset to defaults' }).click()
+  await dialog.getByRole('button', { name: 'Restore defaults' }).click()
   await expect(dialog.getByLabel('Alerts', { exact: true })).toBeChecked()
   await dialog.getByRole('button', { name: 'Done' }).click()
   await expect(alertsCard).toContainText('1 critical')
@@ -177,7 +177,7 @@ test.describe('with every in-development feature hidden (the release view)', () 
     await page.goto('/servers/srv-2/summary?site=site-a')
     const card = page.getByRole('region', { name: 'Power control' })
     await expect(card.getByText('virsh (libvirt) — virtual machine')).toBeVisible()
-    await expect(card).toContainText('Boot Media is not available')
+    await expect(card).toContainText('Boot Media is unavailable')
     await expect(page.getByRole('heading', { name: 'Boot media' })).toHaveCount(0)
 
     expect(hiddenRequests).toEqual([])

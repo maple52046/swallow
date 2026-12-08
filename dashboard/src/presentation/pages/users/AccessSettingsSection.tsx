@@ -46,7 +46,7 @@ export function AccessSettingsSection({ onChanged }: { onChanged: () => void }) 
   }
 
   return (
-    <SectionSurface title="Access settings" description="Installation-wide rules that apply to every admin.">
+    <SectionSurface title="Access settings" description="Access rules for all admins.">
       {settings.status === 'loading' && <LoadingState rows={2} />}
       {(settings.status === 'error' || settings.status === 'unavailable') && (
         <ErrorState message={settings.message} requestId={settings.status === 'error' ? settings.requestId : undefined} onRetry={settings.reload} />
@@ -66,18 +66,18 @@ export function AccessSettingsSection({ onChanged }: { onChanged: () => void }) 
             <Switch.HiddenInput />
             <Switch.Control><Switch.Thumb /></Switch.Control>
             <Switch.Label>
-              Admins use sudo without a password: {settings.data.adminSudoPasswordless ? 'on' : 'off'}
+              Passwordless admin sudo: {settings.data.adminSudoPasswordless ? 'on' : 'off'}
             </Switch.Label>
           </Switch.Root>
           <DescriptionList items={[{ label: 'First uid and gid', value: String(settings.data.posixIdStart) }]} />
           <Text color="fg.muted" fontSize="sm">
-            The id range was chosen at installation and cannot change after the first account received an id.
+            The ID range is fixed after the first account receives an ID.
           </Text>
         </Stack>
       )}
       <ConfirmDialog
         open={pending !== null}
-        title={pending ? 'Let admins use sudo without a password?' : 'Make admins enter a password for sudo?'}
+        title={pending ? 'Enable passwordless admin sudo?' : 'Require a password for admin sudo?'}
         confirmLabel={pending ? 'Turn on' : 'Turn off'}
         destructive={false}
         busy={saving}
@@ -86,8 +86,8 @@ export function AccessSettingsSection({ onChanged }: { onChanged: () => void }) 
       >
         <Text>
           {pending
-            ? 'Every admin can become root on every Server without typing their password. The change reaches the Servers within a minute.'
-            : 'Every admin must type their Swallow password for sudo on every Server. Admins who sign in only with SSH keys still need that password. The change reaches the Servers within a minute.'}
+            ? 'Within a minute, all admins can become root on every Server without a password.'
+            : 'Within a minute, admins need their Swallow password for sudo on every Server, even after SSH sign-in.'}
         </Text>
       </ConfirmDialog>
     </SectionSurface>

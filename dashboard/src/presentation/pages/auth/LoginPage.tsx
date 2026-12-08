@@ -96,9 +96,9 @@ export function LoginPage() {
           </HStack>
           <Box position="relative">
             <Heading size="3xl" maxW="12ch" fontWeight="semibold" letterSpacing="tight">
-              Infrastructure, clearly managed.
+              Infrastructure
             </Heading>
-            <Text mt="4" color="whiteAlpha.800">Operate servers, platforms, and workflows.</Text>
+            <Text mt="4" color="whiteAlpha.800">Servers, Platforms, and Workflows</Text>
           </Box>
         </Flex>
 
@@ -110,11 +110,10 @@ export function LoginPage() {
                 <Text fontSize="xl" fontWeight="bold" color="fg" letterSpacing="tight">Swallow</Text>
               </HStack>
               <Heading size="2xl" fontWeight="semibold">Sign in</Heading>
-              <Text color="fg.muted">Continue to the console.</Text>
             </Stack>
             {error && <Alert status="error" title={<FailureMessage failure={error} />} />}
             {!error && sessionEnded && (
-              <Alert status="info" title="Your session ended">Sign in again to continue where you left off.</Alert>
+              <Alert status="info" title="Session ended">Sign in again to continue.</Alert>
             )}
             <chakra.form onSubmit={(event) => void submit(event)}>
               <Stack gap="5">

@@ -79,7 +79,6 @@ export function GenerateSSHKeyDialog({ onClose, onGenerated }: GenerateSSHKeyDia
         onClose={close}
         closeOnInteractOutside={false}
         title="Save your private key"
-        description="This is the only time the private key is shown. Swallow keeps only the public key."
         footer={
           <Button colorPalette="brand" onClick={close} disabled={!saved}>
             Done
@@ -87,8 +86,8 @@ export function GenerateSSHKeyDialog({ onClose, onGenerated }: GenerateSSHKeyDia
         }
       >
         <Stack gap="4">
-          <Alert status="warning" title="It cannot be shown again">
-            Download or copy the private key now and store it somewhere safe. If you lose it, delete this key and generate a new one.
+          <Alert status="warning" title="This key is shown once">
+            Download or copy it to a safe place. If lost, delete and replace it.
           </Alert>
           <Field.Root>
             <HStack justify="space-between" width="full">
@@ -110,11 +109,11 @@ export function GenerateSSHKeyDialog({ onClose, onGenerated }: GenerateSSHKeyDia
               spellCheck={false}
             />
             <Field.HelperText>
-              Save it with permissions 0600, for example as ~/.ssh/{privateKeyFileName(secret.name)}.
+              Save as ~/.ssh/{privateKeyFileName(secret.name)} with permissions 0600.
             </Field.HelperText>
           </Field.Root>
           <Checkbox checked={saved} onCheckedChange={setSaved}>
-            I have saved the private key
+            Private key saved
           </Checkbox>
         </Stack>
       </Modal>
@@ -127,7 +126,7 @@ export function GenerateSSHKeyDialog({ onClose, onGenerated }: GenerateSSHKeyDia
       onClose={close}
       closeOnInteractOutside={!submitting}
       title="Generate SSH key pair"
-      description="Swallow generates an ed25519 key pair, keeps the public key as one of your Access Keys, and shows the private key once."
+      description="Create an ed25519 key pair and save the private key when shown."
       onSubmit={(event) => {
         event.preventDefault()
         void generate()
@@ -164,7 +163,7 @@ export function GenerateSSHKeyDialog({ onClose, onGenerated }: GenerateSSHKeyDia
           />
         </Field.Root>
         <Text color="fg.muted" fontSize="sm">
-          The public key is registered in each key-capable provisioner, so Servers deployed afterwards accept it.
+          The public key is added to your Access Keys.
         </Text>
       </Stack>
     </Modal>

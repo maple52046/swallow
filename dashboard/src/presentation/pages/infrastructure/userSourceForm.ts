@@ -23,7 +23,7 @@ function sourceUrlProblem(value: string): string | null {
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return 'Use an http:// or https:// URL.'
   if (!url.hostname) return 'Name the archive host.'
-  if (url.username || url.password) return 'Leave the user and password out; the spec is shown in plain text.'
+  if (url.username || url.password) return 'Leave credentials out; the URL is visible after saving.'
   return null
 }
 
@@ -67,11 +67,11 @@ export function debSourceProblems(draft: DebSourceDraft, context: DebSourceConte
   if (!name) problems.name = 'Enter a name.'
   else if (!isValidSourceName(name)) {
     problems.name = 'Use 1 to 63 lower-case letters, digits, ".", "_", or "-", starting and ending with a letter or digit.'
-  } else if (context.userSources.some((source) => source.name === name)) problems.name = `You already have a source named ${name}.`
+  } else if (context.userSources.some((source) => source.name === name)) problems.name = `A source named ${name} already exists.`
   else {
     const declared = context.effectiveSources.find((source) => source.name === name && !isUserDeclared(source))
     if (declared && (declared.format !== 'deb' || declared.url !== url)) {
-      problems.name = `A module already declares ${name} with another format or URL; choose another name.`
+      problems.name = `“${name}” uses a different format or URL. Choose another name.`
     }
   }
 

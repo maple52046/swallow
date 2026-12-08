@@ -45,7 +45,7 @@ test('Generating an access key shows the private key once and blocks dismissal u
   await page.keyboard.press('Escape')
   await expect(page.getByRole('heading', { name: 'Save your private key' })).toBeVisible()
 
-  await page.getByText('I have saved the private key').click()
+  await page.getByText('Private key saved').click()
   await done.click()
   await expect(page.getByText('SSH key pair generated')).toBeVisible()
   await expect(page.getByRole('table', { name: 'Access keys' })).toContainText('ops-jumpbox')
@@ -120,7 +120,7 @@ test('Regenerating the deployment key warns about deployed Servers before sendin
   await installApiFixtures(page, { onSSHKeyRequest: (method, path) => requests.push(`${method} ${path}`) })
   await page.goto('/account/ssh-keys')
   await page.getByRole('button', { name: 'Regenerate' }).click()
-  await expect(page.getByText('Servers deployed earlier keep the old key')).toBeVisible()
+  await expect(page.getByText('Deployed Servers keep the old key')).toBeVisible()
   await page.getByRole('button', { name: 'Regenerate key' }).click()
 
   await expect(page.getByText('Deployment key regenerated')).toBeVisible()

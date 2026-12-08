@@ -107,7 +107,7 @@ export function PoolsPage() {
     <div className="console-page">
       <PageHeader
         title="Pools"
-        subtitle="Groups of servers from any site, who may use them, and whether they have sudo there."
+        subtitle="Group Servers and manage access."
         actions={
           admin ? (
             <Button colorPalette="brand" onClick={() => setEditor('create')}>
@@ -124,13 +124,13 @@ export function PoolsPage() {
       {rows && (
         <SectionSurface
           title={admin ? 'Every Pool' : 'Your Pools'}
-          description={admin ? 'Place servers in a Pool from the server list; open a Pool to manage who uses it.' : 'The Pools an owner added you to. Open one to see its members.'}
+          description={admin ? 'Assign Servers from the Servers list; open a Pool to manage access.' : 'Open a Pool to see its members.'}
           flush={rows.length > 0}
         >
           {rows.length === 0 ? (
             <EmptyState
               title="No Pools"
-              message={admin ? 'Create a Pool, place servers in it, then add its members.' : 'Ask a Pool owner or an admin to add you to a Pool.'}
+              message={admin ? 'Create a Pool to assign Servers and add members.' : 'Ask a Pool owner or admin to add you.'}
               action={admin ? { label: 'Create pool', onClick: () => setEditor('create') } : undefined}
             />
           ) : (
@@ -161,8 +161,8 @@ export function PoolsPage() {
         <ResourceDeleteDialog
           resourceLabel="Pool"
           name={deleting.name}
-          intro="Removing this pool deletes it from Swallow with its members and sudo defaults; nothing changes in the provisioner."
-          warning="Swallow refuses while a server is still placed in the pool."
+          intro="This deletes the Pool Memberships and sudo defaults. External Pools are unchanged."
+          warning="Move its Servers out of the Pool first."
           onClose={() => setDeleting(null)}
           onDelete={() => infrastructure.deletePool(deleting.id)}
           onDeleted={handleDeleted}
@@ -202,7 +202,7 @@ function PoolList({ rows, hrefFor, actionsFor, onAddMember }: PoolListProps) {
     return (
       <HStack gap="1" justify="flex-end">
         {addMember && (
-          <Button size="xs" variant="outline" onClick={addMember} aria-label={`Add a member to ${row.name}`}>
+          <Button size="xs" variant="outline" onClick={addMember} aria-label={`Add member to ${row.name}`}>
             <UserPlus size={14} />
             Add member
           </Button>

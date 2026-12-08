@@ -56,7 +56,7 @@ export function PoolDialog({ pool, onClose, onSaved }: PoolDialogProps) {
       onClose={close}
       closeOnInteractOutside={!submitting}
       title={editing ? 'Edit pool' : 'Create pool'}
-      description="A Pool groups servers from any site for the people who use them. Its owners operate its servers, and its members log in to them."
+      description="Group Servers from any Site and grant members access."
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -83,7 +83,7 @@ export function PoolDialog({ pool, onClose, onSaved }: PoolDialogProps) {
             Name <Field.RequiredIndicator />
           </Field.Label>
           <Input value={name} onChange={(event) => setName(event.target.value)} autoFocus />
-          {editing && <Field.HelperText>Renaming keeps the Pool's members, sudo defaults, and Linux group names.</Field.HelperText>}
+          {editing && <Field.HelperText>Renaming keeps members, sudo defaults, and Linux groups.</Field.HelperText>}
         </Field.Root>
         <Field.Root>
           <Field.Label>Description</Field.Label>

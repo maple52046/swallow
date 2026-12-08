@@ -176,7 +176,7 @@ export function LocalRepositoryContentBrowser({ siteId, sources }: LocalReposito
   return (
     <SectionSurface
       title="Content"
-      description="What the repository serves now, read live from it. Choose a format, then narrow it to one source or a name."
+      description="Browse available content by format, source, or name."
       className="sw-local-repository-content"
       flush
     >
@@ -227,10 +227,10 @@ export function LocalRepositoryContentBrowser({ siteId, sources }: LocalReposito
             title={filtered ? 'Nothing matches' : `No ${formatNoun} yet`}
             message={
               filtered
-                ? 'No item of this format matches the source and search. Clear them to see everything.'
-                : 'The repository serves none of this format yet. Content appears as its sources sync.'
+                ? 'Clear filters to see all content in this format.'
+                : 'Content appears as sources sync.'
             }
-            action={filtered ? { label: 'Clear source and search', onClick: clearFilters } : undefined}
+            action={filtered ? { label: 'Clear filters', onClick: clearFilters } : undefined}
           />
         </div>
       )}

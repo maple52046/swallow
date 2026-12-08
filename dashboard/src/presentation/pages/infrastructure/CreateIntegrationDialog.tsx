@@ -115,7 +115,7 @@ export function CreateIntegrationDialog({ sites: availableSites, defaultSiteId, 
       size="xl"
       closeOnInteractOutside={!submitting}
       title="Create integration"
-      description="An Integration connects exactly one Site to one external provider."
+      description="Connect a Site to an external provider."
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -198,10 +198,6 @@ export function CreateIntegrationDialog({ sites: availableSites, defaultSiteId, 
             {credentialGuidance(providerKind).term} {credentialRequired && <Field.RequiredIndicator />}
           </Field.Label>
           <Input type="password" value={credential} onChange={(event) => setCredential(event.target.value)} autoComplete="new-password" />
-          <Field.HelperText>
-            Write-only. Swallow stores it encrypted and never returns it.
-            {credentialRequired ? '' : ' Optional for this provider — leave empty for anonymous access.'}
-          </Field.HelperText>
         </Field.Root>
         <section className="sw-integration-settings" aria-labelledby="integration-settings-title">
           <Heading as="h3" size="sm" id="integration-settings-title">

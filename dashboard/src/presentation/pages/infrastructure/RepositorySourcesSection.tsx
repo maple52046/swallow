@@ -57,14 +57,14 @@ export function RepositorySourcesSection({ sources, synchronizing }: { sources: 
   return (
     <SectionSurface
       title="Repository sources"
-      description="The upstreams the repository mirrors or caches, as the worker last observed them."
+      description="Upstream sources this repository mirrors or caches."
       className="sw-local-repository-section"
       flush
     >
       {sources.length === 0 ? (
         <div className="sw-section-empty">
           <strong>No sources</strong>
-          <span>No module declares a source and you have added none.</span>
+          <span>Add a source under User sources.</span>
         </div>
       ) : (
         <ResponsiveDataView
@@ -119,7 +119,7 @@ export function RepositorySourcesSection({ sources, synchronizing }: { sources: 
                   <ResourceCardField label="Declared by">{declarersText(source.declaredBy)}</ResourceCardField>
                   <ResourceCardField label="Last synced"><LastSynced at={source.lastSyncedAt} /></ResourceCardField>
                   <ResourceCardField label="Items">{formatContentCount(source.contentCount)}</ResourceCardField>
-                  {servesLastSync(source, synchronizing) && <ResourceCardField label="Serving">Its last sync, while this one runs</ResourceCardField>}
+                  {servesLastSync(source, synchronizing) && <ResourceCardField label="Serving">Content from the last sync</ResourceCardField>}
                   {(source.suites.length > 0 || source.components.length > 0) && (
                     <ResourceCardField label="Suites and components"><SourceScope source={source} /></ResourceCardField>
                   )}

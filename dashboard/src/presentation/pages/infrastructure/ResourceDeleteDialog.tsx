@@ -89,7 +89,7 @@ export function ResourceDeleteDialog({
           </Alert>
         )}
         <Alert status="warning" title="This cannot be undone">
-          {intro ?? `Only the ${resourceLabel} registration is removed from Swallow.`} {warning}
+          {intro ?? `Only the ${resourceLabel} registration is deleted.`} {warning}
         </Alert>
         <Field.Root required>
           <Field.Label>

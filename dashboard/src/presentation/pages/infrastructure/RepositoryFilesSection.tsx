@@ -29,14 +29,14 @@ export function RepositoryFilesSection({ files, synchronizing }: { files: readon
   return (
     <SectionSurface
       title="Files"
-      description="Single files the modules declare, each verified against its declared sha256."
+      description="Files are checked against their SHA-256 digests."
       className="sw-local-repository-section"
       flush
     >
       {files.length === 0 ? (
         <div className="sw-section-empty">
           <strong>No files</strong>
-          <span>No module of this build declares a file.</span>
+          <span>No files to sync.</span>
         </div>
       ) : (
         <ResponsiveDataView

@@ -9,9 +9,9 @@ interface ProvisionerLiveSettingSectionProps {
   /** Prefix of the heading's id, which labels the section for assistive technology. */
   id: string
   title: string
-  /** What the setting does for deployed machines, and that swallow applies it to MAAS. */
+  /** What the setting changes for deployed Servers. */
   description: ReactNode
-  /** What the user cannot do until the Integration has a credential, ending the shared notice. */
+  /** Action that needs a credential, completing the shared notice. */
   credentialNeededFor: string
   /** The live editor, rendered only when the Integration has a credential to reach MAAS with. */
   children: ReactNode
@@ -39,7 +39,7 @@ export function ProvisionerLiveSettingSection({
         children
       ) : (
         <Alert status="info" title="No MAAS API key">
-          Set the Integration&apos;s credential on the Credential tab first; swallow {credentialNeededFor} with it.
+          Set the key on the Credential tab to {credentialNeededFor}.
         </Alert>
       )}
     </IntegrationSettingsPanel>

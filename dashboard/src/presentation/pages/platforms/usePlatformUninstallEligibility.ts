@@ -39,7 +39,7 @@ export function usePlatformUninstallEligibility(platforms: readonly Platform[]):
   }
 
   const disabledReason = status === 'checking' && lifecycleEligible.length > 0
-    ? 'Checking target protection.'
+    ? 'Checking Server locks'
     : eligible.length === 0
       ? 'No selected platform can be uninstalled.'
       : undefined

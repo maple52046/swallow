@@ -48,10 +48,10 @@ export function DeleteUserDialog({ account, onClose, onDeleted }: DeleteUserDial
           </Alert>
         )}
         <Text>
-          <strong>{account.username}</strong> is signed out everywhere, leaves every Pool, and loses their SSH and API keys. Within a minute they can no longer log in to any Server.
+          <strong>{account.username}</strong> is signed out everywhere, leaves all Pools, and loses their SSH and API keys. Server sign-in stops within a minute.
         </Text>
         <Alert status="warning" title="This cannot be undone">
-          Files they own on Servers stay. Their uid is never given to anyone else, so a new user with the same name does not inherit those files.
+          Their Server files stay. Reusing the username does not transfer ownership.
         </Alert>
       </Stack>
     </ConfirmDialog>

@@ -52,7 +52,7 @@ function draftOf(repository: LocalRepository): SpecDraft {
 }
 
 const ADD_FIELDS: ReadonlyArray<{ field: keyof DebSourceDraft; label: string; placeholder: string; help?: string; required: boolean }> = [
-  { field: 'name', label: 'Name', placeholder: 'ubuntu-ports', help: 'Part of the address Servers read the source at.', required: true },
+  { field: 'name', label: 'Name', placeholder: 'ubuntu-ports', help: 'Part of the source URL Servers use.', required: true },
   { field: 'url', label: 'URL', placeholder: 'http://archive.ubuntu.com/ubuntu', required: true },
   { field: 'suites', label: 'Suites', placeholder: 'noble, noble-updates', help: 'Separate words with commas or spaces.', required: true },
   { field: 'components', label: 'Components', placeholder: 'main, universe', required: true },
@@ -153,10 +153,10 @@ export function UserSourcesDialog({ siteId, repository, onClose, onSaved, onConf
       size="xl"
       closeOnInteractOutside={!saving}
       title="Manage user sources"
-      description={`Add or remove the sources you asked this Site's Local Repository to mirror. Changes apply when you save; ${
+      description={`Save your changes to update the Local Repository. ${
         modeConverges(draft.mode)
-          ? 'new sources read Pending until the worker syncs them.'
-          : "the worker syncs new sources once this Site's deployments use the local repository."
+          ? 'New sources stay Pending until synced.'
+          : 'Sync starts when deployments use the Local Repository.'
       }`}
       footer={
         <>
@@ -171,14 +171,14 @@ export function UserSourcesDialog({ siteId, repository, onClose, onSaved, onConf
     >
       <Stack gap="5">
         {conflict && (
-          <Alert status="warning" title="This Site's Local Repository changed since you opened this dialog">
+          <Alert status="warning" title="User sources changed">
             {conflict === 'waiting'
-              ? 'Nothing was saved. Loading the current sources…'
-              : 'Nothing was saved. The list now shows the current sources; make your change again.'}
+              ? 'No changes saved. Loading the current sources…'
+              : 'No changes saved. Review the current sources and try again.'}
           </Alert>
         )}
         {error && (
-          <Alert status="error" title="User sources could not be saved">
+          <Alert status="error" title="User sources not saved">
             <FailureMessage failure={error} />
           </Alert>
         )}
@@ -207,14 +207,14 @@ export function UserSourcesDialog({ siteId, repository, onClose, onSaved, onConf
         {moduleSources.length > 0 && (
           <Box as="details" className="sw-local-repository-dialog__modules">
             <summary>
-              <Lock size={14} aria-hidden /> Sources declared by modules ({moduleSources.length}), not editable here
+              <Lock size={14} aria-hidden /> Module sources ({moduleSources.length}) · read-only
             </summary>
-            <Box as="ul" className="sw-local-repository-dialog__list" aria-label="Sources declared by modules">
+            <Box as="ul" className="sw-local-repository-dialog__list" aria-label="Read-only module sources">
               {moduleSources.map((source) => (
                 <li key={source.name}>
                   <Text fontWeight="semibold">{source.name}</Text>
                   <Text fontSize="xs" color="fg.muted">
-                    {source.format} · declared by {declarersText(source.declaredBy)}. It changes with the module, not here.
+                    {source.format} · {declarersText(source.declaredBy)}
                   </Text>
                 </li>
               ))}
@@ -227,7 +227,7 @@ export function UserSourcesDialog({ siteId, repository, onClose, onSaved, onConf
             Add a Debian or Ubuntu source
           </Heading>
           <Text color="fg.muted" fontSize="sm" mb="3">
-            An apt archive the modules do not declare. Leave credentials out of the URL: the spec is shown in plain text.
+            Leave credentials out of the archive URL; it is visible after saving.
           </Text>
           <div className="sw-resource-form-grid">
             {ADD_FIELDS.map((item) => {

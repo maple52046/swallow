@@ -41,7 +41,7 @@ const HOLD_DETAIL: Record<string, string> = {
  */
 export function describeConvergence(conditions: readonly Condition[], generation: number): ConvergenceSummary {
   if (conditions.length === 0) {
-    return { state: 'pending', label: 'Pending', badgeStatus: 'pending', detail: 'Swallow has not checked the provisioner yet.' }
+    return { state: 'pending', label: 'Pending', badgeStatus: 'pending', detail: 'Not checked yet' }
   }
   const attention = findCondition(conditions, ConditionTypes.requiresAttention)
   if (attention?.status === 'true') {
@@ -69,7 +69,7 @@ export function describeConvergence(conditions: readonly Condition[], generation
   if (current && realized.status === 'true') {
     return { state: 'in_sync', label: 'In sync', badgeStatus: 'ok', detail: '' }
   }
-  return { state: 'converging', label: 'Applying', badgeStatus: 'running', detail: 'The provisioner is being updated to match.' }
+  return { state: 'converging', label: 'Applying', badgeStatus: 'running', detail: '' }
 }
 
 /**

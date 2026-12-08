@@ -64,7 +64,7 @@ export function ZoneDialog({ zone, sites, defaultSiteId, onClose, onSaved }: Zon
       onClose={close}
       closeOnInteractOutside={!submitting}
       title={editing ? 'Edit zone' : 'Create zone'}
-      description="A Zone groups servers of one site for availability or organization, realized in the provisioner when it supports zones."
+      description="Group Servers within one Site."
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
