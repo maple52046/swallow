@@ -93,7 +93,7 @@ test('fleet overview, discovery search, quick lenses, and contextual actions sta
   expect(deploymentActionPlacement.actionAfterState).toBe(true)
   await deployAction.focus()
   await expect(deployAction).toBeFocused()
-  await expect(page.getByRole('tooltip')).toHaveText('Deploy OS')
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
   // The Actions column holds only the labelled mutation menu, the same width on every row.
   const triggers = [ready, changing, issue].map((row) => row.locator('.sw-server-row-actions').getByRole('button', { name: /^Actions for gpu-node-0/ }))
   for (const trigger of triggers) await expect(trigger).toHaveText('Actions')
@@ -121,8 +121,9 @@ test('fleet overview, discovery search, quick lenses, and contextual actions sta
   await page.getByRole('dialog', { name: 'Power actions' }).getByRole('button', { name: 'Cancel' }).click()
   await expect(ready.getByLabel('2 more tags')).toHaveText('+2')
   const visibleTag = ready.getByText('east', { exact: true })
-  await expect(visibleTag).toHaveClass(/sw-resource-tag/)
-  await expect(visibleTag).toHaveCSS('border-radius', '4px')
+  // Under a Server's name, tags take the compact, square classifier shape.
+  await expect(visibleTag).toHaveClass(/sw-resource-tag--compact/)
+  await expect(visibleTag).toHaveCSS('border-radius', '0px')
   await expect(visibleTag).toHaveCSS('align-items', 'center')
   await expect(visibleTag).toHaveCSS('justify-content', 'center')
   await ready.getByRole('button', { name: 'Edit tags for gpu-node-01' }).click()
@@ -566,7 +567,7 @@ test('live updates reconnect with the current access token after the browser clo
   await expect(page.getByText('Live', { exact: true })).toBeVisible()
 })
 
-test('a deployed Server swallow does not monitor reads Paused in the warning yellow with its reason', async ({ page }) => {
+test('a deployed Server swallow does not monitor reads Paused in the warning tone', async ({ page }) => {
   // srv-1 is ready (an ordinary N/A); srv-2 is deployed but reported not_applicable, as when its Site's automation is off.
   await installApiFixtures(page, { readyServerCount: 1, serverHealth: { 'srv-2': 'not_applicable' } })
   await page.setViewportSize({ width: 1800, height: 900 })
@@ -578,7 +579,7 @@ test('a deployed Server swallow does not monitor reads Paused in the warning yel
   const [ordinary, deployed] = await Promise.all(['gpu-node-01', 'gpu-node-02'].map((name) => status(name).evaluate((badge) => getComputedStyle(badge).color)))
   expect(deployed).not.toBe(ordinary)
   await status('gpu-node-02').hover()
-  await expect(page.getByRole('tooltip', { name: "Swallow has not installed its Node Exporter on this deployed Server: its Site's automation is off.", exact: true })).toBeVisible()
+  await expect(page.getByRole('tooltip', { name: 'Monitoring not installed', exact: true })).toBeVisible()
   // The filter and the fleet summary keep the API's value: both Servers count as N/A.
   await expect(page.locator('.sw-server-fleet-overview [aria-label="Health"]')).toContainText('N/A2')
 })
@@ -607,11 +608,11 @@ test('health reads Up, Down, Unknown, and N/A in badges, the fleet summary, and 
 
   // The previous tooltip lingers while it closes, so each one is found by its own text.
   await healthCell('gpu-node-03').locator('.chakra-badge').hover()
-  await expect(page.getByRole('tooltip', { name: 'Swallow expects to monitor this Server but has no answer from its Node Exporter.', exact: true })).toBeVisible()
+  await expect(page.getByRole('tooltip', { name: 'No response yet', exact: true })).toBeVisible()
   await healthCell('gpu-node-01').locator('.chakra-badge').hover()
-  await expect(page.getByRole('tooltip', { name: "Swallow does not monitor this Server (not deployed, locked, or its Site's automation is off).", exact: true })).toBeVisible()
+  await expect(page.getByRole('tooltip', { name: 'Not monitored', exact: true })).toBeVisible()
   await healthCell('gpu-node-02').locator('.chakra-badge').hover()
-  await expect(page.getByRole('tooltip', { name: /^Its Node Exporter answered the latest scrape\. Observed / })).toBeVisible()
+  await expect(page.getByRole('tooltip', { name: /^Responding · / })).toBeVisible()
 
   await page.getByRole('button', { name: 'Show details for gpu-node-01' }).click()
   const details = table.getByRole('row').filter({ hasText: 'SN0001' })
@@ -859,7 +860,7 @@ test('13-inch layout prioritizes core columns and reveals context when space per
   })
   expect(identityControlGeometry).toEqual({
     buttonHeight: 24,
-    tagHeight: 24,
+    tagHeight: 20,
     buttonContentFits: true,
     sharedHeight: '1.5rem',
   })

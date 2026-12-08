@@ -8,7 +8,7 @@ import type { AxisColor } from './deploymentPhase'
 export interface HealthPresentation {
   label: string
   color: AxisColor
-  /** The sentence a tooltip uses to explain the value; Up and Down add the sample time. */
+  /** The short phrase a tooltip uses to explain the value; Up and Down add the sample time. */
   meaning: string
 }
 
@@ -22,18 +22,10 @@ export interface HealthPresentation {
  * monitor the Server, which says nothing about the machine).
  */
 export const HEALTH_PRESENTATION: Readonly<Record<HealthState, HealthPresentation>> = {
-  up: { label: 'Up', color: 'green', meaning: 'Its Node Exporter answered the latest scrape.' },
-  down: { label: 'Down', color: 'red', meaning: 'Its Node Exporter did not answer the latest scrape.' },
-  unknown: {
-    label: 'Unknown',
-    color: 'orange',
-    meaning: 'Swallow expects to monitor this Server but has no answer from its Node Exporter.',
-  },
-  not_applicable: {
-    label: 'N/A',
-    color: 'gray',
-    meaning: "Swallow does not monitor this Server (not deployed, locked, or its Site's automation is off).",
-  },
+  up: { label: 'Up', color: 'green', meaning: 'Responding' },
+  down: { label: 'Down', color: 'red', meaning: 'Not responding' },
+  unknown: { label: 'Unknown', color: 'orange', meaning: 'No response yet' },
+  not_applicable: { label: 'N/A', color: 'gray', meaning: 'Not monitored' },
 }
 
 /**
@@ -44,7 +36,7 @@ export function healthPresentation(state: HealthState): HealthPresentation {
   return HEALTH_PRESENTATION[state] ?? {
     label: String(state),
     color: 'gray',
-    meaning: 'Swallow reported a health state this dashboard does not recognise.',
+    meaning: 'Unrecognised health state',
   }
 }
 
@@ -52,9 +44,8 @@ export function healthPresentation(state: HealthState): HealthPresentation {
 export type ServerHealthTone = AxisColor | 'yellow'
 
 /**
- * A deployed Server that swallow does not monitor: its Node Exporter is not installed, and swallow
- * will not install it because the Server is locked (installing is a write) or its Site's automation
- * is off. The API reports it `not_applicable` like a Server with no OS (servers-list.md, Health: a present, deployed, unlocked Server at a Site with
+ * A deployed Server that swallow does not monitor: its monitoring is not installed. The API reports
+ * it `not_applicable` like a Server with no OS (servers-list.md, Health: a present, deployed, unlocked Server at a Site with
  * automation on would be `unknown` instead). The dashboard reads it from the provisioning state it
  * already has; filters and counts keep the API's `not_applicable`.
  */
@@ -65,24 +56,21 @@ export function isDeployedButUnmonitored(server: Server): boolean {
 }
 
 /**
- * The inventory's reading of one Server's health: a label, a tone, and a tooltip. A deployed but
- * unmonitored Server reads Paused in the yellow tone with the reason (glossary Server Status); every
+ * The inventory's reading of one Server's health: a label, a tone, and a short tooltip that names no
+ * exporter. A deployed but unmonitored Server reads Paused in the yellow tone (glossary Server Status); every
  * other state reads as {@link healthPresentation} and {@link healthTooltip} say. Paused is a label
  * only: filters and counts keep the API's `not_applicable`.
  */
 export function serverHealthPresentation(server: Server): { label: string; tone: ServerHealthTone; tooltip: string; paused: boolean } {
   const { label, color } = healthPresentation(server.status.health.state)
   if (!isDeployedButUnmonitored(server)) return { label, tone: color, tooltip: healthTooltip(server.status.health), paused: false }
-  // A lock only blocks swallow's writes: a Server it already scrapes stays up or down, and a locked
-  // one reads Paused only because installing the Node Exporter is a write swallow does not make.
-  const reason = server.status.provisioning?.locked ? 'the Server is locked, so swallow makes no changes to it' : "its Site's automation is off"
-  return { label: 'Paused', tone: 'yellow', tooltip: `Swallow has not installed its Node Exporter on this deployed Server: ${reason}.`, paused: true }
+  return { label: 'Paused', tone: 'yellow', tooltip: 'Monitoring not installed', paused: true }
 }
 
 /** The tooltip text for a Server's health: the state's meaning, plus the sample time when one exists. */
 export function healthTooltip(axis: HealthAxis): string {
   const { meaning } = healthPresentation(axis.state)
-  return axis.observedAt ? `${meaning} Observed ${formatDateTime(axis.observedAt)}.` : meaning
+  return axis.observedAt ? `${meaning} · ${formatDateTime(axis.observedAt)}` : meaning
 }
 
 /** Servers swallow monitors: every state but N/A. The denominator of "up of monitored". */
