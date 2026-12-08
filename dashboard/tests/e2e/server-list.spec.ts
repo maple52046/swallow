@@ -746,9 +746,9 @@ test('mobile cards preserve operational and hardware facts without horizontal ov
   await expect(card.locator('.sw-server-hardware-entry')).toHaveCount(3)
   await expect(card.getByText('Zone', { exact: true })).toBeVisible()
   await expect(card.getByText('rack-a', { exact: true }).first()).toBeVisible()
-  // Pool is the swallow Pool, not the provisioner's resource pool; this Server is in none.
+  // Pool is the swallow Pool, not the provisioner's resource pool; this Server is in none, so an admin sees the Set control.
   await expect(card.getByText('Pool', { exact: true })).toBeVisible()
-  await expect(card.locator('dt', { hasText: /^Pool$/ }).locator('xpath=following-sibling::dd')).toHaveText('N/A', { useInnerText: true })
+  await expect(card.locator('dt', { hasText: /^Pool$/ }).locator('xpath=following-sibling::dd').getByRole('button', { name: 'Set pool for gpu-node-01' })).toHaveText('Set')
   await expect(card.getByRole('button', { name: 'Edit tags for gpu-node-01' })).toBeVisible()
   const powerAction = card.getByRole('button', { name: 'Power actions for gpu-node-01' })
   await expect(powerAction).toHaveText('On')

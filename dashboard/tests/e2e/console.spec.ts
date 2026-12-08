@@ -332,7 +332,8 @@ test.describe('user interactions', () => {
     await expect(firstRow.getByRole('group', { name: 'GPU: AMD, 8 GPUs' }).locator('.sw-server-hardware-value > span')).toHaveText(['8 GPUs', 'AMD'])
     await expect(firstRow.getByText('rack-a', { exact: true })).toBeVisible()
     // The Pool column is the swallow Pool; the provisioner's resource pool stays in the details.
-    await expect(firstRow.locator('.sw-server-col--pool')).toHaveText('N/A', { useInnerText: true })
+    // This Server is in no Pool, so the admin sees the Set control (disabled while a Platform claims it).
+    await expect(firstRow.locator('.sw-server-col--pool')).toHaveText('Set', { useInnerText: true })
     await expect(firstRow.getByText('accelerators', { exact: true })).toHaveCount(0)
     const identity = firstRow.locator('.sw-server-col--identity')
     await expect(identity.getByText('gpu', { exact: true })).toBeVisible()
