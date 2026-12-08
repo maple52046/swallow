@@ -99,7 +99,7 @@ test('the Server list power button sets up a missing power driver in one checked
   const row = page.getByRole('row').filter({ hasText: 'gpu-node-01' }).first()
   // The projection's power control says why the state is unknown, on the button itself.
   const powerButton = row.getByRole('button', { name: 'Power actions for gpu-node-01; no power driver' })
-  await expect(powerButton).toHaveText('NO DRIVER')
+  await expect(powerButton).toHaveText('N/A')
   await powerButton.click()
 
   // An unknown power state without a driver needs the configuration first, not power actions, and
@@ -185,7 +185,7 @@ test('the Server list power dialog reads the configuration first when the projec
   await page.goto('/servers?site=site-a')
   const row = page.getByRole('row').filter({ hasText: 'gpu-node-01' }).first()
   const powerButton = row.getByRole('button', { name: 'Power actions for gpu-node-01' })
-  await expect(powerButton).toHaveText('UNKNOWN')
+  await expect(powerButton).toHaveText('N/A')
   await powerButton.click()
 
   await expect(page.getByRole('dialog', { name: 'Power actions' })).toContainText('Reading its power configuration…')

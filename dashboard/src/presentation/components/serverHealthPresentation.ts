@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { HealthAxis, HealthState, ServerHealthCounts } from '@/domain/server/types'
+import type { HealthAxis, HealthState, Server, ServerHealthCounts } from '@/domain/server/types'
 import { formatDateTime } from '@/shared/utils/time'
 import type { MetricItem } from './ConsolePrimitives'
 import type { AxisColor } from './deploymentPhase'
@@ -46,6 +46,37 @@ export function healthPresentation(state: HealthState): HealthPresentation {
     color: 'gray',
     meaning: 'Swallow reported a health state this dashboard does not recognise.',
   }
+}
+
+/** The tones a Server's health takes in the inventory: the state's colour, or yellow for {@link isDeployedButUnmonitored}. */
+export type ServerHealthTone = AxisColor | 'yellow'
+
+/**
+ * A deployed Server that swallow does not monitor: its Node Exporter is not installed, and swallow
+ * will not install it because the Server is locked (installing is a write) or its Site's automation
+ * is off. The API reports it `not_applicable` like a Server with no OS (servers-list.md, Health: a present, deployed, unlocked Server at a Site with
+ * automation on would be `unknown` instead). The dashboard reads it from the provisioning state it
+ * already has; filters and counts keep the API's `not_applicable`.
+ */
+export function isDeployedButUnmonitored(server: Server): boolean {
+  return server.status.health.state === 'not_applicable'
+    && !server.status.absent
+    && server.status.provisioning?.state === 'deployed'
+}
+
+/**
+ * The inventory's reading of one Server's health: a label, a tone, and a tooltip. A deployed but
+ * unmonitored Server reads Paused in the yellow tone with the reason (glossary Server Status); every
+ * other state reads as {@link healthPresentation} and {@link healthTooltip} say. Paused is a label
+ * only: filters and counts keep the API's `not_applicable`.
+ */
+export function serverHealthPresentation(server: Server): { label: string; tone: ServerHealthTone; tooltip: string; paused: boolean } {
+  const { label, color } = healthPresentation(server.status.health.state)
+  if (!isDeployedButUnmonitored(server)) return { label, tone: color, tooltip: healthTooltip(server.status.health), paused: false }
+  // A lock only blocks swallow's writes: a Server it already scrapes stays up or down, and a locked
+  // one reads Paused only because installing the Node Exporter is a write swallow does not make.
+  const reason = server.status.provisioning?.locked ? 'the Server is locked, so swallow makes no changes to it' : "its Site's automation is off"
+  return { label: 'Paused', tone: 'yellow', tooltip: `Swallow has not installed its Node Exporter on this deployed Server: ${reason}.`, paused: true }
 }
 
 /** The tooltip text for a Server's health: the state's meaning, plus the sample time when one exists. */

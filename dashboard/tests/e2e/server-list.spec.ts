@@ -104,15 +104,18 @@ test('fleet overview, discovery search, quick lenses, and contextual actions sta
   await expect(page.getByRole('menuitem', { name: 'Power', exact: true })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Deploy OS' })).toHaveCount(0)
   await page.keyboard.press('Escape')
-  const identityOrder = await changing.locator('.sw-server-identity__copy > div').first().evaluate((line) => (
+  // Lock precedes the name; the RAM mark leads the attribute line below it.
+  const nameLineOrder = await changing.locator('.sw-server-identity__name-line').evaluate((line) => (
     Array.from(line.children).map((child) => child.getAttribute('aria-label') ?? child.textContent?.trim())
   ))
-  expect(identityOrder.slice(0, 3)).toEqual(['Locked', 'RAM deployment', 'gpu-node-02'])
+  expect(nameLineOrder.slice(0, 2)).toEqual(['Locked', 'gpu-node-02'])
+  const attributeStart = await changing.locator('.sw-server-identity__metadata').evaluate((line) => line.firstElementChild?.getAttribute('aria-label'))
+  expect(attributeStart).toBe('RAM deployment')
   await expect(changing.locator('.sw-server-col--deployment').getByLabel('RAM deployment', { exact: true })).toHaveCount(0)
   const powerAction = ready.getByRole('button', { name: 'Power actions for gpu-node-01' })
-  await expect(powerAction).toHaveText('ON')
+  await expect(powerAction).toHaveText('On')
   expect(await powerAction.evaluate((button) => getComputedStyle(button).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
-  expect(await powerAction.evaluate((button) => button.closest('td')?.classList.contains('sw-server-col--identity'))).toBe(true)
+  expect(await powerAction.evaluate((button) => button.closest('td')?.classList.contains('sw-server-col--power'))).toBe(true)
   await powerAction.click()
   await expect(page.getByRole('dialog', { name: 'Power actions' })).toContainText('Current power state: Powered on.')
   await page.getByRole('dialog', { name: 'Power actions' }).getByRole('button', { name: 'Cancel' }).click()
@@ -305,6 +308,8 @@ test('hardware facets, deterministic grouping, sorting, and URL fallback are sha
   const mixedGpuRow = table.getByRole('row').filter({ hasText: 'gpu-node-03' })
   const mixedGpuSummary = mixedGpuRow.locator('.sw-server-hardware-gpu')
   await expect(mixedGpuSummary.locator('.sw-server-hardware-value > span')).toHaveText(['12 GPUs', 'AMD + NVIDIA'])
+  // The wider table scrolls the GPU slot into view first; a tooltip closes when its frame scrolls.
+  await mixedGpuSummary.scrollIntoViewIfNeeded()
   await mixedGpuSummary.hover()
   await expect(page.getByRole('tooltip')).toHaveText('8 × AMD MI300X + 4 × NVIDIA H100')
 
@@ -561,6 +566,23 @@ test('live updates reconnect with the current access token after the browser clo
   await expect(page.getByText('Live', { exact: true })).toBeVisible()
 })
 
+test('a deployed Server swallow does not monitor reads Paused in the warning yellow with its reason', async ({ page }) => {
+  // srv-1 is ready (an ordinary N/A); srv-2 is deployed but reported not_applicable, as when its Site's automation is off.
+  await installApiFixtures(page, { readyServerCount: 1, serverHealth: { 'srv-2': 'not_applicable' } })
+  await page.setViewportSize({ width: 1800, height: 900 })
+  await page.goto('/servers?site=site-a')
+  const table = page.getByRole('table', { name: 'Servers' })
+  const status = (name: string) => table.getByRole('row').filter({ hasText: name }).first().locator('.sw-server-col--health .chakra-badge')
+  await expect(status('gpu-node-01')).toHaveText('Health N/A')
+  await expect(status('gpu-node-02')).toHaveText('Health Paused')
+  const [ordinary, deployed] = await Promise.all(['gpu-node-01', 'gpu-node-02'].map((name) => status(name).evaluate((badge) => getComputedStyle(badge).color)))
+  expect(deployed).not.toBe(ordinary)
+  await status('gpu-node-02').hover()
+  await expect(page.getByRole('tooltip', { name: "Swallow has not installed its Node Exporter on this deployed Server: its Site's automation is off.", exact: true })).toBeVisible()
+  // The filter and the fleet summary keep the API's value: both Servers count as N/A.
+  await expect(page.locator('.sw-server-fleet-overview [aria-label="Health"]')).toContainText('N/A2')
+})
+
 test('health reads Up, Down, Unknown, and N/A in badges, the fleet summary, and the shareable filter', async ({ page }) => {
   // srv-1 is ready (not monitored: N/A), srv-2 up, srv-3 monitored without an answer, srv-4 down.
   await installApiFixtures(page, { readyServerCount: 1, serverHealth: { 'srv-3': 'unknown' } })
@@ -576,7 +598,7 @@ test('health reads Up, Down, Unknown, and N/A in badges, the fleet summary, and 
 
   const table = page.getByRole('table', { name: 'Servers' })
   const healthCell = (name: string) => table.getByRole('row').filter({ hasText: name }).first().locator('.sw-server-col--health')
-  // The badge's visible text is the label; a visually hidden prefix names the axis.
+  // The visible text is the label; a visually hidden prefix names the axis.
   const expected = [['gpu-node-01', 'N/A'], ['gpu-node-02', 'Up'], ['gpu-node-03', 'Unknown'], ['gpu-node-04', 'Down']] as const
   for (const [name, label] of expected) await expect(healthCell(name)).toHaveText(`Health ${label}`)
   // Colour supplements the text: each state has its own tone, and Unknown is not Down's red.
@@ -729,7 +751,7 @@ test('mobile cards preserve operational and hardware facts without horizontal ov
   await expect(card.locator('dt', { hasText: /^Pool$/ }).locator('xpath=following-sibling::dd')).toHaveText('N/A', { useInnerText: true })
   await expect(card.getByRole('button', { name: 'Edit tags for gpu-node-01' })).toBeVisible()
   const powerAction = card.getByRole('button', { name: 'Power actions for gpu-node-01' })
-  await expect(powerAction).toHaveText('ON')
+  await expect(powerAction).toHaveText('On')
   expect(await powerAction.evaluate((button) => {
     const identity = button.closest('.sw-server-identity')
     const tags = identity?.querySelector('.sw-server-tag-summary')
@@ -772,10 +794,9 @@ test('13-inch layout prioritizes core columns and reveals context when space per
 
   const table = page.getByRole('table', { name: 'Servers' })
   await expect(table).toBeVisible()
-  for (const heading of ['Server', 'Network', 'Deployment', 'Hardware', 'Zone', 'Pool']) {
+  for (const heading of ['Power', 'Server', 'Network', 'Deployment', 'Hardware', 'Zone', 'Pool']) {
     await expect(table.getByRole('columnheader', { name: heading, exact: true })).toBeVisible()
   }
-  await expect(table.getByRole('columnheader', { name: 'Power', exact: true })).toHaveCount(0)
   await expect(table.getByRole('columnheader', { name: 'Placement', exact: true })).toHaveCount(0)
   const serverHeader = table.getByRole('columnheader', { name: 'Server', exact: true })
   expect(await serverHeader.evaluate((header) => header.nextElementSibling?.textContent?.trim())).toBe('Network')
@@ -804,7 +825,8 @@ test('13-inch layout prioritizes core columns and reveals context when space per
   await expect(providerFailed.locator('.sw-server-col--identity').getByRole('button', { name: 'Show details for gpu-node-01' })).toHaveCount(0)
   await expect(providerFailed.locator('.sw-server-row-actions').getByRole('button', { name: 'Show details for gpu-node-01' })).toHaveCount(0)
   expect(await detailsHeader.evaluate((header) => header.previousElementSibling?.getAttribute('aria-label'))).toBe('Row selection')
-  expect(await detailsHeader.evaluate((header) => header.nextElementSibling?.textContent?.trim())).toBe('Server')
+  expect(await detailsHeader.evaluate((header) => header.nextElementSibling?.textContent?.trim())).toBe('Power')
+  expect(await table.getByRole('columnheader', { name: 'Power', exact: true }).evaluate((header) => header.nextElementSibling?.textContent?.trim())).toBe('Health')
   await expect(detailsButton).toBeVisible()
   const [serverNameBox, serverNameCopyBox] = await Promise.all([
     providerFailed.locator('.sw-server-name').boundingBox(),
@@ -814,26 +836,18 @@ test('13-inch layout prioritizes core columns and reveals context when space per
   const serverNameCopyGap = serverNameCopyBox.x - (serverNameBox.x + serverNameBox.width)
   expect(serverNameCopyGap).toBeGreaterThanOrEqual(0)
   expect(serverNameCopyGap).toBeLessThanOrEqual(6)
-  const powerPlacement = await providerFailed.locator('.sw-server-col--identity').evaluate((cell) => {
+  // Power has its own column before Server; the Server cell keeps the name and tags only.
+  const powerPlacement = await providerFailed.locator('.sw-server-col--power').evaluate((cell) => {
     const button = cell.querySelector('.sw-power-button')
-    const tags = cell.querySelector('.sw-server-tag-summary')
     if (!(button instanceof HTMLElement)) throw new Error('Power action button is missing')
-    if (!(tags instanceof HTMLElement)) throw new Error('Server tags are missing')
-    const cellRect = cell.getBoundingClientRect()
-    const buttonRect = button.getBoundingClientRect()
-    const tagsRect = tags.getBoundingClientRect()
-    return {
-      startGap: buttonRect.left - cellRect.left,
-      interControlGap: tagsRect.left - buttonRect.right,
-      centerDelta: Math.abs((buttonRect.top + buttonRect.height / 2) - (tagsRect.top + tagsRect.height / 2)),
-      buttonBeforeTags: Boolean(button.compareDocumentPosition(tags) & Node.DOCUMENT_POSITION_FOLLOWING),
-    }
+    return { startGap: button.getBoundingClientRect().left - cell.getBoundingClientRect().left }
   })
-  await expect(providerFailed.locator('.sw-server-col--identity .sw-power-button')).toHaveText('ON')
-  await expect(providerFailed.locator('.sw-server-col--identity .sw-power-button svg')).toHaveCount(1)
-  const identityControlGeometry = await providerFailed.locator('.sw-server-col--identity').evaluate((cell) => {
-    const button = cell.querySelector('.sw-power-button')
-    const tag = cell.querySelector('.sw-resource-tag')
+  await expect(providerFailed.locator('.sw-server-col--identity .sw-power-button')).toHaveCount(0)
+  await expect(providerFailed.locator('.sw-server-col--power .sw-power-button')).toHaveText('On')
+  await expect(providerFailed.locator('.sw-server-col--power .sw-power-button svg')).toHaveCount(1)
+  const identityControlGeometry = await providerFailed.evaluate((row) => {
+    const button = row.querySelector('.sw-server-col--power .sw-power-button')
+    const tag = row.querySelector('.sw-server-col--identity .sw-resource-tag')
     if (!(button instanceof HTMLElement) || !(tag instanceof HTMLElement)) throw new Error('Identity controls are missing')
     const sharedHeight = getComputedStyle(document.documentElement).getPropertyValue('--sw-server-identity-control-height').trim()
     return {
@@ -849,17 +863,13 @@ test('13-inch layout prioritizes core columns and reveals context when space per
     buttonContentFits: true,
     sharedHeight: '1.5rem',
   })
-  const powerButton = providerFailed.locator('.sw-server-col--identity .sw-power-button')
+  const powerButton = providerFailed.locator('.sw-server-col--power .sw-power-button')
   await powerButton.focus()
   expect(await powerButton.evaluate((button) => {
     const style = getComputedStyle(button)
     return style.outlineStyle !== 'none' || style.boxShadow !== 'none'
   })).toBe(true)
   expect(powerPlacement.startGap).toBeLessThanOrEqual(12)
-  expect(powerPlacement.interControlGap).toBeGreaterThanOrEqual(0)
-  expect(powerPlacement.interControlGap).toBeLessThanOrEqual(8)
-  expect(powerPlacement.centerDelta).toBeLessThanOrEqual(4)
-  expect(powerPlacement.buttonBeforeTags).toBe(true)
 
   await expect(providerFailed).toContainText('192.168.40.21')
   await expect(providerFailed).toContainText('02:00:00:00:00:01')
@@ -930,6 +940,5 @@ test('13-inch layout prioritizes core columns and reveals context when space per
   for (const heading of ['Health']) {
     await expect(table.getByRole('columnheader', { name: heading, exact: true })).toBeVisible()
   }
-  await expect(table.getByRole('columnheader', { name: 'Power', exact: true })).toHaveCount(0)
   await expect(table.getByRole('columnheader', { name: 'Platform', exact: true })).toHaveCount(0)
 })

@@ -320,10 +320,9 @@ test.describe('user interactions', () => {
   test('Server fleet keeps discovery summaries concise and exposes full hardware details', async ({ page }) => {
     await page.goto('/servers?site=site-a')
     const table = page.getByRole('table', { name: 'Servers' })
-    for (const heading of ['Server', 'Network', 'Deployment', 'Hardware', 'Zone', 'Pool']) {
+    for (const heading of ['Power', 'Server', 'Network', 'Deployment', 'Hardware', 'Zone', 'Pool']) {
       await expect(table.getByRole('columnheader', { name: heading, exact: true })).toBeVisible()
     }
-    await expect(table.getByRole('columnheader', { name: 'Power', exact: true })).toHaveCount(0)
     await expect(table.getByRole('columnheader', { name: 'Signals', exact: true })).toHaveCount(0)
     await expect(table.getByRole('columnheader', { name: 'MAC address' })).toHaveCount(0)
 

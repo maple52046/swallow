@@ -1,12 +1,12 @@
 import { Badge, Box, HStack, VisuallyHidden } from '@chakra-ui/react'
-import { Lock, MemoryStick } from 'lucide-react'
+import { Lock, MemoryStick, MonitorDot, MonitorOff, MonitorPause, MonitorUp, MonitorX, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import type { DeploymentAxis, HealthAxis, MembershipAxis, ProvisioningAxis } from '@/domain/server/types'
+import type { DeploymentAxis, HealthAxis, HealthState, MembershipAxis, ProvisioningAxis, Server } from '@/domain/server/types'
 import { POWER_PRESENTATION } from './axisBadgeUtils'
 import { resolveDeploymentPhase, type AxisColor } from './deploymentPhase'
 import { ElapsedTime } from './ElapsedTime'
 import { InProgressSpinner } from './InProgressSpinner'
-import { healthPresentation, healthTooltip } from './serverHealthPresentation'
+import { healthPresentation, healthTooltip, serverHealthPresentation } from './serverHealthPresentation'
 import { Tooltip } from '@/presentation/components/ui/tooltip'
 
 const PROVISIONING_COLORS: Record<string, AxisColor> = {
@@ -348,6 +348,36 @@ export function MembershipBadge({ axis }: { axis: MembershipAxis | null }) {
  * assistive technology, because the detail header and Current state card show the badge without a
  * visible label. Unknown is a warning and N/A neutral: neither is presented as down.
  */
+/** The decorative icon before each health label in the inventory table; Paused has its own. */
+const SERVER_HEALTH_ICONS: Record<HealthState, LucideIcon> = {
+  up: MonitorUp,
+  down: MonitorX,
+  unknown: MonitorDot,
+  not_applicable: MonitorOff,
+}
+
+/**
+ * A Server's health as the inventory table reads it: the same badge as `HealthBadge`, except that a
+ * deployed Server swallow does not monitor reads Paused in the RAM deployment mark's orange text on
+ * a neutral background, so it is not mistaken for Unknown's orange badge, with the reason in its
+ * tooltip (`serverHealthPresentation`); other N/A values are muted (`src/index.css`). A decorative
+ * monitor icon leads each label, in the label's colour. A visually hidden prefix names
+ * the axis.
+ */
+export function ServerHealthStatus({ server }: { server: Server }) {
+  const { label, tone, tooltip, paused } = serverHealthPresentation(server)
+  const Icon = paused ? MonitorPause : SERVER_HEALTH_ICONS[server.status.health.state] ?? MonitorDot
+  return (
+    <Tooltip content={tooltip}>
+      <Badge className="sw-server-health" data-tone={tone} colorPalette={tone === 'yellow' ? 'gray' : tone} variant="subtle" gap="1">
+        <Icon size={14} aria-hidden />
+        <VisuallyHidden>Health </VisuallyHidden>
+        {label}
+      </Badge>
+    </Tooltip>
+  )
+}
+
 export function HealthBadge({ axis }: { axis: HealthAxis }) {
   const { label, color } = healthPresentation(axis.state)
   return (

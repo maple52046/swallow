@@ -10,6 +10,7 @@ import {
   Lock,
   MemoryStick,
   PenLine,
+  PlugZap,
   Plus,
   RefreshCw,
   Rocket,
@@ -39,7 +40,7 @@ import { ErrorState } from '@/presentation/components/ErrorState'
 import { Pagination } from '@/presentation/components/Pagination'
 import {
   DeploymentSummary,
-  HealthBadge,
+  ServerHealthStatus,
   PowerBadge,
 } from '@/presentation/components/AxisBadge'
 import { powerStateLabel } from '@/presentation/components/axisBadgeUtils'
@@ -1093,13 +1094,14 @@ export function ServersPage() {
                               />
                             </Table.ColumnHeader>
                             <Table.ColumnHeader className="sw-cell-center sw-col-details" aria-label="Row details" />
+                            <Table.ColumnHeader className="sw-server-col--power">Power</Table.ColumnHeader>
+                            <Table.ColumnHeader className="sw-server-col--health">Health</Table.ColumnHeader>
                             <Table.ColumnHeader className="sw-server-col--identity">Server</Table.ColumnHeader>
                             <Table.ColumnHeader className="sw-server-col--network">Network</Table.ColumnHeader>
                             <Table.ColumnHeader className="sw-server-col--deployment">Deployment</Table.ColumnHeader>
                             <Table.ColumnHeader className="sw-server-col--hardware">Hardware</Table.ColumnHeader>
                             <Table.ColumnHeader className="sw-server-col--zone">Zone</Table.ColumnHeader>
                             <Table.ColumnHeader className="sw-server-col--pool">Pool</Table.ColumnHeader>
-                            <Table.ColumnHeader className="sw-server-col--health">Health</Table.ColumnHeader>
                             <Table.ColumnHeader className="sw-server-row-actions" aria-label="Server actions" />
                           </Table.Row>
                         </Table.Header>
@@ -1483,7 +1485,7 @@ function ServerGroupRows({
     <>
       {grouped && (
         <Table.Row className="sw-server-group-row">
-          <Table.Cell colSpan={10}>
+          <Table.Cell colSpan={11}>
             <HStack gap="2">
               <IconButton variant="ghost" size="xs" aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${group.label}`} onClick={onCollapse}>
                 {collapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
@@ -1515,6 +1517,12 @@ function ServerGroupRows({
   )
 }
 
+/**
+ * The Server's name line (a Lock mark before the name, provisioner warnings after it) over its
+ * attribute line: the RAM deployment mark, then the tags. `onOpenPower` puts the power button at the start of the
+ * attribute line, for the mobile card whose title this is; the table leaves it out because power
+ * has its own column there.
+ */
 function ServerIdentity({
   server,
   scopedHref,
@@ -1524,7 +1532,7 @@ function ServerIdentity({
   server: Server
   scopedHref: (path: string) => string
   onEditTags: () => void
-  onOpenPower: () => void
+  onOpenPower?: () => void
 }) {
   const { currentUser } = useAuth()
   const operable = canOperatePool(currentUser, server.spec.poolId)
@@ -1532,29 +1540,38 @@ function ServerIdentity({
   return (
     <div className="sw-server-identity">
       <div className="sw-server-identity__copy">
-        <HStack gap="1" minW="0">
+        <div className="sw-server-identity__name-line">
           {server.status.provisioning?.locked && (
             <Tooltip content="Locked">
-              <span className="sw-server-lock-icon" role="img" aria-label="Locked"><Lock size={14} /></span>
-            </Tooltip>
-          )}
-          {server.status.provisioning?.ephemeral && (
-            <Tooltip content="RAM deployment · Data written to this Server is lost on power off or reboot">
-              <span className="sw-server-ram-icon" role="img" aria-label="RAM deployment"><MemoryStick size={13} aria-hidden /></span>
+              <span className="sw-server-lock-icon" role="img" aria-label="Locked"><Lock size={14} aria-hidden /></span>
             </Tooltip>
           )}
           <RouterLink className="sw-server-name" to={scopedHref(`/servers/${server.id}/summary`)}>{name}</RouterLink>
           <CopyButton value={name} label="Copy Server name" />
-        </HStack>
+          {server.status.absent && <Badge colorPalette="gray" variant="subtle">Absent</Badge>}
+          <ServerSyncBadge server={server} />
+        </div>
         <div className="sw-server-identity__metadata">
-          <ServerPowerButton server={server} onOpen={operable ? onOpenPower : undefined} />
+          {onOpenPower && <ServerPowerButton server={server} onOpen={operable ? onOpenPower : undefined} />}
+          {server.status.provisioning?.ephemeral && (
+            <Tooltip content="RAM deployment · Data written to this Server is lost on power off or reboot">
+              <span className="sw-server-ram-flag" role="img" aria-label="RAM deployment">
+                <MemoryStick size={14} aria-hidden />
+                <span aria-hidden>RAM</span>
+              </span>
+            </Tooltip>
+          )}
           <TagSummary server={server} onEdit={operable ? onEditTags : undefined} />
         </div>
-        {server.status.absent && <Badge colorPalette="gray" variant="subtle">Absent</Badge>}
-        <ServerSyncBadge server={server} />
       </div>
     </div>
   )
+}
+
+/** The table's Power column: the power button, which opens the power dialog for a user who may operate the Server's Pool. */
+function ServerPowerCell({ server, onOpenPower }: { server: Server; onOpenPower: () => void }) {
+  const { currentUser } = useAuth()
+  return <ServerPowerButton server={server} onOpen={canOperatePool(currentUser, server.spec.poolId) ? onOpenPower : undefined} />
 }
 
 /**
@@ -1632,10 +1649,11 @@ const POWER_BUTTON_PRESENTATION: Record<
   NonNullable<Server['status']['provisioning']>['powerState'],
   { label: string; colorPalette: 'green' | 'gray' | 'red' | 'orange' }
 > = {
-  on: { label: 'ON', colorPalette: 'green' },
-  off: { label: 'OFF', colorPalette: 'gray' },
-  error: { label: 'ERROR', colorPalette: 'red' },
-  unknown: { label: 'UNKNOWN', colorPalette: 'gray' },
+  on: { label: 'On', colorPalette: 'green' },
+  off: { label: 'Off', colorPalette: 'gray' },
+  error: { label: 'Error', colorPalette: 'red' },
+  // The state icon and the tooltip tell an unread state from a Server without a power driver.
+  unknown: { label: 'N/A', colorPalette: 'gray' },
 }
 
 /**
@@ -1644,17 +1662,18 @@ const POWER_BUTTON_PRESENTATION: Record<
  * that the Server needs a Power Configuration (which the dialog then opens to).
  */
 const POWER_CONTROL_BUTTON_PRESENTATION = {
-  none: { label: 'NO DRIVER', colorPalette: 'orange', detail: 'no power driver' },
-  manual: { label: 'MANUAL', colorPalette: 'gray', detail: 'powered by hand' },
+  none: { label: 'N/A', colorPalette: 'orange', detail: 'no power driver' },
+  manual: { label: 'Manual', colorPalette: 'gray', detail: 'powered by hand' },
 } as const
 
 /**
- * Keeps the provider-owned power fact actionable without turning it into a Deployment state.
- * The short state label and tinted background make the current fact scannable; the accessible name
- * and tooltip retain the complete action and state wording. A Server whose projected power control
- * is `none` or `manual` says so instead of `UNKNOWN`, and its tooltip and accessible name say the
- * button sets up the Power Configuration. Without `onOpen` (a reader who may not act on the
- * Server) only the state is shown.
+ * Keeps the provider-owned power fact actionable without turning it into a Deployment state. It
+ * fills the table's Power column and leads a mobile card's attribute line, tinted so it reads as a
+ * control. The short state label makes the current fact scannable; the accessible name and tooltip
+ * retain the complete action and state wording. A Server whose projected power control is `none`
+ * (N/A with a plug icon) or `manual` says so instead of an unread state, and its tooltip and accessible
+ * name say the button sets up the Power Configuration. Without `onOpen` (a reader who may not act
+ * on the Server) only the state is shown.
  */
 function ServerPowerButton({ server, onOpen }: { server: Server; onOpen?: () => void }) {
   const fullLabel = powerStateLabel(server.status.provisioning?.powerState ?? null)
@@ -1669,10 +1688,13 @@ function ServerPowerButton({ server, onOpen }: { server: Server; onOpen?: () => 
   const control = projectedPowerControl(server)
   const withoutDriver = control === 'none' || control === 'manual' ? POWER_CONTROL_BUTTON_PRESENTATION[control] : null
   const presentation = withoutDriver ?? POWER_BUTTON_PRESENTATION[server.status.provisioning.powerState]
+  // Without a driver the state icon could only say "unknown"; the plug names the missing connection
+  // and takes the label's colour (it inherits `currentColor`).
+  const icon = control === 'none' ? <PlugZap size={16} aria-hidden /> : <ServerPowerIndicator server={server} />
   if (!onOpen) {
     return (
       <span className="sw-server-power-unavailable" aria-label={fullLabel}>
-        <ServerPowerIndicator server={server} />
+        {icon}
         <span>{presentation.label}</span>
       </span>
     )
@@ -1686,13 +1708,14 @@ function ServerPowerButton({ server, onOpen }: { server: Server; onOpen?: () => 
         colorPalette={presentation.colorPalette}
         size="xs"
         className="sw-power-button"
+        data-palette={presentation.colorPalette}
         aria-label={`Power actions for ${serverDisplayName(server)}${withoutDriver ? `; ${withoutDriver.detail}` : ''}${ramDeployment ? '; RAM deployment' : ''}`}
         onClick={(event) => {
           event.stopPropagation()
           onOpen()
         }}
       >
-        <ServerPowerIndicator server={server} />
+        {icon}
         <span>{presentation.label}</span>
       </Button>
     </Tooltip>
@@ -1783,8 +1806,10 @@ function ServerContextActionLink({
 }
 
 /**
- * Compact discovery tags with a direct, keyboard-accessible editing shortcut. Without `onEdit` (a
- * reader who may not tag the Server) only the tags are shown.
+ * Compact discovery tags. For a user who may tag the Server the shown tags are themselves the
+ * editing control, a native button whose accessible name starts with "Edit tags for <Server>", so
+ * no separate edit icon takes room on the attribute line; its tooltip lists every tag. A Server
+ * without tags always shows "Add tags" instead. Without `onEdit` (a reader who may not tag the Server) only the tags are shown.
  */
 function TagSummary({ server, onEdit }: { server: Server; onEdit?: () => void }) {
   const tags = sortedServerTags(server)
@@ -1800,7 +1825,7 @@ function TagSummary({ server, onEdit }: { server: Server; onEdit?: () => void })
     )
   }
   return (
-    <HStack className="sw-server-tag-summary" gap="1" wrap="wrap">
+    <HStack className={`sw-server-tag-summary${tags.length === 0 ? ' sw-server-tag-summary--empty' : ''}`} gap="1" wrap="wrap">
       {tags.length === 0 ? (
         <Button
           variant="outline"
@@ -1816,25 +1841,20 @@ function TagSummary({ server, onEdit }: { server: Server; onEdit?: () => void })
           Add tags
         </Button>
       ) : (
-        <>
-          {tags.slice(0, 2).map((tag) => <ResourceTag key={tag}>{tag}</ResourceTag>)}
-          {tags.length > 2 && (
-            <Tooltip content={tags.join(', ')}><ResourceTag ariaLabel={`${tags.length - 2} more tags`}>+{tags.length - 2}</ResourceTag></Tooltip>
-          )}
-          <Tooltip content={`Edit tags for ${serverDisplayName(server)}`}>
-            <IconButton
-              variant="ghost"
-              size="2xs"
-              aria-label={`Edit tags for ${serverDisplayName(server)}`}
-              onClick={(event) => {
-                event.stopPropagation()
-                onEdit()
-              }}
-            >
-              <PenLine size={13} aria-hidden />
-            </IconButton>
-          </Tooltip>
-        </>
+        <Tooltip content={`Edit tags: ${tags.join(', ')}`}>
+          <button
+            type="button"
+            className="sw-server-tag-edit"
+            onClick={(event) => {
+              event.stopPropagation()
+              onEdit()
+            }}
+          >
+            <VisuallyHidden>Edit tags for {serverDisplayName(server)}:</VisuallyHidden>
+            {tags.slice(0, 2).map((tag) => <ResourceTag key={tag}>{tag}</ResourceTag>)}
+            {tags.length > 2 && <ResourceTag ariaLabel={`${tags.length - 2} more tags`}>+{tags.length - 2}</ResourceTag>}
+          </button>
+        </Tooltip>
       )}
     </HStack>
   )
@@ -1897,20 +1917,21 @@ function ServerRow({
             {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
           </IconButton>
         </Table.Cell>
-        <Table.Cell className="sw-server-col--identity"><ServerIdentity server={server} scopedHref={scopedHref} onEditTags={onEditTags} onOpenPower={() => setPowerDialogOpen(true)} /></Table.Cell>
+        <Table.Cell className="sw-server-col--power"><ServerPowerCell server={server} onOpenPower={() => setPowerDialogOpen(true)} /></Table.Cell>
+        <Table.Cell className="sw-server-col--health"><ServerHealthStatus server={server} /></Table.Cell>
+        <Table.Cell className="sw-server-col--identity"><ServerIdentity server={server} scopedHref={scopedHref} onEditTags={onEditTags} /></Table.Cell>
         <Table.Cell className="sw-server-col--network"><ServerNetworkIdentity server={server} /></Table.Cell>
         <Table.Cell className="sw-server-col--deployment"><ServerDeployment server={server} scopedHref={scopedHref} onDeploy={onDeploy} /></Table.Cell>
         <Table.Cell className="sw-server-col--hardware"><ServerHardwareSummary server={server} /></Table.Cell>
         <Table.Cell className="sw-server-col--zone">{textOrDash(server.status.providerZone)}</Table.Cell>
         <Table.Cell className="sw-server-col--pool"><ServerPoolValue server={server} poolNames={poolNames} platformNames={platformNames} onEdit={onSetPool} /></Table.Cell>
-        <Table.Cell className="sw-server-col--health"><HealthBadge axis={server.status.health} /></Table.Cell>
         <Table.Cell className="sw-server-row-actions">
           <ServerTakeActionMenu targets={[server]} trigger="actions" targetName={serverDisplayName(server)} platformNames={platformNames} onAction={onAction} />
         </Table.Cell>
       </Table.Row>
       {expanded && (
         <Table.Row id={detailId} className="sw-server-detail-row">
-          <Table.Cell colSpan={10}><ServerDetailsPanel groups={serverDetailFacts(server, sites, integrations, poolNames)} /></Table.Cell>
+          <Table.Cell colSpan={11}><ServerDetailsPanel groups={serverDetailFacts(server, sites, integrations, poolNames)} /></Table.Cell>
         </Table.Row>
       )}
       {powerDialogOpen && (
