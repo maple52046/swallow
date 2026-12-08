@@ -383,7 +383,7 @@ placement action 也受 provider capability 與 current state 限制。
 
 部署過 Platform 的 Server 會一直歸屬於該 Platform，直到該 Platform uninstall 或其紀錄被刪除。
 在這之前，**Take action** 會說明它屬於哪個 Platform，並停用 **Release** 與 **Delete only**；
-要 release 這些 Server，請 uninstall 該 Platform 並選 **Release all servers**。
+要 release 這些 Server，請 uninstall 該 Platform 並選 **Release all Servers**。
 
 要一次刪除多台 Server，先勾選它們，再從 **Take action** 選 **Delete only**。對話框會
 列出所有目標，並標出屬於某個 Platform 或仍被執行中 Workflow 佔用的 Server；刪除不會

@@ -32,8 +32,7 @@ export const slurmModule: PlatformModuleUI = {
     } as const
     const detail = (version: string, installMethod: 'native' | 'container') => [
       version,
-      'Collected by the Site Prometheus',
-      ...(grafana ? [`Platform Grafana installed ${installMethod === 'native' ? 'natively' : 'as a container'} on the primary controller`] : []),
+      ...(grafana ? [`Platform Grafana on the primary controller (${installMethod === 'native' ? 'native' : 'container'})`] : []),
     ].join(' · ')
     const counters = hardwareCounterStates(platform)
     return [
@@ -56,7 +55,7 @@ export const slurmModule: PlatformModuleUI = {
         ...(platform.deviceMetricsExporter.gpuIdentity === 'collapsed' && platform.deviceMetricsExporter.state !== 'absent'
           ? { warning: {
               title: 'GPU identity collapsed',
-              message: "At least one node's exporter reports fewer distinct GPU ids than it has GPUs. GPU metrics are still collected, but job dashboards can attribute a job to the wrong GPUs; Slurm GPU allocation and isolation are not affected.",
+              message: 'Job dashboards may attribute metrics to the wrong GPUs. GPU allocation and isolation are unchanged.',
             } }
           : {}),
       }] : []),

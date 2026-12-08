@@ -97,12 +97,12 @@ export function PlatformGPUOperatorSection({ platform, members, canOperate, onCh
     ? 'Off'
     : virtualFunctionServers.length > 0
       ? `Off: ${virtualFunctionServers.join(', ')} ${virtualFunctionServers.length === 1 ? 'uses an SR-IOV virtual function' : 'use SR-IOV virtual functions'}`
-      : `On while the Node Problem Detector runs${runsFromRAM ? ', without the reboot step' : ''}`
+      : `On with Node Problem Detector${runsFromRAM ? ' (no reboot)' : ''}`
 
   const blockedReason = platform.origin !== 'deployed'
-    ? 'Only a Platform Swallow deployed can have a Swallow-managed GPU Operator.'
+    ? 'Only Platforms deployed by Swallow support this setting.'
     : platform.lifecycleState !== 'active'
-      ? 'GPU Operator changes are available once the Platform is active.'
+      ? 'The Platform must be active.'
       : inProgress
         ? 'A GPU Operator change is running.'
         : null
@@ -132,7 +132,7 @@ export function PlatformGPUOperatorSection({ platform, members, canOperate, onCh
         navigate(scopedHref('/change-plans'))
         return
       }
-      showToast({ tone: 'success', title, description: 'The Platform shows the GPU Operator state while the workflow runs.' })
+      showToast({ tone: 'success', title, description: 'Follow progress in the AMD GPU Operator section.' })
       onChanged()
     } catch (caught) {
       setError(failureOf(caught, 'Could not start the GPU Operator change.'))
@@ -175,7 +175,7 @@ export function PlatformGPUOperatorSection({ platform, members, canOperate, onCh
         </HStack>
         {operator?.state === 'failed' && (
           <Alert status="error" title="The last GPU Operator change did not finish">
-            The cluster may still run the previous settings. Open the workflow for the cause: retry it once the cause is fixed, or cancel it before applying other settings.
+            Previous settings may still apply. Open the Workflow to retry after fixing the issue, or cancel before changing settings.
           </Alert>
         )}
         {managed ? (
@@ -187,15 +187,15 @@ export function PlatformGPUOperatorSection({ platform, members, canOperate, onCh
                 ? [{ label: 'DRA driver', value: operator.draDriverVersion ?? '-' }]
                 : [{ label: 'Resource naming', value: GPU_RESOURCE_NAMING_LABELS[operator.resourceNaming] }]),
               { label: 'Node Labeller', value: operator.nodeLabeller ? 'On' : 'Off' },
-              { label: 'Device Metrics Exporter', value: operator.metricsExporter ? 'On, collected by the Site Prometheus at port 5001' : 'Off' },
+              { label: 'GPU monitoring', value: operator.metricsExporter ? 'On' : 'Off' },
               ...(operator.metricsExporter ? [{ label: 'Auto Node Remediation', value: remediationSummary }] : []),
             ]}
           />
         ) : (
           <Text color="fg.muted" fontSize="sm">
             {!hasAMDGPUWorkload
-              ? 'Not installed. No workload node of this Platform has an AMD compute GPU.'
-              : 'Not installed. Install it to schedule workloads on the AMD GPUs of this Platform.'}
+              ? 'No workload Server has an AMD compute GPU.'
+              : 'Install to schedule workloads on AMD GPUs.'}
           </Text>
         )}
         {blockedReason && managed && <Text color="fg.muted" fontSize="sm">{blockedReason}</Text>}
@@ -220,8 +220,8 @@ export function PlatformGPUOperatorSection({ platform, members, canOperate, onCh
           closeOnInteractOutside={!submitting}
           title={managed ? 'Configure AMD GPU Operator' : 'Install AMD GPU Operator'}
           description={managed
-            ? 'Changing the allocation mode is refused while a Pod still uses an AMD GPU.'
-            : 'Swallow installs the operator with the GPU driver already in the OS image.'}
+            ? 'Stop Pods using AMD GPUs before changing allocation mode.'
+            : 'Uses the GPU driver in the OS Image.'}
           onSubmit={(event) => {
             event.preventDefault()
             if (!problem) void submit(gpuOperatorFormSettings(form), managed ? 'GPU Operator change started' : 'GPU Operator installation started')
@@ -261,8 +261,7 @@ export function PlatformGPUOperatorSection({ platform, members, canOperate, onCh
         onConfirm={() => void submit({ enabled: false }, 'GPU Operator uninstall started')}
       >
         <Text>
-          Swallow removes the AMD GPU Operator, its DeviceConfig, and its node labels from {platform.name}. Pods can no longer
-          request AMD GPUs; the Platform itself keeps running. The uninstall is refused while a Pod still uses an AMD GPU.
+          Removing the operator and its settings from {platform.name} prevents Pods from requesting AMD GPUs. Stop Pods using AMD GPUs before uninstalling.
         </Text>
         {error && <Alert status="error" title="The uninstall could not be started"><FailureMessage failure={error} /></Alert>}
       </ConfirmDialog>

@@ -104,7 +104,7 @@ test('a Platform awaiting its install approval is not deployed yet and has a dir
 
   // No deployment Workflow has run, so the Overview reads the topology from the spec's roles too.
   await page.goto('/platforms/platform-b?site=site-a')
-  const posture = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Runtime posture' }) })
+  const posture = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Platform status' }) })
   await expect.poll(() => readFacts(posture)).toMatchObject({ Topology: 'Standalone' })
 })
 
@@ -133,7 +133,7 @@ test('a Slurm Platform states its cluster, the Docker CE its container Grafana b
   expect(await readFacts(detailsGroup(page, 'Slurm'))).toEqual({
     'Cluster name': 'lab-ha',
     'slurmrestd API version': 'v0.0.42',
-    'Container runtime': 'Docker CE on the primary controller for the Platform Grafana, unless it already had a container engine',
+    'Container runtime': 'Grafana: existing engine or Docker CE on the primary controller',
     MPI: 'OpenMPI with srun --mpi=pmix_v5',
   })
   await expect.poll(() => readFacts(detailsGroup(page, 'Integration and GPU'))).toEqual({
@@ -156,7 +156,7 @@ test('a Slurm Platform lists, per compute node, whether Omnistat collects the ha
   await expect(rows.nth(0)).toHaveText(/slurm-cpt-01\s*Collecting/)
   await expect(rows.nth(1)).toContainText('slurm-cpt-02')
   await expect(rows.nth(1)).toContainText('Unavailable')
-  await expect(rows.nth(1)).toContainText('Swallow ships no counter extension for this node\u2019s ROCm version.')
+  await expect(rows.nth(1)).toContainText('This ROCm version does not support counter collection.')
   await expect(rows.nth(0).getByRole('link', { name: 'slurm-cpt-01' })).toHaveAttribute('href', /\/servers\/slurm-cpt-1/)
 })
 
@@ -183,9 +183,9 @@ test('a deployed Slurm Platform turns its hardware counters off where Monitoring
 
   await toggle.locator('..').click()
   const dialog = page.getByRole('alertdialog', { name: 'Turn off GPU hardware counters' })
-  await expect(dialog).toContainText('back to Omnistat without hardware counters')
-  await expect(dialog).toContainText('Slurm and running jobs are not touched')
-  await expect(dialog).not.toContainText('rocprofv3')
+  await expect(dialog).toContainText('Stop collecting counters')
+  await expect(dialog).toContainText('Jobs keep running.')
+  await expect(dialog).not.toContainText('Other GPU profilers may lose access')
   await dialog.getByRole('button', { name: 'Turn off counters' }).click()
 
   await expect(dialog).toHaveCount(0)
@@ -199,7 +199,7 @@ test('a deployed Slurm Platform turns its hardware counters off where Monitoring
 })
 
 // With the counters off the switch is still there, under Omnistat. Turning them on states the cost
-// (the extension, CAP_PERFMON, GPU memory) and that a node that cannot collect them keeps its other
+// (GPU memory and profiler access) and that a node that cannot collect them keeps its other
 // metrics. A spec changed in between is the API's conflict: the dialog keeps its error, and
 // confirming again writes the spec read anew.
 test('turning the hardware counters on retries a spec that changed in between', async ({ page }) => {
@@ -213,14 +213,14 @@ test('turning the hardware counters on retries a spec that changed in between', 
   const counters = page.getByRole('group', { name: 'GPU hardware counters' })
   const toggle = counters.getByRole('switch', { name: 'Collect GPU hardware counters' })
   await expect(toggle).not.toBeChecked()
-  await expect(counters).toContainText('Every compute node runs Omnistat without the counters.')
+  await expect(counters).toContainText('Other Omnistat metrics stay on.')
 
   await toggle.locator('..').click()
   const dialog = page.getByRole('alertdialog', { name: 'Turn on GPU hardware counters' })
-  await expect(dialog).toContainText('CAP_PERFMON')
-  await expect(dialog).toContainText('keeps its other metrics and reports why')
-  await expect(dialog).toContainText('may not get the counters, because a GPU allows one profiler session at a time')
-  await expect(dialog).toContainText('It usually takes a few minutes.')
+  await expect(dialog).toContainText('about 160 MB per GPU')
+  await expect(dialog).toContainText('Other metrics continue on unsupported nodes.')
+  await expect(dialog).toContainText('Other GPU profilers may lose access to hardware counters')
+  await expect(dialog).toContainText('This takes a few minutes and can briefly interrupt metrics.')
   await dialog.getByRole('button', { name: 'Turn on counters' }).click()
   await expect(dialog).toContainText('The platform spec changed since it was read')
   await expect(dialog).toContainText('req-platform-spec-conflict')
@@ -253,7 +253,7 @@ test('a registered Slurm Platform states its defaults, its engine on the control
   expect(await readFacts(detailsGroup(page, 'Slurm'))).toEqual({
     'Cluster name': 'Derived from the platform name',
     'slurmrestd API version': 'Auto-detected',
-    'Container runtime': 'Podman on compute and login nodes; Podman on the primary controller for the Platform Grafana',
+    'Container runtime': 'Podman on compute and login nodes; Grafana: Podman on the primary controller',
     MPI: 'Not set up',
   })
   // Its legacy reader Integration cannot be read, so the card falls back to the id.

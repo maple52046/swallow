@@ -83,14 +83,14 @@ Overview 會在 **Cluster access** 說明：*Cluster credentials are not separat
 ### AMD GPU Operator
 
 Kubernetes workspace 的 **Features** 步驟可以在佈署 Platform 時一併安裝 AMD GPU Operator。
-選取的 workload 節點有 AMD GPU 時，**AMD GPU Operator** 預設開啟，並開啟 **Device Metrics Exporter**
-作為 Platform 的 GPU 監控；關掉它就不安裝。一旦調整過這個 Switch 或任何選項，之後再更換選取的 Server
+選取的 workload 節點有 AMD GPU 時，**AMD GPU Operator** 與 **GPU monitoring** 預設開啟；
+關掉 Operator 的開關就不安裝。一旦調整過這個 Switch 或任何選項，之後再更換選取的 Server
 也會保留你的選擇；在那之前它跟著選取的 Server 走，沒有 workload 節點有 AMD GPU 時就關閉。開啟時會展開選項：
 
 - **Allocation mode**：**Device Plugin**（Pod 以 `amd.com/gpu` 請求 GPU）或 **DRA**
   （Pod 透過 ResourceClaim 取得 GPU，需要 Kubernetes 1.34 以上）。
 - **GPU Operator version**，選 DRA 時另有 **DRA driver version**，都來自 swallow 驗證過的版本。
-- Device Plugin 的 **Resource naming**、**Node Labeller**（開啟）與 **Device Metrics Exporter**（開啟）。
+- Device Plugin 的 **Resource naming**、**Node Labeller**（開啟）與 **GPU monitoring**（開啟）。
 
 **Review** 步驟會列出 operator 的版本與 allocation mode、resource naming（或 DRA driver）、Node Labeller
 是否開啟，以及它的 **GPU monitoring**。
@@ -105,14 +105,14 @@ GPU 之後，佈署才算成功。選取的 workload 節點都沒有 AMD GPU 時
 文字原因。
 
 佈署完成後，Platform Overview 的 **AMD GPU Operator** 區塊會顯示狀態與設定，並提供
-**Install**、**Configure** 與 **Uninstall**。**Install** 從與 workspace 相同的選項開始，Device Metrics Exporter
+**Install**、**Configure** 與 **Uninstall**。**Install** 從與 workspace 相同的選項開始，**GPU monitoring**
 開啟；**Configure** 從 operator 目前的設定開始。安裝會直接開始；調整或卸載運作中的 operator 會讓
 GPU workload 重啟，所以是一份 Change Plan：確認對話框就核准它、變更立即開始，除非安全開關讓它在
 **Change Plans** 等待。仍有 Pod 使用 AMD GPU 時，切換 Device Plugin
 與 DRA 或卸載都會被拒絕，請先停止那些工作。卸載 operator 不會影響 Platform 本身。swallow 不會
 接管手動安裝的 operator。
 
-開啟 **Device Metrics Exporter** 時，operator 在每個 GPU 節點的 host network 上以 port 5001 執行 AMD 的 exporter，
+開啟 **GPU monitoring** 時，operator 在每個 GPU 節點的 host network 上以 port 5001 執行 AMD 的 exporter，
 port 與指標名稱都和 swallow 管理的其他 Device Metrics Exporter 相同。Site 的 Prometheus 收集它，Platform Grafana 也會
 加上它的 GPU dashboards。已經裝了 AMD standalone exporter 套件的 GPU 節點會被拒絕，因為兩者都需要這個 port。
 
@@ -133,7 +133,7 @@ step 把它列在 **Monitoring** 之下。
 `install-node-problem-detector` Task 會逐一列出這些節點與 condition、它的 status、reason 與 message。node condition
 不會改變 Server 在 swallow 的 health，Site 的 Prometheus 也不收集 detector。
 
-Platform 的 [AMD GPU Operator](#amd-gpu-operator) 執行 **Device Metrics Exporter** 時，detector 也會檢查 operator
+Platform 的 [AMD GPU Operator](#amd-gpu-operator) 開啟 **GPU monitoring** 時，detector 也會檢查 operator
 納管節點的 AMD GPU。這些節點多回報四個 condition：`AMDGPUHardwareAssertionHwa` 與 `AMDGPUDeviceInternalError`
 回報致命的 in-band RAS 錯誤，`AMDGPUUncorrectableEccError` 回報 uncorrectable ECC 錯誤，這三個每 30 秒從 exporter
 讀取，exporter 連不上時為 `Unknown`；`AMDGPUKernelCrash` 回報 kernel log 裡 `amdgpu` 的 page fault、hang、reset 或
@@ -166,7 +166,7 @@ condition。detector 關閉時，規則會保留到它再開啟。CLI 以 `swall
 
 ### Auto Node Remediation
 
-detector 與 GPU Operator 的 **Device Metrics Exporter** 都開啟時，節點的某個 AMD GPU condition 變成 `True`，
+detector 與 GPU Operator 的 **GPU monitoring** 都開啟時，節點的某個 AMD GPU condition 變成 `True`，
 AMD GPU Operator 會自行修復該節點：taint 節點、drain 它的 workload、重開機、在它的 GPU 上執行 AMD 的 RVS
 `gst_single` 測試，測試通過且 condition 解除後讓節點恢復服務。同一個節點 15 分鐘內最多修復 3 次；下面的
 remediation mapping 可以依 condition 改變這些步驟與上限。operator 在 swallow 的 Workflow 與 Change Plan
@@ -179,7 +179,7 @@ remediation 開始或停止都是一份 Change Plan，不論是哪個變更造�
 operator。做這個變更的對話框會說明這件事，確認就核准這份 plan；CLI 的 `--approve` 也一樣。
 
 - Platform 的節點從 RAM 執行時，修復會跳過重開機，因為重開機會讓節點失去 OS；區塊會顯示
-  **without the reboot step**。
+  **(no reboot)**。
 - 透過 SR-IOV virtual function 使用 AMD GPU 的節點無法修復。只有 operator 的 Workflow 能判斷哪些節點如此，
   所以它找到這種節點時會讓 remediation 維持關閉，區塊接著顯示 **Off** 與它找到的 Server。在這種 Platform 上
   透過 API 或 `gpu-operator set` 檔案設定 `autoNodeRemediation: true`，會提出一份 Change Plan，它的 Workflow
@@ -192,8 +192,8 @@ operator。做這個變更的對話框會說明這件事，確認就核准這份
   再重試。
 
 設定下方的 **Remediation mappings** 可以改變 operator 修復某個 condition 所回報節點的方式，或讓另一個
-condition（例如 custom rule 的）也啟動修復。**Add mapping** 會詢問 **Node condition**，並提供 **Skip the reboot**、
-**Wait for a person**（drain 之後，修復會等到有人為節點加上 label
+condition（例如 custom rule 的）也啟動修復。**Add mapping** 會詢問 **Node condition**，並提供 **Skip reboot**、
+**Require manual repair**（drain 之後，修復會等到有人為節點加上 label
 `operator.amd.com/gpu-force-resume-workflow=true`）、修復開始時所記錄 node event 的 **Notification message**、
 每個時間窗允許的次數，以及 **RVS test recipe**、它的 iterations 與 timeout。為四個 AMD GPU condition 之一寫的
 mapping 會取代它內建的修復方式。remediation 關閉時 mapping 會保留。remediation 執行中修改它們是一份 Change Plan，

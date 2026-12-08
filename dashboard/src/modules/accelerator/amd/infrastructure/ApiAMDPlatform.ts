@@ -28,7 +28,7 @@ export class ApiAMDPlatform implements AMDPlatformPort {
   setRemediationMappings(platformId: string, generation: number, mappings: GPUOperatorRemediationMapping[]) {
     return this.writeOperator(platformId, generation, (current) => {
       if (current?.enabled !== true) {
-        throw new Error('This Platform’s spec runs no GPU Operator, so it has no remediation mappings to change.')
+        throw new Error('Install AMD GPU Operator before changing remediation mappings.')
       }
       const next: OperatorSetting = { ...current }
       if (mappings.length > 0) next.remediationMappings = mappings
@@ -47,10 +47,10 @@ export class ApiAMDPlatform implements AMDPlatformPort {
       `/api/v1/platforms/${encodeURIComponent(platformId)}`,
     )
     if (!platform.spec) {
-      throw new Error('This platform has no spec yet; Swallow adopts it shortly after the API starts.')
+      throw new Error('Platform settings aren’t ready yet. Try again shortly.')
     }
     if (generation !== null && platform.generation !== generation) {
-      throw new Error('The Platform’s spec changed since this page read it, so nothing was saved. Reload the page to see the current mappings, then make the change again.')
+      throw new Error('Platform settings changed; nothing was saved. Reload the page, then try again.')
     }
     const { members, settings: current, machinePreparation } = platform.spec
     const stored = (current as Record<string, unknown>).gpuOperator

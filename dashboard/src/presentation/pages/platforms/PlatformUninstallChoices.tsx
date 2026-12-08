@@ -26,8 +26,8 @@ interface PlatformUninstallChoicesProps {
  * The host-side options an Uninstall can carry, shared by the single-Platform and bulk Uninstall
  * dialogs so both offer them identically: release the servers instead of uninstalling the software
  * (with the shared release options), and the consent for the backend to cancel the Workflows still
- * holding the servers (`cancelActiveWorkflows`, decision 061). Whether the record is deleted too is
- * not chosen here but on submit, through the variant behind the submit button's chevron.
+ * holding the servers (`cancelActiveWorkflows`, decision 061). The dialogs explain when the record
+ * is deleted separately from these options.
  *
  * The caller owns the state and resets the typed confirmation and cancel consent when the release
  * choice changes, because it changes what the user is agreeing to.
@@ -48,7 +48,7 @@ export function PlatformUninstallChoices({
   return (
     <>
       <Checkbox id={`${idPrefix}-release-servers`} checked={releaseServers} disabled={disabled} onCheckedChange={onReleaseServersChange}>
-        Release all servers instead of uninstalling platform software
+        Release all Servers
       </Checkbox>
       {releaseServers && (
         <ReleaseOptionsFields idPrefix={`${idPrefix}-release`} value={releaseOptions} onChange={onReleaseOptionsChange} disabled={disabled} />
@@ -57,21 +57,21 @@ export function PlatformUninstallChoices({
         operations={blockingWorkflows}
         title={bulk
           ? blockingWorkflows.length === 1
-            ? 'An unfinished workflow still holds these platforms’ servers'
-            : `${blockingWorkflows.length} unfinished workflows still hold these platforms’ servers`
+            ? 'One Workflow blocks the selected Platforms'
+            : `${blockingWorkflows.length} Workflows block the selected Platforms`
           : blockingWorkflows.length === 1
-            ? 'An unfinished workflow still holds these servers'
-            : `${blockingWorkflows.length} unfinished workflows still hold these servers`}
+            ? 'One Workflow blocks these Servers'
+            : `${blockingWorkflows.length} Workflows block these Servers`}
         checkboxId={`${idPrefix}-cancel-blocking`}
         checkboxLabel={platformBlockingWorkflowsLabel(releaseServers, scope)}
-        listLabel={bulk ? "Workflows holding the selected platforms' servers" : "Workflows holding the platform's servers"}
+        listLabel={bulk ? 'Blocking Workflows for selected Platforms' : 'Blocking Workflows for this Platform'}
         checked={cancelBlocking}
         disabled={disabled}
         onCheckedChange={onCancelBlockingChange}
       >
         {bulk
-          ? 'Another workflow still holds these servers. Check the box to have Swallow cancel those workflows when each approved plan starts its uninstall. A canceled OS deployment first returns the servers it was installing to Ready, which can take a few minutes; finished deployments are kept.'
-          : 'Another workflow still holds the servers. Check the box to have Swallow cancel it when the approved plan starts the uninstall. A canceled OS deployment first returns the servers it was installing to Ready, which can take a few minutes; finished deployments are kept.'}
+          ? 'Each approved plan waits for cancellation. Servers still getting an OS return to Ready; completed OS installs stay.'
+          : 'The approved plan waits for cancellation. Servers still getting an OS return to Ready; completed OS installs stay.'}
       </BlockingWorkflowsNotice>
     </>
   )

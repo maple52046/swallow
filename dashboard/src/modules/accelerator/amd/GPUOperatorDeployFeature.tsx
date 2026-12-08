@@ -31,10 +31,10 @@ export function GPUOperatorDeployFeature({
     <div className="sw-platform-feature-list">
       <FeatureToggleCard
         title="AMD GPU Operator"
-        description="Make the selected workload nodes' AMD GPUs schedulable in Kubernetes by using the driver already provided by the OS image. Proposed, with GPU monitoring, while a selected workload Server has an AMD compute GPU."
+        description="Makes AMD GPUs available to Kubernetes using the driver in the OS Image."
         checked={value.enabled}
         disabled={!hasAMDGPUWorkload && !value.enabled}
-        disabledReason={!hasAMDGPUWorkload ? 'None of the selected workload Servers has an AMD compute GPU.' : undefined}
+        disabledReason={!hasAMDGPUWorkload ? 'Select a workload Server with an AMD compute GPU.' : undefined}
         onCheckedChange={(enabled) => onChange({ ...value, enabled })}
         switchLabel="Enable AMD GPU Operator"
         status={<Badge variant="subtle" colorPalette={value.enabled ? 'blue' : 'gray'}>{value.enabled ? 'Included' : 'Not included'}</Badge>}

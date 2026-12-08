@@ -19,12 +19,12 @@ export const amdModule: AcceleratorModuleUI = {
       if (!operator || operator.state === 'absent') return []
       const included = operator.metricsExporter
       return [{
-        name: 'AMD Device Metrics Exporter',
+        name: 'AMD GPU monitoring',
         state: included ? gpuOperatorStatus(operator.state) : 'archived',
         statusLabel: included ? gpuOperatorStateLabel(operator.state) : 'Not included',
         detail: included
-          ? 'Managed by the AMD GPU Operator · Collected by the Site Prometheus at port 5001'
-          : 'Not enabled in the AMD GPU Operator configuration.',
+          ? 'Tracks AMD GPU usage.'
+          : 'Enable GPU monitoring in AMD GPU Operator.',
         workflowId: operator.lastWorkflowId,
       }]
     },

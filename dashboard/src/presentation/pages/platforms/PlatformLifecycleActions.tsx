@@ -98,21 +98,21 @@ export function PlatformLifecycleActions({ platform, operation, targetServerIds,
   const [repairing, setRepairing] = useState(false)
   const targetProtection = useTargetLockProtection(targetServerIds)
   const targetCount = targetServerIds?.length
-  const targetLabel = targetCount === undefined ? 'the original deployment targets' : `${targetCount} original deployment target${targetCount === 1 ? '' : 's'}`
+  const targetLabel = targetCount === undefined ? 'the Platform’s Servers' : `${targetCount} Server${targetCount === 1 ? '' : 's'}`
 
   const failedProvisioningRecovery = Boolean(
     operation?.steps?.some((step) => step.kind === 'provision-os' && (step.status === 'failed' || step.status === 'requires_attention')),
   )
 
   const lockedDisabledReason = targetProtection.checking
-    ? 'Checking target protection.'
+    ? 'Checking Server locks.'
     : targetProtection.error
       ? targetProtection.error
       : targetProtection.lockedNames.length > 0
         ? `${targetProtection.lockedNames.join(', ')} ${targetProtection.lockedNames.length === 1 ? 'is' : 'are'} locked. Unlock ${targetProtection.lockedNames.length === 1 ? 'it' : 'them'} before changing this Platform.`
         : undefined
   const repairDisabledReason = !platform.lifecycleOperationId
-    ? 'The deployment Operation is unavailable.'
+    ? 'The deployment Workflow is unavailable.'
     : lockedDisabledReason
 
   const recordOnly = platformPrimaryRemovalAction(platform) === 'delete'
@@ -194,7 +194,7 @@ export function PlatformLifecycleActions({ platform, operation, targetServerIds,
       showToast({
         tone: 'success',
         title: 'Platform record deleted',
-        description: 'The Swallow record and owned projections were removed. Hosts were not changed. Any in-flight workflows were canceled.',
+        description: 'Installed software was kept.',
       })
       navigate(scopedHref('/platforms'), { replace: true })
     } catch (caught) {
@@ -210,7 +210,7 @@ export function PlatformLifecycleActions({ platform, operation, targetServerIds,
     setRepairError(null)
     try {
       const operation = await operations.getOperation(platform.lifecycleOperationId)
-      if (!operation) throw new Error('The deployment Operation no longer exists.')
+      if (!operation) throw new Error('The deployment Workflow no longer exists.')
 
       let description: string
       const failedSteps = (operation.steps ?? []).filter((step) => (step.status === 'failed' || step.status === 'requires_attention') && step.error?.retryable)
@@ -224,19 +224,19 @@ export function PlatformLifecycleActions({ platform, operation, targetServerIds,
           }
           description =
             failedSteps.length === 1
-              ? `${failedSteps[0].name} will retry in Operation ${operation.id}.`
-              : `${failedSteps.length} failed Steps will retry in Operation ${operation.id}.`
+              ? `Retrying ${failedSteps[0].name} in Workflow ${operation.id}.`
+              : `Retrying ${failedSteps.length} failed steps in Workflow ${operation.id}.`
         } catch (retryError) {
           // A conflict means a Step stopped being retryable meanwhile. Recover by rerunning the
           // deployment as a new Operation on the same Platform instead.
           if (!isConflict(retryError)) throw retryError
           const created = await operations.rerunOperation(operation.id)
-          description = `Operation ${created.id} is rerunning the deployment on the same platform.`
+          description = `Deployment restarted in Workflow ${created.id}.`
         }
       } else {
         // No retryable Step: rerun the deployment on the same Platform.
         const created = await operations.rerunOperation(operation.id)
-        description = `Operation ${created.id} is rerunning the deployment on the same platform.`
+        description = `Deployment restarted in Workflow ${created.id}.`
       }
       setRepairOpen(false)
       showToast({ tone: 'success', title: 'Platform repair started', description })
@@ -251,12 +251,12 @@ export function PlatformLifecycleActions({ platform, operation, targetServerIds,
   const consequence = dialog === 'uninstall' ? platformUninstallConsequence(releaseServers, 'single') : platformRecordDeleteConsequence(recordDeleteContext)
   const dialogCopy = dialog === 'uninstall'
     ? platformUninstallDialogCopy({ releaseServers }, platform.name)
-    : { title: 'Delete platform record', description: `Permanently delete the Swallow record for “${platform.name}”. This never changes hosts.` }
+    : { title: 'Delete platform record', description: `Delete the record for “${platform.name}”.` }
 
   return (
     <>
       {platform.lifecycleState === 'deploy_failed' && (
-        <Tooltip content={repairDisabledReason ?? 'Rerun the original deployment configuration'}>
+        <Tooltip content={repairDisabledReason ?? 'Reuse the original deployment settings'}>
           <span>
             <Button
               colorPalette="brand"
@@ -313,12 +313,10 @@ export function PlatformLifecycleActions({ platform, operation, targetServerIds,
           )}
           <Alert
             status={failedProvisioningRecovery ? 'warning' : 'info'}
-            title={failedProvisioningRecovery ? 'Provisioning recovery may redeploy failed Servers' : 'Original configuration will be reused'}
+            title={failedProvisioningRecovery ? 'Repair may redeploy failed Servers' : 'Repair reuses deployment settings'}
           >
-            Repair resumes only failed retryable work against the hosts&apos; current state, using the same machines,
-            roles, network settings, and protected credentials. Successful Steps stay completed, and existing
-            attempts, events, and logs remain available for diagnosis.
-            {failedProvisioningRecovery && ' Swallow rechecks each failed target first. A target with no MAAS address is released, returned to Ready, and redeployed; an SSH-only failure is only rechecked.'}
+            Repair keeps deployment settings, completed work, and logs.
+            {failedProvisioningRecovery && ' Failed Servers without an assigned address may be released and redeployed; SSH-only failures are rechecked.'}
           </Alert>
           <Text>
             <strong>Targets:</strong> {targetLabel}
@@ -368,7 +366,7 @@ export function PlatformLifecycleActions({ platform, operation, targetServerIds,
               {dialog === 'uninstall' ? (
                 <><strong>Targets:</strong> {targetLabel}</>
               ) : (
-                <><strong>Target:</strong> Swallow record “{platform.name}”. Hosts are not targeted.</>
+                <><strong>Target:</strong> “{platform.name}” record only.</>
               )}
             </Text>
             <Alert status={consequence.status} title={consequence.title}>

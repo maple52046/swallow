@@ -38,10 +38,9 @@ test('a Kubernetes Platform with its single cluster-admin token says a successfu
 
   const access = clusterAccess(page)
   await expect(access.getByText(NOTICE_TITLE)).toBeVisible()
-  await expect(access).toContainText('deployed before Swallow separated read and write cluster credentials')
-  await expect(access).toContainText('one cluster-admin token for both')
-  await expect(access).toContainText('The next deployment Workflow on this Platform that succeeds narrows that token to read-only')
-  await expect(access).not.toContainText('The latest deployment failed')
+  await expect(access).toContainText('Cluster reads and changes still share one admin credential.')
+  await expect(access).toContainText('The next successful deployment separates read and change access.')
+  await expect(access).not.toContainText('the failed deployment may block changes')
   await expect(access.getByRole('link', { name: 'Open cluster' })).toBeVisible()
 })
 
@@ -51,7 +50,7 @@ test('a failed latest deployment adds that changes may be refused until a deploy
 
   const access = clusterAccess(page)
   await expect(access.getByText(NOTICE_TITLE)).toBeVisible()
-  await expect(access).toContainText('If it failed after narrowing the token, cluster changes are refused until a deployment succeeds')
+  await expect(access).toContainText('Reads still work, but the failed deployment may block changes until a deployment succeeds.')
 })
 
 test('no notice for a Platform with both credentials, without an Integration, or of another type', async ({ page }) => {

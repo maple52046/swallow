@@ -23,7 +23,7 @@ import { COLLECTED_HARDWARE_COUNTERS, hardwareCountersSwitch } from './slurmHard
  * separate, fixed list (`COLLECTED_HARDWARE_COUNTERS`), named under the switch. The switch shows the
  * spec's setting and the badge what the last Omnistat install did with it. Turning it asks for
  * confirmation that names what changes on the nodes, how long it takes, and what users notice (Slurm
- * and running jobs untouched, each exporter restarting once, and while the counters are on a user's
+ * and running jobs untouched, a brief metrics gap, and while the counters are on a user's
  * own GPU profiler possibly not getting them), then writes the spec through the Slurm port; the change is
  * non-destructive, so it starts without a Change Plan and the page follows it through the workspace
  * shell's convergence polling. The switch is disabled, with the reason as text, while the Platform
@@ -46,7 +46,7 @@ export function SlurmHardwareCountersControl({ platform, canOperate, onChanged }
 
   const counters = hardwareCountersSwitch(platform)
   if (!counters) return null
-  const blockedReason = canOperate ? counters.blockedReason : 'Only an owner of the Platform’s Pool or an admin can change this.'
+  const blockedReason = canOperate ? counters.blockedReason : 'Only Pool owners and admins can change this.'
 
   const close = () => {
     if (submitting) return
@@ -67,7 +67,7 @@ export function SlurmHardwareCountersControl({ platform, canOperate, onChanged }
       showToast({
         tone: 'success',
         title: wanted ? 'Turning on the hardware counters' : 'Turning off the hardware counters',
-        description: 'Omnistat is reconfigured on every compute node; each node\u2019s outcome appears here when the workflow finishes.',
+        description: 'Check this section for each compute node’s result.',
       })
       onChanged()
     } catch (caught) {
@@ -114,13 +114,13 @@ export function SlurmHardwareCountersControl({ platform, canOperate, onChanged }
         <Stack gap="3">
           <Text>
             {target
-              ? `Swallow turns on Omnistat's GPU hardware counters on every compute node of ${platform.name}. A node that can collect them gets the counter extension and CAP_PERFMON, and its exporter keeps a profiler session on each GPU (about 160 MB of GPU memory per GPU) to sample ${COLLECTED_HARDWARE_COUNTERS}. A node that cannot keeps its other metrics and reports why.`
-              : `Swallow takes every compute node of ${platform.name} back to Omnistat without hardware counters: the counter extension Swallow installed, CAP_PERFMON, and the profiler sessions are removed, and the counters are no longer collected. Omnistat's other metrics continue.`}
+              ? `Collect counters on supported GPUs in ${platform.name}, using about 160 MB per GPU. Other metrics continue on unsupported nodes.`
+              : `Stop collecting counters in ${platform.name}. Other Omnistat metrics continue.`}
           </Text>
           {target && (
-            <Text>While the counters are on, a user's own GPU profiler on these nodes (rocprofv3, Omniperf) may not get the counters, because a GPU allows one profiler session at a time.</Text>
+            <Text>Other GPU profilers may lose access to hardware counters while collection is on.</Text>
           )}
-          <Text>It usually takes a few minutes. Slurm and running jobs are not touched; each node's Omnistat exporter restarts once near the end, so its metrics can miss a scrape.</Text>
+          <Text>This takes a few minutes and can briefly interrupt metrics. Jobs keep running.</Text>
           {error && <Alert status="error" title="The change could not be started"><FailureMessage failure={error} /></Alert>}
         </Stack>
       </ConfirmDialog>

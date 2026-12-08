@@ -40,7 +40,7 @@ function moveHelperText(platformName: string, poolId: string, poolLabel: string,
  * the save. The API moves all the Servers in one write, keeping their Zones, and refuses the whole move
  * on a conflict (a Server changed meanwhile or not adopted yet), which the dialog shows with its
  * request ID while it stays open. Access follows at once; the hosts, the Platform's spec and
- * Workflows, and the provisioner are not changed, which the description says before the user saves.
+ * Workflows, and the provisioner are not changed; the description focuses on access and Zones.
  * Dismissal is blocked while the save runs.
  */
 export function PlatformPoolDialog({ platform, onClose, onMoved }: PlatformPoolDialogProps) {
@@ -87,7 +87,7 @@ export function PlatformPoolDialog({ platform, onClose, onMoved }: PlatformPoolD
       onClose={close}
       closeOnInteractOutside={!saving}
       title="Move to another pool"
-      description={`Every server of ${platform.name} moves to the chosen pool together. The pool's owners manage the platform and its members can log in to its servers at once; each server keeps its zone, and nothing changes on the hosts, in the platform, or in the provisioner.`}
+      description={`All Servers in ${platform.name} move together and keep their Zones. The new Pool’s owners can manage the Platform, and its members can log in immediately.`}
       onSubmit={(event) => {
         event.preventDefault()
         void save()

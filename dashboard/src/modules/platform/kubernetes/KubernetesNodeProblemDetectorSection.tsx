@@ -47,7 +47,7 @@ export function KubernetesNodeProblemDetectorSection({ platform, canOperate, onC
 
   const detector = nodeProblemDetectorSwitch(platform)
   const remediation = autoNodeRemediationFollowsDetector(platform.spec)
-  const blockedReason = canOperate ? detector.blockedReason : 'Only an owner of the Platform’s Pool or an admin can change this.'
+  const blockedReason = canOperate ? detector.blockedReason : 'Only Pool owners and admins can change this.'
 
   const close = () => {
     if (submitting) return
@@ -68,7 +68,7 @@ export function KubernetesNodeProblemDetectorSection({ platform, canOperate, onC
       showToast({
         tone: 'success',
         title: wanted ? 'Turning on the Node Problem Detector' : 'Turning off the Node Problem Detector',
-        description: 'The Platform is deployed again; this section shows the result when the workflow finishes.',
+        description: 'Check this section for progress.',
       })
       onChanged()
     } catch (caught) {
@@ -113,7 +113,7 @@ export function KubernetesNodeProblemDetectorSection({ platform, canOperate, onC
 
       <ConfirmDialog
         open={confirming}
-        title={target ? 'Turn on the Node Problem Detector' : 'Turn off the Node Problem Detector'}
+        title={target ? 'Turn on Node Problem Detector' : 'Turn off Node Problem Detector'}
         confirmLabel={target ? 'Turn on' : 'Turn off'}
         destructive={!target || remediation}
         busy={submitting}
@@ -123,17 +123,17 @@ export function KubernetesNodeProblemDetectorSection({ platform, canOperate, onC
         <Stack gap="3">
           <Text>
             {target
-              ? `Swallow deploys ${platform.name} again to install the Node Problem Detector on every node. It reports kernel and filesystem problems as node conditions; nodes and workloads keep running.`
-              : `Swallow deploys ${platform.name} again to remove the Node Problem Detector and the node conditions it set. Whatever acts on node conditions then no longer sees node problems. Nodes and workloads keep running.`}
+              ? `Install the detector on every node in ${platform.name}; workloads keep running.`
+              : `Remove the detector and its reported conditions from ${platform.name}; workloads keep running.`}
           </Text>
           {remediation && (
             <Text>
               {target
-                ? 'The GPU Operator runs its Device Metrics Exporter, so this also turns on Auto Node Remediation: when the detector reports a faulty AMD GPU, the operator drains that node, reboots it unless it runs from RAM, and tests its GPUs, outside Swallow’s workflows. Turn Auto Node Remediation off in the GPU Operator section first if this Platform should not do that.'
-                : 'Auto Node Remediation stops with it: the GPU Operator no longer drains or reboots a node whose AMD GPUs fail.'}
+                ? 'This enables Auto Node Remediation: affected nodes are drained, rebooted unless running from RAM, and tested automatically. To prevent that, turn it off in AMD GPU Operator first.'
+                : 'This also stops Auto Node Remediation for AMD GPU faults.'}
             </Text>
           )}
-          {!target && <Text>Once the change starts it cannot be undone; turning the detector on again installs it anew.</Text>}
+          {!target && <Text>Removal can&apos;t be undone once it starts; turning it on again reinstalls it.</Text>}
           {error && <Alert status="error" title="The change could not be started"><FailureMessage failure={error} /></Alert>}
         </Stack>
       </ConfirmDialog>

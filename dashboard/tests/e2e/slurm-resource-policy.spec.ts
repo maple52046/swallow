@@ -34,6 +34,6 @@ test("Slurm policy read failure blocks node selection but Kubernetes remains ava
     page.getByRole("heading", { name: "Platform identity" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Nodes and daemons" }),
+    page.getByRole("heading", { name: "Nodes and roles" }),
   ).toHaveCount(0);
 });

@@ -34,17 +34,17 @@ function topologyPresentation(topology: TopologyChoice) {
     case 'standalone':
       return {
         label: 'Standalone',
-        guidance: 'One Server runs the control plane and workloads. There is no control-plane failover, but the platform can be expanded later.',
+        guidance: 'One Server runs everything without failover; you can add Servers later.',
       }
     case 'multi-node':
       return {
         label: 'Multi-node (non-HA)',
-        guidance: 'One Server runs the control plane and one or more workers run workloads. A control-plane outage stops platform management.',
+        guidance: 'Separate workers run workloads, but management stops if the control plane goes down.',
       }
     case 'high-availability':
       return {
         label: 'High availability',
-        guidance: 'An odd control-plane quorum of at least three uses a virtual IP. At least one selected Server must run workloads.',
+        guidance: 'Use an odd number of control-plane Servers (at least three), a virtual IP, and at least one workload Server.',
       }
   }
 }
@@ -52,7 +52,7 @@ function topologyPresentation(topology: TopologyChoice) {
 /** Suggests a network range to verify without claiming that any particular address is free. */
 function selectedNetworkGuidance(addresses: string[]): string {
   const ipv4 = addresses.find(validIPv4Address)
-  if (!ipv4) return 'Selected machines have no observed IPv4 address. Verify provider inventory before deployment.'
+  if (!ipv4) return 'No IPv4 address reported. Check the selected Servers before deploying.'
   const octets = ipv4.split('.')
   return `Observed addresses include ${octets.slice(0, 3).join('.')}.x. Confirm routing, DHCP ranges, and address reservations with the network owner.`
 }
@@ -167,7 +167,7 @@ export function useKubernetesDeployForm({ servers, heldBy }: PlatformDeployConte
     const idPrefix = surface === 'card' ? 'mobile-' : ''
     return [
       <Select
-        aria-label={held ? `Role for ${serverDisplayName(server)}, unavailable because it is ${held}` : `Role for ${serverDisplayName(server)}`}
+        aria-label={held ? `Role for ${serverDisplayName(server)}: ${held}` : `Role for ${serverDisplayName(server)}`}
         value={role}
         disabled={Boolean(held)}
         size="sm"
@@ -219,8 +219,8 @@ export function useKubernetesDeployForm({ servers, heldBy }: PlatformDeployConte
           <Text className="sw-muted">{selectedNetworkGuidance(selected.flatMap((server) => server.status.addresses))}</Text>
         </section>
         {topology === 'high-availability' ? (
-          <Alert status="info" title="Allocate one unused virtual IP reachable by every selected machine">
-            Swallow cannot verify DHCP reservations. Confirm the address is unused and outside dynamic ranges before deployment.
+          <Alert status="info" title="Choose an unused virtual IP">
+            Use an address all selected Servers can reach, outside DHCP ranges.
           </Alert>
         ) : (
           <Alert status="warning" title="Direct control-plane endpoint">
@@ -248,7 +248,7 @@ export function useKubernetesDeployForm({ servers, heldBy }: PlatformDeployConte
                   max={32}
                   placeholder="Machine subnet prefix"
                 />
-                <Field.HelperText>Leave empty to use the machine subnet's prefix. A different prefix is refused.</Field.HelperText>
+                <Field.HelperText>Match the Server subnet prefix, or leave blank.</Field.HelperText>
               </Field.Root>
             )}
             <Field.Root required invalid={Boolean(podCidr) && !validIPv4CIDR(podCidr)}>
@@ -320,7 +320,7 @@ export function useKubernetesDeployForm({ servers, heldBy }: PlatformDeployConte
       roleHeaders: ['Role', 'Runs workloads'],
       roleCells,
       valid: topologyValid,
-      blockedReason: 'Complete the selected topology with the required control-plane and workload Servers.',
+      blockedReason: 'Assign the required control-plane and workload Servers.',
     },
     selectedServerIds: assignments.map((assignment) => assignment.serverId),
     featureContext: { servers, workloadServerIds, platformVersion: k0sVersion },
@@ -330,7 +330,7 @@ export function useKubernetesDeployForm({ servers, heldBy }: PlatformDeployConte
         <div className="sw-platform-feature-list">
           <PlatformGrafanaFeatureCard
             placement={PLATFORM_GRAFANA_PLACEMENT}
-            dashboards="a Servers dashboard, plus GPU dashboards when the AMD GPU Operator runs its Device Metrics Exporter"
+            dashboards="a Servers dashboard and, with GPU monitoring, GPU dashboards"
             checked={platformGrafana}
             onCheckedChange={setPlatformGrafana}
           />

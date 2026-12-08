@@ -36,8 +36,8 @@ interface CustomMonitorDialogProps {
 }
 
 const TARGET_HELP: Record<NodeProblemDetectorMonitorTarget, string> = {
-  all: 'Runs on every node of the cluster.',
-  gpu: 'Runs only on the nodes the GPU Operator’s AMD GPU checks cover, and nowhere while those checks are off.',
+  all: 'Includes nodes without GPUs.',
+  gpu: 'Runs only where AMD GPU checks are on.',
 }
 
 /**
@@ -88,7 +88,7 @@ export function CustomMonitorDialog({ open, onClose, monitor, others, detectorWa
       open={open}
       onClose={onClose}
       title={monitor ? `Change custom rule ${monitor.name}` : 'Add a custom rule'}
-      description="A check the detector runs next to its built-in ones. Each condition type its configuration declares becomes a node condition that is False while the node is healthy."
+      description="A rule adds its own node conditions, which are False while the node is healthy."
       size="xl"
       dismissDisabled={busy}
       onSubmit={(event) => {
@@ -106,7 +106,7 @@ export function CustomMonitorDialog({ open, onClose, monitor, others, detectorWa
         <Field.Root required>
           <Field.Label htmlFor="npd-rule-name">Name <Field.RequiredIndicator /></Field.Label>
           <Input id="npd-rule-name" className="sw-mono" value={form.name} onChange={(event) => update({ name: event.target.value })} disabled={busy} />
-          <Field.HelperText>Lowercase letters, digits, and hyphens. The rule is stored in the detector’s configuration as custom-{form.name || '<name>'}.json.</Field.HelperText>
+          <Field.HelperText>Use lowercase letters, digits, and hyphens.</Field.HelperText>
         </Field.Root>
         <HStack gap="4" align="flex-start" flexWrap="wrap">
           <Field.Root flex="1" minW="14rem">
@@ -121,8 +121,8 @@ export function CustomMonitorDialog({ open, onClose, monitor, others, detectorWa
             />
             <Field.HelperText>
               {form.kind === 'custom-plugin'
-                ? 'Runs the scripts below; exit 0 is healthy, 1 reports the problem.'
-                : 'Matches kernel log, journald, or file lines against the configuration’s patterns.'}
+                ? 'Exit 0 means healthy; exit 1 reports a problem.'
+                : 'Match patterns in a kernel log, journal, or file.'}
             </Field.HelperText>
           </Field.Root>
           <Field.Root flex="1" minW="14rem">
@@ -151,7 +151,7 @@ export function CustomMonitorDialog({ open, onClose, monitor, others, detectorWa
             disabled={busy}
           />
           <Field.HelperText>
-            The detector’s monitor configuration, as in its own monitor files.
+            Enter the monitor configuration as JSON.
             {conditionTypes.length > 0 ? ` It sets the node conditions ${conditionTypes.join(', ')}.` : ''}
           </Field.HelperText>
         </Field.Root>
@@ -165,10 +165,9 @@ export function CustomMonitorDialog({ open, onClose, monitor, others, detectorWa
               </Button>
             </HStack>
             <Alert status="warning" title="Scripts run as root on the nodes">
-              The detector runs them in a privileged container with the node’s root rights, so only an owner of this Platform’s Pool or an admin can change these rules.
-              Every member of the Pool can read them: do not put secrets in them.
+              Only Pool owners and admins can edit scripts. All Pool members can read them, so don&apos;t include secrets.
             </Alert>
-            {form.scripts.length === 0 && <Text color="fg.muted" fontSize="sm">No scripts. A rule’s path refers to a script by /custom-config/ and its name.</Text>}
+            {form.scripts.length === 0 && <Text color="fg.muted" fontSize="sm">Refer to scripts by /custom-config/&lt;name&gt;.</Text>}
             {form.scripts.map((script, index) => (
               <Stack key={script.key} gap="2" borderWidth="1px" borderColor="border.muted" borderRadius="md" p="3" role="group" aria-label={`Script ${index + 1}`}>
                 <HStack gap="2" align="flex-end">
@@ -205,19 +204,19 @@ export function CustomMonitorDialog({ open, onClose, monitor, others, detectorWa
                     onChange={(event) => updateScript(script.key, { content: event.target.value })}
                     disabled={busy}
                   />
-                  <Field.HelperText>Mounted executable at /custom-config/{script.name || '<name>'}.</Field.HelperText>
+                  <Field.HelperText>Script path: /custom-config/{script.name || '<name>'}</Field.HelperText>
                 </Field.Root>
               </Stack>
             ))}
           </Stack>
         ) : form.scripts.length > 0 ? (
-          <Text color="fg.muted" fontSize="sm">A log pattern rule runs no scripts, so the scripts written for this rule are not saved with it.</Text>
+          <Text color="fg.muted" fontSize="sm">Saving a log pattern rule discards its scripts.</Text>
         ) : null}
 
         <Text fontSize="sm">
           {detectorWanted
-            ? 'Saving deploys the detector again with this rule: its pods on the nodes restart, and nodes and workloads keep running. No Change Plan is needed.'
-            : 'The detector is off, so the rule is only kept in the spec and runs once the detector is turned on.'}
+            ? 'Saving restarts the detector without a Change Plan. Nodes and workloads keep running.'
+            : 'The rule takes effect when the detector is turned on.'}
         </Text>
         {problem !== null && form.name !== '' && <Text color="fg.error" fontSize="sm" role="status">{problem}</Text>}
         {failure && <Alert status="error" title="The rule was not saved"><FailureMessage failure={failure} /></Alert>}

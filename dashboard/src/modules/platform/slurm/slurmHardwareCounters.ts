@@ -16,11 +16,11 @@ export const COLLECTED_HARDWARE_COUNTERS = 'VALUBusy, how busy each GPU\u2019s v
  */
 const REASON_TEXT: Record<HardwareCounterReason, string> = {
   no_gpu: 'No AMD compute GPU on this node.',
-  rocm_unsupported: 'Swallow ships no counter extension for this node\u2019s ROCm version.',
-  glibc_too_old: 'This node\u2019s glibc is older than the counter extension needs.',
-  artifact_unavailable: 'The counter extension could not be fetched from the Site\u2019s artifact source.',
-  probe_failed: 'A test sample of the counters failed on this node\u2019s GPUs.',
-  exporter_failed: 'The exporter did not start with the counters, so they were turned off again.',
+  rocm_unsupported: 'This ROCm version does not support counter collection.',
+  glibc_too_old: 'This node’s glibc is too old for counters.',
+  artifact_unavailable: 'The Site could not download the counter software.',
+  probe_failed: 'The counter test failed on these GPUs.',
+  exporter_failed: 'Monitoring could not start with counters, so counters were turned off.',
 }
 
 /**
@@ -94,32 +94,32 @@ export function hardwareCountersSwitch(platform: Platform): HardwareCountersSwit
   let summary: string
   if (inProgress && platform.lifecycleState !== 'active') {
     status = { value: 'running', label: 'Installing' }
-    summary = 'Each compute node reports whether it collects them when the Omnistat install finishes.'
+    summary = 'Results appear per node after installation.'
   } else if (inProgress) {
     status = { value: 'running', label: wanted ? 'Turning on' : 'Turning off' }
     summary = wanted
-      ? 'Omnistat is being reconfigured on every compute node; each node reports whether it collects them when the workflow finishes.'
-      : 'Omnistat is being reconfigured on every compute node, which then runs it without the counters.'
+      ? 'Each compute node reports its result when the update finishes.'
+      : 'Other metrics stay on.'
   } else if (omnistat.state === 'failed') {
     status = { value: 'failed', label: 'Failed' }
-    summary = 'The last Omnistat install did not finish, so its compute nodes may still run the previous setting. Open its workflow for the cause.'
+    summary = 'Previous settings may still apply. Open the Workflow to see what failed.'
   } else if (counters.requested !== wanted) {
     status = { value: 'warning', label: 'Not applied' }
-    summary = `The spec turns them ${wanted ? 'on' : 'off'}, but Omnistat still runs with them ${counters.requested ? 'on' : 'off'}. The Platform's spec state says why.`
+    summary = `Configured ${wanted ? 'on' : 'off'}; still ${counters.requested ? 'on' : 'off'}. See Platform details for why.`
   } else if (wanted) {
     const collecting = counters.nodes.filter((node) => node.state === 'collecting').length
     status = { value: 'active', label: 'On' }
     summary = counters.nodes.length > 0
-      ? `Collecting on ${collecting} of ${counters.nodes.length} compute nodes. A node that cannot keeps its other metrics.`
+      ? `Collecting on ${collecting} of ${counters.nodes.length} compute nodes. Other metrics stay on.`
       : 'No compute node reported them.'
   } else {
     status = { value: 'offline', label: 'Off' }
-    summary = 'Every compute node runs Omnistat without the counters.'
+    summary = 'Other Omnistat metrics stay on.'
   }
   const blockedReason = platform.origin !== 'deployed'
-    ? 'Only a Platform Swallow deployed can switch its hardware counters.'
+    ? 'Only Platforms deployed by Swallow support this setting.'
     : platform.lifecycleState !== 'active'
-      ? 'The hardware counters can be switched once the Platform is active.'
+      ? 'The Platform must be active.'
       : inProgress
         ? 'Wait for the running Omnistat change to finish.'
         : null

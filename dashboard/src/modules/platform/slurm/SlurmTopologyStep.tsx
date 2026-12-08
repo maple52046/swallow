@@ -121,10 +121,8 @@ export function SlurmTopologyStep({ suggestion, effective, edits, onEditsChange,
 
   return (
     <Stack gap="5">
-      <Alert status="info" title="Groups are how the cluster grows">
-        Each group installs its nodes from one Deployment Template. When Swallow installs the OS, a group without a template gets one generated from the OS settings
-        and named after the Platform and the group, so nodes added later are installed the same way. Compute groups are suggested by GPU model; a node with fewer GPUs
-        than its group expects is scheduled last instead of failing the deployment.
+      <Alert status="info" title="Deployment Templates by group">
+        New OS installs reuse the group’s settings. Nodes below the group’s GPU target are scheduled last.
       </Alert>
       {wide ? (
         <StickyTableFrame>
@@ -203,7 +201,7 @@ export function SlurmTopologyStep({ suggestion, effective, edits, onEditsChange,
           Add a partition <strong>all</strong> over every compute group
         </Checkbox>
       ) : null}
-      <Text color="fg.muted" fontSize="sm">Time limits are minutes, days-hours:minutes:seconds (for example 2-00:00:00), or INFINITE. Partitions and groups can be changed after deployment.</Text>
+      <Text color="fg.muted" fontSize="sm">Use minutes, days-hours:minutes:seconds (e.g. 2-00:00:00), or INFINITE.</Text>
     </Stack>
   )
 }

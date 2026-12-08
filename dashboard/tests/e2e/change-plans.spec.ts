@@ -149,7 +149,7 @@ test('A waiting plan says why it waits', async ({ page }) => {
   await page.getByRole('button', { name: 'Uninstall platform', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Uninstall platform' })
   await dialog.getByLabel('Platform name confirmation').fill('production-k0s')
-  await dialog.getByLabel('Cancel these workflows, then uninstall').locator('..').click()
+  await dialog.getByLabel('Cancel Workflows before uninstall').locator('..').click()
   await dialog.getByRole('button', { name: 'Uninstall', exact: true }).click()
 
   await expect(page).toHaveURL('/change-plans?site=site-a')

@@ -34,7 +34,7 @@ test('a deploying Platform shows the running cue wherever its lifecycle appears'
   const header = page.locator('.sw-platform-workspace__hero .sw-platform-lifecycle-badge')
   await expect(header.getByText('Deploying', { exact: true })).toBeVisible()
   await expect(header.locator('.sw-progress-spinner')).toBeVisible()
-  // The Overview's Runtime posture repeats the lifecycle with the same badge.
+  // The Overview's Platform status repeats the lifecycle with the same badge.
   const posture = page.locator('.sw-platform-posture .sw-platform-lifecycle-badge')
   await expect(posture.getByText('Deploying', { exact: true })).toBeVisible()
   await expect(posture.locator('.sw-progress-spinner')).toBeVisible()

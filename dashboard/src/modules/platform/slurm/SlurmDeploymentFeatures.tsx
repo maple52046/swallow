@@ -12,8 +12,8 @@ type WorkloadStorageMode = 'none' | 'self-hosted' | 'external'
 
 /** The container engines a Slurm deploy can install on compute and login nodes; at most one. */
 const CONTAINER_ENGINES: ReadonlyArray<{ value: SlurmContainerRuntime; label: string; description: string }> = [
-  { value: 'docker-ce', label: 'Docker CE', description: 'Install Docker Engine for docker commands on compute and login nodes.' },
-  { value: 'podman', label: 'Podman', description: 'Install the daemonless Podman runtime on compute and login nodes.' },
+  { value: 'docker-ce', label: 'Docker CE', description: 'Use docker on compute and login nodes.' },
+  { value: 'podman', label: 'Podman', description: 'Use podman on compute and login nodes.' },
 ]
 
 /** Whether the GPU GRES type is derived from the GPU architecture or named by the user. */
@@ -207,7 +207,7 @@ export function SlurmDeploymentFeatures({
     <div className="sw-platform-feature-list">
       <FeatureToggleCard
         title="Shared workload storage"
-        description="Mount one shared filesystem for user and job data on every selected Slurm node. Controller state is managed separately."
+        description="Share user and job files across all selected nodes."
         checked={storageEnabled}
         onCheckedChange={(enabled) => onWorkloadModeChange(enabled ? 'self-hosted' : 'none')}
         status={<Badge variant="subtle" colorPalette={storageEnabled ? 'blue' : 'gray'}>{storageEnabled ? 'Included' : 'Not included'}</Badge>}
@@ -223,13 +223,13 @@ export function SlurmDeploymentFeatures({
             ]}
           />
           {workloadMode === 'self-hosted' && loginNodeCount === 0 && (
-            <Alert status="warning" title="A login node is required">Assign Login to at least one Server in Nodes & Roles.</Alert>
+            <Alert status="warning" title="Login node required">Assign the Login role to at least one Server.</Alert>
           )}
           <div className="sw-form-grid">
             <Field.Root required>
               <Field.Label>Mount path</Field.Label>
               <Input value={workloadMountPath} onChange={(event) => onWorkloadMountPathChange(event.target.value)} placeholder="/shared" />
-              <Field.HelperText>Mounted on every node. Do not use /home because that would hide the SSH user&apos;s home.</Field.HelperText>
+              <Field.HelperText>Don&apos;t use /home; it would hide the SSH user&apos;s home directory.</Field.HelperText>
             </Field.Root>
             {workloadMode === 'external' && (
               <Field.Root required invalid={Boolean(workloadNfsUrl.trim()) && !/^[^\s:]+:\/\S*$/.test(workloadNfsUrl.trim())}>
@@ -251,7 +251,7 @@ export function SlurmDeploymentFeatures({
 
       <FeatureToggleCard
         title="Container runtime"
-        description="Give the cluster the ability to run containers: a container engine on compute and login nodes, Slurm's native OCI support, or both. How jobs use them is up to the cluster's users."
+        description="Choose a container engine, native OCI support, or both."
         checked={containersEnabled}
         onCheckedChange={onContainersEnabledChange}
         status={<Badge variant="subtle" colorPalette={containersEnabled ? 'blue' : 'gray'}>{containersEnabled ? 'Included' : 'Not included'}</Badge>}
@@ -278,7 +278,7 @@ export function SlurmDeploymentFeatures({
               <legend>Slurm</legend>
               <OptionCard
                 label="Native OCI"
-                description="Configure Slurm so job steps can run in OCI bundles with srun --container (crun)."
+                description="Run OCI bundles with srun --container."
                 checked={ociContainers}
                 onCheckedChange={onOCIContainersChange}
               />
@@ -294,32 +294,32 @@ export function SlurmDeploymentFeatures({
 
       <FeatureToggleCard
         title="Job monitoring"
-        description="Collect metrics attributed to Slurm jobs on the compute nodes. The Site Prometheus scrapes them."
+        description="Track resource usage by Slurm job."
         checked={monitoringEnabled}
         onCheckedChange={(enabled) => onMonitoringChange(enabled ? 'omnistat' : 'none')}
         status={<Badge variant="subtle" colorPalette={monitoringEnabled ? 'blue' : 'gray'}>{monitoringEnabled ? 'Included' : 'Not included'}</Badge>}
       >
         <div className="sw-platform-feature-stack">
           <ChoiceCards
-            label="Monitoring exporter"
+            label="Monitoring software"
             value={monitoring === 'none' ? 'omnistat' : monitoring}
             onChange={onMonitoringChange}
             options={[
               {
                 value: 'omnistat',
                 label: 'Omnistat',
-                description: 'Host and job metrics, with GPU metrics where there are AMD GPUs. Each compute node runs one job at a time.',
+                description: 'Host, job, and supported GPU metrics; one job per compute node.',
               },
               {
                 value: 'device-metrics-exporter',
                 label: 'AMD Device Metrics Exporter',
-                description: 'Per-GPU metrics labelled with the job on each GPU. Jobs keep sharing nodes.',
+                description: 'Per-GPU job metrics while jobs share nodes.',
               },
             ]}
           />
           {monitoring === 'device-metrics-exporter' && !hasGPUComputeNode && (
             <Alert status="warning" title="No compute node has AMD GPUs">
-              The Device Metrics Exporter runs on GPU compute nodes. Select a compute Server whose GPU inventory lists AMD compute GPUs, or choose Omnistat.
+              Select a compute Server with AMD GPUs, or choose Omnistat.
             </Alert>
           )}
           {monitoring === 'omnistat' && (
@@ -328,7 +328,7 @@ export function SlurmDeploymentFeatures({
               <legend>Omnistat options</legend>
               <OptionCard
                 label="GPU hardware counters"
-                description={`Turn on Omnistat's GPU hardware counter collection; today it samples ${COLLECTED_HARDWARE_COUNTERS}. A node collects them only when its ROCm version and GPUs allow; any other node keeps its other metrics. Collecting needs CAP_PERFMON and about 160 MB of GPU memory per GPU, and a user's own GPU profiler on the node may then not get the counters.`}
+                description={`On supported GPUs, collects ${COLLECTED_HARDWARE_COUNTERS} and uses about 160 MB per GPU. Other profilers may lose access to counters.`}
                 checked={hardwareCounters}
                 onCheckedChange={onHardwareCountersChange}
               />
@@ -336,8 +336,8 @@ export function SlurmDeploymentFeatures({
           )}
           <Text color="fg.muted" fontSize="sm">
             {monitoring === 'device-metrics-exporter'
-              ? 'Hardware profiler counters stay off. Where GPUs report the same id (for example MI308X virtual functions), the Platform reports the GPU identity as collapsed: metrics flow, but per-job GPU attribution is not reliable.'
-              : 'Each compute node runs one job at a time so Omnistat metrics map to a single job. Its job report tool reads the metrics through the Platform Grafana.'}
+              ? 'No hardware counters. Duplicate GPU IDs make per-job GPU metrics unreliable.'
+              : 'Use Platform Grafana with the Omnistat job report tool.'}
           </Text>
         </div>
       </FeatureToggleCard>
@@ -360,14 +360,14 @@ export function SlurmDeploymentFeatures({
           />
         ) : (
           <Text color="fg.muted" fontSize="sm">
-            Grafana is installed natively from its official package repository on {primaryControllerName}. Choose a job monitoring exporter to choose its install method.
+            Grafana installs natively on {primaryControllerName}. Enable job monitoring to choose an install method.
           </Text>
         )}
       </PlatformGrafanaFeatureCard>
 
       <FeatureToggleCard
         title="MPI with PMIx"
-        description="Install OpenMPI with PMIx on compute and login nodes so srun --mpi=pmix_v5 launches MPI jobs. The cluster's default MPI stays none."
+        description="Launch MPI jobs with srun --mpi=pmix_v5; the cluster default stays unchanged."
         checked={pmix}
         onCheckedChange={onPMIxChange}
         status={<Badge variant="subtle" colorPalette={pmix ? 'blue' : 'gray'}>{pmix ? 'Included' : 'Not included'}</Badge>}
@@ -376,7 +376,7 @@ export function SlurmDeploymentFeatures({
       <div className="sw-platform-included-card">
         <div>
           <Text fontWeight="semibold">AMD GPU scheduling</Text>
-          <Text color="fg.muted" fontSize="sm">Compute nodes with AMD GPUs are configured as Slurm GRES. Jobs request GPUs explicitly and see only their allocation. Every GPU must allocate and free memory before its node joins.</Text>
+          <Text color="fg.muted" fontSize="sm">Jobs request AMD GPUs as Slurm GRES and see only their allocation.</Text>
         </div>
         <Badge variant="subtle" colorPalette="green">Included automatically</Badge>
       </div>
@@ -411,7 +411,7 @@ export function SlurmDeploymentFeatures({
               fontSize="sm"
             />
             <Field.HelperText>
-              One amdgpu option per line as name=value. Options a node&apos;s GPU topology needs are applied automatically; an option set here wins. A node whose loaded driver differs is rebooted once.
+              Enter one amdgpu name=value override per line. A node reboots once if its settings change.
             </Field.HelperText>
             {driverOptionErrors.map((error) => <Field.ErrorText key={error}>{error}</Field.ErrorText>)}
           </Field.Root>

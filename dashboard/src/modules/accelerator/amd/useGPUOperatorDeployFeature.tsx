@@ -36,9 +36,9 @@ function gpuOperatorReviewItems(form: GPUOperatorFormValue, releaseVersion: stri
       ? { label: 'DRA driver', value: form.draDriverVersion || draDriverVersion || 'Release default' }
       : { label: 'Resource naming', value: GPU_RESOURCE_NAMING_LABELS[form.resourceNaming] },
     { label: 'Node Labeller', value: form.nodeLabeller ? 'On' : 'Off' },
-    { label: 'GPU monitoring', value: form.metricsExporter ? 'Device Metrics Exporter, collected by the Site Prometheus' : 'Off' },
+    { label: 'GPU monitoring', value: form.metricsExporter ? 'On' : 'Off' },
     ...(form.metricsExporter
-      ? [{ label: 'Auto Node Remediation', value: form.autoNodeRemediation ? 'On while the Node Problem Detector runs' : 'Off' }]
+      ? [{ label: 'Auto Node Remediation', value: form.autoNodeRemediation ? 'On with Node Problem Detector' : 'Off' }]
       : []),
   ]
 }

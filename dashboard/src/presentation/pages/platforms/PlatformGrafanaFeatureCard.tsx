@@ -5,7 +5,7 @@ import { FeatureToggleCard } from './FeatureToggleCard'
 interface PlatformGrafanaFeatureCardProps {
   /** Where the Platform type runs the Grafana, completing "A read-only Grafana …", for example "on lab-ctl-1". */
   placement: string
-  /** The dashboards it provisions, completing "… and includes …". */
+  /** The dashboards it provisions, completing "Includes …". */
   dashboards: string
   /** The deploy request's `monitoringDashboards`: on by default, as the API's omitted value is. */
   checked: boolean
@@ -31,7 +31,7 @@ export function PlatformGrafanaFeatureCard({
   return (
     <FeatureToggleCard
       title="Platform Grafana"
-      description={`A read-only Grafana ${placement}. It shows only this Platform's Servers, read from the Site Prometheus, and includes ${dashboards}.`}
+      description={`A read-only Grafana ${placement} for this Platform. Includes ${dashboards}.`}
       checked={checked}
       onCheckedChange={onCheckedChange}
       status={<Badge variant="subtle" colorPalette={checked ? 'blue' : 'gray'}>{checked ? 'Included' : 'Not included'}</Badge>}
@@ -39,7 +39,7 @@ export function PlatformGrafanaFeatureCard({
       <div className="sw-platform-feature-stack">
         {children}
         <Text color="fg.muted" fontSize="sm">
-          Anyone on the management network can view it without signing in. It can be turned on later, but not off after deployment.
+          No sign-in is needed on the management network. After Platform deployment, you can enable Grafana but not disable it.
         </Text>
       </div>
     </FeatureToggleCard>

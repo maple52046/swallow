@@ -39,7 +39,7 @@ function AsyncSection<T>({ state, children }: { state: AsyncData<T>; children: (
     <SharedAsyncSection
       state={state}
       unavailableTitle="Cluster explorer is unavailable"
-      unavailableHint="The live cluster view appears once the platform is deployed and its credential is recorded."
+      unavailableHint="Live cluster data needs a connection to a deployed Platform."
     >
       {children}
     </SharedAsyncSection>
@@ -113,7 +113,7 @@ export function KubernetesClusterTab({
       <section className="sw-section">
         <SectionHeader
           title="Nodes"
-          description="Live cluster nodes correlated to Server projections."
+          description="Live cluster nodes matched to Servers."
           actions={
             <Button variant="plain" size="sm" onClick={nodes.reload}>
               <RefreshCw size={16} /> Refresh
@@ -224,7 +224,7 @@ export function KubernetesNamespacesTab({ platform }: { platform: Platform }) {
     <section className="sw-section">
       <SectionHeader
         title="Namespaces"
-        description="Live namespaces. System namespaces are flagged and cannot be deleted."
+        description="System namespaces cannot be deleted."
         actions={
           <Button size="sm" colorPalette="brand" onClick={() => setCreating(true)}>
             Create namespace
@@ -328,7 +328,7 @@ function CreateNamespaceDialog({ platformId, onClose, onCreated }: { platformId:
       open
       onClose={() => !submitting && onClose()}
       title="Create namespace"
-      description="A namespace isolates a group of workloads within the cluster."
+      description="A namespace isolates a group of workloads."
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -409,7 +409,7 @@ export function KubernetesApplicationsTab({ platform }: { platform: Platform }) 
     <section className="sw-section">
       <SectionHeader
         title="Applications"
-        description="Deployments, DaemonSets, StatefulSets, and bare Pods aggregated from the live cluster."
+        description="Deployments, DaemonSets, StatefulSets, and standalone Pods."
         actions={
           <HStack gap="2">
             <Input
@@ -555,7 +555,7 @@ function PodLogsDialog({ platform, app, onClose }: { platform: Platform; app: Ku
     // The application list carries no pods; fetch the detail to find a pod to read logs from.
     const detail = app.kind === 'Pod' ? app : await kubernetes.getApplication(platform.id, app.namespace, app.kind, app.name)
     const pod = app.kind === 'Pod' ? { name: app.name, containers: [] as string[] } : detail.pods?.[0]
-    if (!pod) return { container: '', logs: 'This application has no pods to read logs from.' }
+    if (!pod) return { container: '', logs: 'No Pods to get logs from.' }
     return kubernetes.podLogs(platform.id, app.namespace, pod.name, undefined, 500)
     // The explorer is known to be available here; a 404 or 409 is the cluster reporting this
     // workload or pod, shown as an error.
@@ -567,7 +567,7 @@ function PodLogsDialog({ platform, app, onClose }: { platform: Platform; app: Ku
       onClose={onClose}
       size="xl"
       title={`Logs — ${app.name}`}
-      description="A bounded snapshot of the first pod's logs (not a live stream)."
+      description="Recent logs from the first Pod; not live."
       footer={
         <Button variant="ghost" onClick={onClose}>
           Close
@@ -618,7 +618,7 @@ function ApplyManifestDialog({ platformId, onClose, onApplied }: { platformId: s
       onClose={() => !submitting && onClose()}
       size="xl"
       title="Apply YAML manifest"
-      description="Server-side applies one or more objects to the cluster. Dry run validates without persisting."
+      description="Dry run validates the manifest without changing the cluster."
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={submitting}>

@@ -72,7 +72,7 @@ export function RemediationMappingDialog({ open, onClose, mapping, others, runsF
       open={open}
       onClose={onClose}
       title={mapping ? `Change the mapping of ${mapping.nodeCondition}` : 'Add a remediation mapping'}
-      description="How the GPU Operator repairs a node on which this condition turns True: it taints and drains the node, reboots it unless told not to, and tests its GPUs before returning it to service."
+      description="When the condition is True, repair drains the node, reboots if enabled, and tests GPUs."
       size="lg"
       dismissDisabled={busy}
       onSubmit={(event) => {
@@ -99,31 +99,31 @@ export function RemediationMappingDialog({ open, onClose, mapping, others, runsF
           <Field.HelperText>
             {builtIn
               ? 'This replaces the condition’s built-in mapping.'
-              : `A condition type a node reports, such as a custom rule’s. The detector’s AMD GPU conditions (${BUILT_IN_REMEDIATION_CONDITIONS.join(', ')}) have built-in mappings; one written here replaces it.`}
+              : `Enter a node condition; mappings for ${BUILT_IN_REMEDIATION_CONDITIONS.join(', ')} override the defaults.`}
           </Field.HelperText>
         </Field.Root>
         <Field.Root>
           <Switch.Root checked={form.skipRebootStep} onCheckedChange={(details) => update({ skipRebootStep: details.checked === true })} disabled={busy}>
             <Switch.HiddenInput role="switch" />
             <Switch.Control><Switch.Thumb /></Switch.Control>
-            <Switch.Label>Skip the reboot</Switch.Label>
+            <Switch.Label>Skip reboot</Switch.Label>
           </Switch.Root>
           <Field.HelperText>
-            {runsFromRAM ? 'This Platform’s nodes run from RAM, so the operator never reboots them, whatever this says.' : 'The node is drained and tested without a reboot.'}
+            {runsFromRAM ? 'RAM-booted nodes never reboot during repair.' : 'Drain and test without rebooting.'}
           </Field.HelperText>
         </Field.Root>
         <Field.Root>
           <Switch.Root checked={form.physicalActionNeeded} onCheckedChange={(details) => update({ physicalActionNeeded: details.checked === true })} disabled={busy}>
             <Switch.HiddenInput role="switch" />
             <Switch.Control><Switch.Thumb /></Switch.Control>
-            <Switch.Label>Wait for a person</Switch.Label>
+            <Switch.Label>Require manual repair</Switch.Label>
           </Switch.Root>
-          <Field.HelperText>After the drain, the operator waits until someone repairs the node and labels it operator.amd.com/gpu-force-resume-workflow=true.</Field.HelperText>
+          <Field.HelperText>After repair, label the node operator.amd.com/gpu-force-resume-workflow=true to resume.</Field.HelperText>
         </Field.Root>
         <Field.Root>
           <Field.Label htmlFor="remediation-message">Notification message</Field.Label>
           <Input id="remediation-message" value={form.notifyRemediationMessage} onChange={(event) => update({ notifyRemediationMessage: event.target.value })} disabled={busy} />
-          <Field.HelperText>The message of the node event the operator records when the repair starts. At most 512 characters, without single quotes or braces.</Field.HelperText>
+          <Field.HelperText>Shown when repair starts; up to 512 characters, without single quotes or braces.</Field.HelperText>
         </Field.Root>
         <HStack gap="4" align="flex-start" flexWrap="wrap">
           <Field.Root flex="1" minW="10rem">
@@ -135,7 +135,7 @@ export function RemediationMappingDialog({ open, onClose, mapping, others, runsF
             <Input id="remediation-window" className="sw-mono" placeholder={REMEDIATION_DEFAULTS.windowSize} value={form.windowSize} onChange={(event) => update({ windowSize: event.target.value })} disabled={busy} />
           </Field.Root>
         </HStack>
-        <Text color="fg.muted" fontSize="sm" mt="-2">At most this many repairs of one node within the window, a duration from 1m to 168h.</Text>
+        <Text color="fg.muted" fontSize="sm" mt="-2">Limit repairs per node over a window of 1m to 168h.</Text>
         <HStack gap="4" align="flex-start" flexWrap="wrap">
           <Field.Root flex="2" minW="12rem">
             <Field.Label htmlFor="remediation-recipe">RVS test recipe</Field.Label>
@@ -154,14 +154,14 @@ export function RemediationMappingDialog({ open, onClose, mapping, others, runsF
           <Switch.Root checked={form.stopOnFailure} onCheckedChange={(details) => update({ stopOnFailure: details.checked === true })} disabled={busy}>
             <Switch.HiddenInput role="switch" />
             <Switch.Control><Switch.Thumb /></Switch.Control>
-            <Switch.Label>Stop at the first failing iteration</Switch.Label>
+            <Switch.Label>Stop on failure</Switch.Label>
           </Switch.Root>
         </Field.Root>
 
         <Text fontSize="sm">
           {remediationAllowed
-            ? 'While Auto Node Remediation runs, saving is a Change Plan, and saving approves it: the GPU Operator is configured again, and the operator then drains, reboots, and tests nodes by these mappings, outside Swallow’s workflows. A repair already running keeps its mapping. While the Node Problem Detector is off, the mappings are only kept.'
-            : 'Auto Node Remediation is off, so the mapping is only kept in the spec and takes effect once it is turned on.'}
+            ? 'Saving approves a Change Plan for future repairs. Ongoing repairs keep their settings; new mappings take effect when Node Problem Detector is on.'
+            : 'The mapping takes effect when Auto Node Remediation is turned on.'}
         </Text>
         {problem !== null && form.nodeCondition !== '' && <Text color="fg.error" fontSize="sm" role="status">{problem}</Text>}
         {failure && <Alert status="error" title="The mapping was not saved"><FailureMessage failure={failure} /></Alert>}

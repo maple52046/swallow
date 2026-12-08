@@ -58,8 +58,8 @@ export function SlurmPlatformView({
         items={[
           platformLifecycleKpi(platform),
           ...(platform.deployment ? [{ label: 'Topology', value: topologyLabel(platform.deployment.topology) }] : []),
-          { label: 'Managers', value: managerCount, detail: live ? `${managersUp}/${managerCount} up` : 'From deploy intent' },
-          { label: 'Compute nodes', value: computeCount, detail: live ? `${nodesIdle} idle` : 'From deploy intent' },
+          { label: 'Managers', value: managerCount, detail: live ? `${managersUp}/${managerCount} up` : 'Configured' },
+          { label: 'Compute nodes', value: computeCount, detail: live ? `${nodesIdle} idle` : 'Configured' },
           ...platformSyncKpis(platform),
         ]}
       />
@@ -68,14 +68,14 @@ export function SlurmPlatformView({
 
       {clusterState.status === 'unavailable' && (
         <Alert status="info" title="Live Slurm state is unavailable">
-          Showing recorded deployment topology and membership. Live scheduler state appears after a slurmrestd Integration is recorded.
+          Showing configured roles and last synced members until Slurm can be reached.
         </Alert>
       )}
 
       {(clusterState.status === 'error' || clusterState.status === 'warning') && (
         <Alert status="warning" title="Live Slurm state could not be refreshed">
           {clusterState.message}{clusterState.requestId ? ' Request ID: ' + clusterState.requestId + '.' : ''}
-          {clusterState.status === 'warning' ? ' Showing the last successful result.' : ' Recorded deployment intent remains available below.'}
+          {clusterState.status === 'warning' ? ' Showing the last successful result.' : ' Showing configured roles below.'}
           <Button variant="plain" size="sm" onClick={clusterState.reload}><RefreshCw size={14} />Retry</Button>
         </Alert>
       )}
@@ -104,7 +104,7 @@ function ClusterAccessSection({ loginNodes, onSelect }: { loginNodes: Server[]; 
   if (loginNodes.length === 0) return null
   return (
     <section className="sw-section">
-      <SectionHeader title="Cluster access" description="Use a login node to operate the cluster: SSH in and submit jobs with sbatch/srun." />
+      <SectionHeader title="Cluster access" description="SSH to a login node to use sbatch or srun." />
       <StickyTableFrame>
         <Table.Root size="sm" aria-label="Slurm login nodes">
           <Table.Header>
@@ -121,7 +121,7 @@ function ClusterAccessSection({ loginNodes, onSelect }: { loginNodes: Server[]; 
                   <Table.Cell className="mono">
                     <span className="sw-cell-inline">
                       {address ?? '-'}
-                      {address && <CopyButton value={address} label="Copy login node address" />}
+                      {address && <CopyButton value={address} label={`Copy ${serverDisplayName(server)} address`} />}
                     </span>
                   </Table.Cell>
                 </Table.Row>
@@ -149,14 +149,14 @@ function ControllersSection({
   onSelect: (server: Server) => void
 }) {
   const description = live
-    ? 'Live slurmctld controllers in failover order, from slurmrestd ping.'
-    : 'Recorded controllers from the deployment. Live status appears once slurmrestd is reachable.'
+    ? 'Live status in failover order.'
+    : 'Configured controllers; live status is unavailable.'
   return (
     <section className="sw-section">
       <SectionHeader title="Controllers" description={description} />
       {live ? (
         live.length === 0 ? (
-          <EmptyState title="No controllers" message="slurmrestd reported no controllers." />
+          <EmptyState title="No controllers" message="Slurm reported no controllers." />
         ) : (
           <StickyTableFrame>
             <Table.Root size="sm" aria-label="Slurm controllers">
@@ -171,7 +171,7 @@ function ControllersSection({
                       <Table.Cell>
                         <span className="sw-cell-inline">
                           <strong>{controller.hostname}</strong>
-                          <CopyButton value={controller.hostname} label="Copy controller name" />
+                          <CopyButton value={controller.hostname} label={`Copy ${controller.hostname} name`} />
                         </span>
                       </Table.Cell>
                       <Table.Cell>
@@ -204,7 +204,7 @@ function ControllersSection({
                     <Table.Cell>
                       <span className="sw-cell-inline">
                         <strong>{name}</strong>
-                        <CopyButton value={name} label="Copy controller name" />
+                        <CopyButton value={name} label={`Copy ${name} name`} />
                       </span>
                     </Table.Cell>
                     <Table.Cell>
@@ -228,7 +228,7 @@ function ControllersSection({
 function PartitionsSection({ partitions }: { partitions: SlurmPartition[] }) {
   return (
     <section className="sw-section">
-      <SectionHeader title="Partitions" description="Scheduling partitions reported by slurmrestd." />
+      <SectionHeader title="Partitions" />
       <StickyTableFrame>
         <Table.Root size="sm" aria-label="Slurm partitions">
           <Table.Header>
@@ -270,15 +270,15 @@ function ComputeNodesSection({
   // reports only compute as members); controllers appear in their own section above.
   const computeMembers = members.filter((server) => server.status.membership)
   const description = live
-    ? 'Live compute node scheduler state from slurmrestd.'
-    : 'Compute members from the last membership sync. Live state appears once slurmrestd is reachable.'
+    ? 'Live scheduling state.'
+    : 'Members from the last sync; live state is unavailable.'
 
   return (
     <section className="sw-section">
       <SectionHeader title="Compute nodes" description={description} />
       {live ? (
         live.length === 0 ? (
-          <EmptyState title="No compute nodes" message="slurmrestd reported no nodes." />
+          <EmptyState title="No compute nodes" message="Slurm reported no compute nodes." />
         ) : (
           <StickyTableFrame>
             <Table.Root size="sm" aria-label="Slurm compute nodes">

@@ -8,7 +8,7 @@ import { Alert } from '@/presentation/components/ui/alert'
 export function EphemeralKubernetesWarning() {
   return (
     <Alert status="warning" title="Ephemeral Kubernetes is disposable">
-      The operating system, control-plane state, container runtime, and workloads are held in memory and are lost when a Server reboots. Use this only for disposable clusters.
+      A Server reboot wipes its OS, control-plane state, container runtime, and workloads.
     </Alert>
   )
 }

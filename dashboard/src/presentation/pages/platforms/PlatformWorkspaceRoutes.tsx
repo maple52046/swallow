@@ -57,8 +57,7 @@ export function PlatformOverviewRoute() {
   return (
     <div className="sw-platform-workspace__content">
       <SectionSurface
-        title="Runtime posture"
-        description="The durable lifecycle, applied intent, membership correlation, and freshness of this runtime."
+        title="Platform status"
         className="sw-platform-posture"
       >
         <KeyValueGrid
@@ -108,7 +107,6 @@ export function PlatformOverviewRoute() {
 
       <SectionSurface
         title="Capabilities"
-        description="Management surfaces provided by the installed Platform module."
         actions={
           <HStack gap="2" wrap="wrap">
             <Button asChild variant="outline" size="sm"><Link to={scopedHref(`/platforms/${encodeURIComponent(platform.id)}/configuration`, platform.siteId)}>Configuration</Link></Button>
@@ -148,7 +146,7 @@ export function PlatformConfigurationRoute() {
       <PlatformDetailsCard platform={platform} module={module} onPoolChanged={() => reload()} />
       <SectionSurface
         title="Member role assignments"
-        description="Desired Server roles from the Platform spec. Live membership remains a separate observed axis."
+        description="Configured Server roles, separate from live membership."
       >
         {platform.spec?.members.length ? (
           <Stack gap="2">
@@ -167,7 +165,7 @@ export function PlatformConfigurationRoute() {
             })}
           </Stack>
         ) : (
-          <Text color="fg.muted">No desired member assignments are recorded.</Text>
+          <Text color="fg.muted">No Server roles are configured.</Text>
         )}
         {members.status === 'loading' && <Text mt="3" color="fg.muted">Resolving Server identities…</Text>}
         {members.status === 'error' && (
@@ -260,18 +258,17 @@ export function PlatformMonitoringRoute() {
     <div className="sw-platform-workspace__content">
       <SectionSurface
         title="Monitoring entries"
-        description="Open monitoring tools without embedding their dashboards into the control plane."
       >
         <div className="sw-platform-monitoring-entries">
           <div>
             <Text fontWeight="semibold">Swallow usage charts</Text>
-            <Text color="fg.muted" fontSize="sm">Basic Server usage scoped to this Platform.</Text>
+            <Text color="fg.muted" fontSize="sm">Resource usage for this Platform’s Servers.</Text>
             <Button asChild variant="outline" size="sm" mt="3"><Link to={chartsHref}><ChartLine size={16} />Open monitoring</Link></Button>
           </div>
           <div>
             <Text fontWeight="semibold">Platform Grafana</Text>
             <Text color="fg.muted" fontSize="sm">
-              {wantsPlatformGrafana(platform.spec) ? 'The Platform specification includes its own Grafana.' : 'No Platform Grafana is requested.'}
+              {wantsPlatformGrafana(platform.spec) ? 'Grafana is configured for this Platform.' : 'Platform Grafana is not configured.'}
             </Text>
             {grafana && (
               <Button asChild variant="outline" size="sm" mt="3">
@@ -282,9 +279,9 @@ export function PlatformMonitoringRoute() {
         </div>
       </SectionSurface>
 
-      <SectionSurface title="Monitoring components" description="Recorded installation state from the Platform workflows.">
+      <SectionSurface title="Monitoring components">
         {features.length === 0 ? (
-          <Text color="fg.muted">No module-managed monitoring component is recorded.</Text>
+          <Text color="fg.muted">No monitoring components are recorded.</Text>
         ) : (
           <Stack gap="3">
             {features.map((feature) => (
@@ -541,5 +538,5 @@ function MemberBackedModuleRoute({ entry, canOperate }: { entry: NonNullable<Ret
 
 /** Unknown child routes remain inside the runtime workspace and preserve navigation context. */
 export function PlatformWorkspaceNotFound() {
-  return <EmptyState title="Workspace page not found" message="This Platform module does not provide the requested management page." />
+  return <EmptyState title="Workspace page not found" message="This page is unavailable for this Platform." />
 }

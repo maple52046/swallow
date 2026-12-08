@@ -90,15 +90,15 @@ export function SlurmTopologyManager({ platform, members, canOperate, onChanged,
   }
 
   if (!spec || !topology) {
-    return <Alert status="info" title="Node groups appear once swallow adopts the Platform">Swallow reads the Platform&rsquo;s spec shortly after the API starts.</Alert>
+    return <Alert status="info" title="Node groups are not ready">Check again after the Platform is adopted.</Alert>
   }
 
   const changing = Boolean(platform.status.realizingWorkflowId)
   const blockedReason = !canOperate
-    ? 'Only an owner of the Platform’s Pool or an admin can change nodes, groups, and partitions.'
+    ? 'Only Pool owners and admins can make changes.'
     : platform.lifecycleState !== 'active'
-      ? 'Nodes, groups, and partitions can be changed once the Platform is active.'
-      : changing ? 'A change of this Platform is being carried out; wait for it to finish.' : ''
+      ? 'The Platform must be active.'
+      : changing ? 'Wait for the current change to finish.' : ''
   const editable = blockedReason === ''
   const computeGroups = topology.groups.filter((group) => group.role === 'compute')
   const computeMembers = computeGroups.flatMap((group) => group.members)
@@ -134,7 +134,7 @@ export function SlurmTopologyManager({ platform, members, canOperate, onChanged,
     try {
       await slurm.rescanNode(platform.id, serverId)
       setDialog(null)
-      showToast({ tone: 'success', title: `Re-detecting the GPUs of ${serverName(serverId)}`, description: 'The cluster is reconfigured with what the node reports; the node is validated on its own.' })
+      showToast({ tone: 'success', title: `Scanning GPUs on ${serverName(serverId)}`, description: 'Only this node is checked and validated.' })
       onChanged()
     } catch (caught) {
       showToast({ tone: 'error', title: 'The rescan could not be started', description: failureOf(caught, 'Unknown error').message })
@@ -191,7 +191,7 @@ export function SlurmTopologyManager({ platform, members, canOperate, onChanged,
         variant="plain"
         colorPalette="red"
         disabled={lastCompute}
-        title={lastCompute ? 'The last compute node cannot be removed; delete the Platform instead.' : undefined}
+        title={lastCompute ? 'Keep one compute node or delete the Platform.' : undefined}
         onClick={() => setDialog({ kind: 'remove-nodes', serverIds: [serverId] })}
         aria-label={lastCompute ? `Remove ${serverName(serverId)}, unavailable: the last compute node cannot be removed` : `Remove ${serverName(serverId)}`}
       >
@@ -207,9 +207,8 @@ export function SlurmTopologyManager({ platform, members, canOperate, onChanged,
   return (
     <Stack gap="6">
       {topology.derived && (
-        <Alert status="info" title="Groups from the Platform’s roles">
-          This Platform was deployed before node groups. Its nodes are shown in one group per role and the partition main, the same partition it always had; the next
-          change stores them.
+        <Alert status="info" title="Node groups by role">
+          The next change saves these groups and keeps the main partition.
         </Alert>
       )}
       {write.warnings.length > 0 && (
@@ -222,16 +221,16 @@ export function SlurmTopologyManager({ platform, members, canOperate, onChanged,
       )}
       {blockedReason && <Text color="fg.muted" fontSize="sm">{blockedReason}</Text>}
 
-      <section className="sw-section" aria-label="Partitions in the spec">
+      <section className="sw-section" aria-label="Configured partitions">
         <SectionHeader
           title="Partitions"
-          description="The scheduling queues of the Platform's spec and the compute groups in each. Add or remove nodes on a group below."
+          description="Scheduling queues and their compute groups."
           actions={editable ? <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'partition' })}><Plus size={14} />Add partition</Button> : undefined}
         />
         <ResponsiveDataView
           desktop={
             <StickyTableFrame>
-              <Table.Root size="sm" aria-label="Partitions in the spec">
+              <Table.Root size="sm" aria-label="Configured partitions">
                 <Table.Header>
                   <Table.Row>
                     <Table.ColumnHeader>Partition</Table.ColumnHeader>
@@ -260,7 +259,7 @@ export function SlurmTopologyManager({ platform, members, canOperate, onChanged,
             </StickyTableFrame>
           }
           mobile={
-            <div className="sw-resource-card-list" aria-label="Partitions in the spec">
+            <div className="sw-resource-card-list" aria-label="Configured partitions">
               {topology.partitions.map((partition) => (
                 <ResourceCard key={partition.name} title={partitionTitle(partition)} actions={editable ? partitionActions(partition) : undefined}>
                   <ResourceCardField label="Compute groups">{partition.groups.join(', ')}</ResourceCardField>
@@ -278,7 +277,7 @@ export function SlurmTopologyManager({ platform, members, canOperate, onChanged,
       <section className="sw-section" aria-label="Node groups">
         <SectionHeader
           title="Node groups"
-          description="Each group installs its new nodes from one Deployment Template. Only compute groups grow or shrink."
+          description="Only compute groups can add or remove nodes."
           actions={editable ? <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'group' })}><Plus size={14} />Add compute group</Button> : undefined}
         />
         <Stack gap="4">
@@ -363,7 +362,7 @@ export function SlurmTopologyManager({ platform, members, canOperate, onChanged,
           networkMode={groupNetworkMode(dialogGroup)}
           onSubmit={(serverIds, networks) => void write.submit({ kind: 'add-nodes', group: dialogGroup.name, serverIds, networks }, {
             started: serverIds.length > 1 ? `Adding ${serverIds.length} nodes to ${dialogGroup.name}` : `Adding ${serverName(serverIds[0])} to ${dialogGroup.name}`,
-            detail: 'The new nodes are installed from the group’s template, join the cluster, and are validated on their own.',
+            detail: 'New nodes use the group’s template and are validated before use.',
             planAction: 'add the nodes',
           }).then(done)}
         />
@@ -398,7 +397,7 @@ export function SlurmTopologyManager({ platform, members, canOperate, onChanged,
               : { kind: 'add-group', group: { name: value.name, ...(value.templateId ? { templateId: value.templateId } : {}), ...(value.expectedGpusPerNode ? { expectedGpusPerNode: value.expectedGpusPerNode } : {}) }, partitions: value.partitions },
             {
               started: dialogGroup ? `Changing ${dialogGroup.name}` : `Adding compute group ${value.name}`,
-              detail: dialogGroup ? 'New nodes of the group install with the new settings; its current nodes are not reinstalled.' : 'Add nodes to the group to grow it.',
+              detail: dialogGroup ? 'New settings apply only to new nodes.' : 'Select Add nodes to grow the group.',
               planAction: 'apply the change',
             },
           ).then(done)}
@@ -439,8 +438,7 @@ export function SlurmTopologyManager({ platform, members, canOperate, onChanged,
         >
           <Stack gap="3">
             <Text>
-              Jobs can no longer be submitted to {dialogPartition.name}. Its nodes stay in the cluster and in their other partitions. Swallow refuses the removal while
-              the partition still has queued or running jobs, and says how many.
+              Clear queued and running jobs before removing {dialogPartition.name}. Its nodes stay in the cluster and their other partitions.
             </Text>
             {write.error && <Alert status="error" title="The change could not be started"><FailureMessage failure={write.error} /></Alert>}
           </Stack>
@@ -449,15 +447,14 @@ export function SlurmTopologyManager({ platform, members, canOperate, onChanged,
       {openDialog?.kind === 'rescan' && (
         <ConfirmDialog
           open
-          title={`Rescan the GPUs of ${serverName(openDialog.serverId)}`}
+          title={`Rescan GPUs on ${serverName(openDialog.serverId)}`}
           confirmLabel="Rescan"
           destructive={false}
           onCancel={() => setDialog(null)}
           onConfirm={() => void rescan(openDialog.serverId)}
         >
           <Text>
-            Swallow re-detects the node&rsquo;s GPUs and reconfigures the cluster so Slurm hands out the GPUs the node has now, for example after a GPU failed.
-            Only this node is detected again and validated; no node is redeployed, and the others keep running their jobs.
+            Update which GPUs Slurm can allocate on this node. No nodes are redeployed, and jobs on other nodes keep running.
           </Text>
         </ConfirmDialog>
       )}

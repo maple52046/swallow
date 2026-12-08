@@ -545,14 +545,14 @@ test.describe('user interactions', () => {
     await expect(active).toContainText('production-k0s')
     await expect(active).toContainText('Active')
     await expect(active.getByRole('combobox', {
-      name: /unavailable because it is assigned to production-k0s/,
+      name: /Role for gpu-node-01: assigned to production-k0s/,
     })).toBeDisabled()
 
     const failed = table.getByRole('row', { name: /gpu-node-04/ })
     await expect(failed).toContainText('edge-staging')
     await expect(failed).toContainText('Deployment failed')
     await expect(failed.getByRole('combobox', {
-      name: /unavailable because it is assigned to edge-staging/,
+      name: /Role for gpu-node-04: assigned to edge-staging/,
     })).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled()
   })
@@ -607,7 +607,7 @@ test.describe('user interactions', () => {
     const next = page.getByRole('button', { name: 'Next' })
     await next.click()
 
-    await expect(page.getByRole('heading', { name: 'Nodes and daemons' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Nodes and roles' })).toBeVisible()
     await page.getByRole('checkbox', { name: 'Run slurmctld on gpu-node-01' }).locator('..').click()
     await page.getByRole('checkbox', { name: 'Run slurmd on gpu-node-01' }).locator('..').click()
     await page.getByRole('checkbox', { name: 'Run slurmd on gpu-node-02' }).locator('..').click()
@@ -625,22 +625,22 @@ test.describe('user interactions', () => {
     await expect(page.getByRole('checkbox', { name: /Docker CE/ })).not.toBeChecked()
     await expect(page.getByRole('checkbox', { name: /Podman/ })).not.toBeChecked()
     // With no container engine requested, the Grafana container brings Docker CE to the primary controller.
-    await expect(page.getByText('Run Grafana in a container on gpu-node-01, installing Docker CE there unless it already has a container engine.')).toBeVisible()
+    await expect(page.getByText('Install Docker CE on gpu-node-01 if no container engine is present.')).toBeVisible()
     await page.getByRole('checkbox', { name: /Podman/ }).locator('xpath=following-sibling::*[1]').click()
     await page.getByRole('checkbox', { name: /Native OCI/ }).locator('xpath=following-sibling::*[1]').click()
     await expect(page.getByRole('checkbox', { name: /Native OCI/ })).not.toBeChecked()
     await expect(page.getByRole('checkbox', { name: /Podman/ })).toBeChecked()
     await expect(page.getByRole('switch', { name: 'Enable Job monitoring' })).toBeChecked()
     await expect(page.getByRole('radio', { name: /Omnistat/ })).toBeChecked()
-    await expect(page.getByText(/Its job report tool reads the metrics through the Platform Grafana/)).toBeVisible()
+    await expect(page.getByText('Use Platform Grafana with the Omnistat job report tool.')).toBeVisible()
     // Omnistat's GPU hardware counters are off by default, like the API; this run asks for them.
     const counters = page.getByRole('checkbox', { name: /GPU hardware counters/ })
     await expect(counters).not.toBeChecked()
-    await expect(page.getByText(/Collecting needs CAP_PERFMON and about 160 MB of GPU memory per GPU/)).toBeVisible()
+    await expect(page.getByText(/uses about 160 MB per GPU\. Other profilers may lose access to counters/)).toBeVisible()
     await counters.locator('xpath=following-sibling::*[1]').click()
     await expect(counters).toBeChecked()
     await expect(page.getByRole('switch', { name: 'Enable Platform Grafana' })).toBeChecked()
-    await expect(page.getByText('Run Grafana in a container on gpu-node-01, installing Podman there, the container engine chosen above.')).toBeVisible()
+    await expect(page.getByText('Install Podman on gpu-node-01 to run Grafana.')).toBeVisible()
     await page.getByRole('radio', { name: /^Native/ }).locator('xpath=following-sibling::*[1]').click()
     await expect(page.getByRole('radio', { name: /^Native/ })).toBeChecked()
 
@@ -681,7 +681,7 @@ test.describe('user interactions', () => {
     await expect(nodesReview.getByText('gpu-node-01, gpu-node-02, gpu-node-03', { exact: true })).toBeVisible()
     await expect(nodesReview.getByText('None', { exact: true })).toBeVisible()
     await expect(page.getByText('Podman on compute and login nodes')).toBeVisible()
-    await expect(page.getByText('Omnistat, collected by the Site Prometheus')).toBeVisible()
+    await expect(page.getByText('Omnistat', { exact: true })).toBeVisible()
     await expect(page.getByText('On each compute node that can collect them (today VALUBusy)')).toBeVisible()
     await expect(page.getByText('On gpu-node-01 as a native package')).toBeVisible()
     await expect(page.getByText('Included automatically for AMD GPU compute nodes as type mi308x_vf')).toBeVisible()
@@ -705,9 +705,9 @@ test.describe('user interactions', () => {
     ])
     await page.getByRole('tablist', { name: 'Platform workspace' }).getByRole('tab', { name: 'Monitoring' }).click()
     await expect(page.getByLabel('Omnistat', { exact: true })).toContainText('Installing')
-    await expect(page.getByLabel('Omnistat', { exact: true })).toContainText('installed natively')
+    await expect(page.getByLabel('Omnistat', { exact: true })).toContainText('Platform Grafana on the primary controller (native)')
     // No node has reported the counters while the install runs.
-    await expect(page.getByLabel('GPU hardware counters', { exact: true })).toContainText('when the Omnistat install finishes')
+    await expect(page.getByLabel('GPU hardware counters', { exact: true })).toContainText('Results appear per node after installation.')
     await page.getByRole('tablist', { name: 'Platform workspace' }).getByRole('tab', { name: 'Configuration' }).click()
     await expect(page.getByText('GPU GRES type', { exact: true })).toBeVisible()
     await expect(page.getByText('mi308x_vf', { exact: true })).toBeVisible()
@@ -732,7 +732,7 @@ test.describe('user interactions', () => {
     // goes without its own Grafana, so no install method is sent beyond the feature's default.
     await page.getByRole('radio', { name: /AMD Device Metrics Exporter/ }).locator('xpath=following-sibling::*[1]').click()
     await expect(page.getByRole('radio', { name: /AMD Device Metrics Exporter/ })).toBeChecked()
-    await expect(page.getByText(/Platform reports the GPU identity as collapsed/)).toBeVisible()
+    await expect(page.getByText(/Duplicate GPU IDs make per-job GPU metrics unreliable/)).toBeVisible()
     await page.getByRole('switch', { name: 'Enable Platform Grafana' }).locator('xpath=following-sibling::*[1]').click()
     await expect(page.getByRole('switch', { name: 'Enable Platform Grafana' })).not.toBeChecked()
     // Native OCI and a container engine are independent choices of one card, and a card with nothing
@@ -755,7 +755,7 @@ test.describe('user interactions', () => {
     await next.click()
 
     await expect(page.getByRole('heading', { name: 'Review deployment' })).toBeVisible()
-    await expect(page.getByText('AMD Device Metrics Exporter, collected by the Site Prometheus')).toBeVisible()
+    await expect(page.getByText('AMD Device Metrics Exporter', { exact: true })).toBeVisible()
     await expect(page.getByText('Platform Grafana', { exact: true })).toBeVisible()
     await expect(page.getByText('crun with srun --container on compute nodes')).toBeVisible()
     await expect(page.getByText('Docker CE on compute and login nodes')).toBeVisible()
@@ -779,9 +779,9 @@ test.describe('user interactions', () => {
   test('Kubernetes Monitoring includes the AMD module GPU exporter state and Workflow', async ({ page }) => {
     await installApiFixtures(page)
     await page.goto('/platforms/platform-a/monitoring?site=site-a')
-    const exporter = page.getByLabel('AMD Device Metrics Exporter')
+    const exporter = page.getByLabel('AMD GPU monitoring')
     await expect(exporter).toContainText('Not included')
-    await expect(exporter).toContainText('Not enabled in the AMD GPU Operator configuration.')
+    await expect(exporter).toContainText('Enable GPU monitoring in AMD GPU Operator.')
     await expect(exporter.getByRole('link', { name: 'View workflow' }))
       .toHaveAttribute('href', '/workflows/op-gpu-operator?site=site-a')
   })
@@ -791,7 +791,7 @@ test.describe('user interactions', () => {
     await page.goto('/platforms/platform-slurm/monitoring?site=site-a')
     const exporter = page.getByLabel('Device Metrics Exporter')
     await expect(exporter).toContainText('1.5.3')
-    await expect(exporter).toContainText('Platform Grafana installed natively')
+    await expect(exporter).toContainText('Platform Grafana on the primary controller (native)')
     await expect(exporter).toContainText('Ready')
     await expect(page.getByRole('link', { name: 'Open Platform Grafana' }))
       .toHaveAttribute('href', 'http://10.0.0.21:3000/d/fe0ayyeeoxvy8f/overview')
@@ -919,7 +919,7 @@ test.describe('user interactions', () => {
     await expect(page.getByRole('heading', { name: 'OS installation' })).toBeVisible()
     await expect(page.getByRole('radio', { name: 'RAM deploy' })).toBeChecked()
     await expect(page.getByText('Ephemeral Kubernetes is disposable')).toBeVisible()
-    await expect(page.getByText(/control-plane state, container runtime, and workloads are held in memory/)).toBeVisible()
+    await expect(page.getByText(/A Server reboot wipes its OS, control-plane state, container runtime, and workloads/)).toBeVisible()
     await next.click()
 
     await expect(page.getByRole('heading', { name: 'Platform network' })).toBeVisible()
@@ -1005,7 +1005,7 @@ test.describe('user interactions', () => {
     await next.click()
 
     // The three OS sections share one step, so the scope banner is shown once, above them.
-    const banner = page.getByText('Preparing 2 Servers that still need an operating system', { exact: true })
+    const banner = page.getByText('Install an OS on 2 Servers', { exact: true })
     await expect(banner).toHaveCount(1)
     await chooseOSImage(page, 'Ubuntu 24.04 LTS')
     await expect(page.getByRole('heading', { name: 'OS networking' })).toBeVisible()
@@ -1031,7 +1031,7 @@ test.describe('user interactions', () => {
     const deploy = page.getByRole('button', { name: 'Deploy Slurm Platform' })
     await deploy.click()
     await expect(deploy).toBeDisabled()
-    await expect(page.getByText('Return to the incomplete deployment step before submitting.')).toHaveCount(0)
+    await expect(page.getByText('Finish the incomplete step first.')).toHaveCount(0)
     releaseSubmit()
     await expect(page).toHaveURL('/platforms/platform-new/overview?site=site-a')
   })
@@ -1047,21 +1047,21 @@ test.describe('user interactions', () => {
     await next.click()
 
     await expect(page.getByRole('radio', { name: /^Container/ })).toBeChecked()
-    await expect(page.getByText('Run Grafana in a container on gpu-node-01, installing Docker CE there unless it already has a container engine.')).toBeVisible()
+    await expect(page.getByText('Install Docker CE on gpu-node-01 if no container engine is present.')).toBeVisible()
     await next.click()
     await expect(page.getByRole('heading', { name: 'Node groups and partitions' })).toBeVisible()
     await next.click()
-    await expect(page.getByText('In a container on gpu-node-01, which gets Docker CE to run it unless it already has a container engine', { exact: true })).toBeVisible()
+    await expect(page.getByText('Container on gpu-node-01: existing engine or Docker CE', { exact: true })).toBeVisible()
 
     // A container engine the deploy requests is the one the Grafana container uses.
     await page.getByRole('button', { name: 'Edit Monitoring and GPU scheduling', exact: true }).click()
     await page.getByRole('switch', { name: 'Enable Container runtime' }).locator('xpath=following-sibling::*[1]').click()
     await page.getByRole('checkbox', { name: /Podman/ }).locator('xpath=following-sibling::*[1]').click()
-    await expect(page.getByText('Run Grafana in a container on gpu-node-01, installing Podman there, the container engine chosen above.')).toBeVisible()
+    await expect(page.getByText('Install Podman on gpu-node-01 to run Grafana.')).toBeVisible()
     await next.click()
     await expect(page.getByRole('heading', { name: 'Node groups and partitions' })).toBeVisible()
     await next.click()
-    await expect(page.getByText('In a container on gpu-node-01, which gets Podman to run it', { exact: true })).toBeVisible()
+    await expect(page.getByText('Container on gpu-node-01 using Podman', { exact: true })).toBeVisible()
   })
 
   test('A wizard field scrolled into view stays above the sticky action bar', async ({ page }) => {
@@ -1101,7 +1101,7 @@ test.describe('user interactions', () => {
       const grafana = page.getByRole('switch', { name: 'Enable Platform Grafana' })
       await expect(grafana).toBeChecked()
       await expect(page.getByText(/in the cluster, at node port 30300 of every workload node/)).toBeVisible()
-      await expect(page.getByText('Anyone on the management network can view it without signing in. It can be turned on later, but not off after deployment.')).toBeVisible()
+      await expect(page.getByText('No sign-in is needed on the management network. After Platform deployment, you can enable Grafana but not disable it.')).toBeVisible()
       if (!keep) {
         await grafana.locator('xpath=following-sibling::*[1]').click()
         await expect(grafana).not.toBeChecked()
@@ -1129,7 +1129,7 @@ test.describe('user interactions', () => {
     await page.getByRole('button', { name: 'Next' }).click()
     await page.getByRole('button', { name: 'Next' }).click()
     await page.getByRole('button', { name: 'Next' }).click()
-    await expect(page.getByText('Submitting starts the Platform\'s install')).toBeVisible()
+    await expect(page.getByText('Submitting confirms installation')).toBeVisible()
     await page.getByRole('button', { name: 'Deploy Kubernetes Platform' }).click()
 
     await expect(page.getByText('Platform install waits for approval')).toBeVisible()
@@ -1147,7 +1147,7 @@ test.describe('user interactions', () => {
     await expect(workspace.getByRole('tab')).toHaveText(['Overview', 'Applications', 'Namespaces', 'Cluster', 'Monitoring', 'Configuration', 'Activity'])
     await expect(workspace.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
     await expect(workspace.getByRole('tab', { name: 'Cluster' }).locator('svg')).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Runtime posture' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Platform status' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Platform details', exact: true })).toHaveCount(0)
     await expect(page.getByRole('table', { name: 'Platform members' })).toHaveCount(0)
 
@@ -1252,7 +1252,7 @@ test.describe('user interactions', () => {
 
   test('Overview presents standalone topology without repeating the complete configuration', async ({ page }) => {
     await page.goto('/platforms/platform-b/overview?site=site-a')
-    const posture = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Runtime posture' }) })
+    const posture = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Platform status' }) })
     await expect(posture).toContainText('Standalone')
     await expect(page.getByRole('heading', { name: 'Platform details', exact: true })).toHaveCount(0)
     await expect(page.getByText('Pod CIDR', { exact: true })).toHaveCount(0)
@@ -1284,7 +1284,7 @@ test.describe('user interactions', () => {
     })
 
     await page.goto('/platforms/platform-a/overview?site=site-a')
-    await expect(page.getByRole('heading', { name: 'Runtime posture' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Platform status' })).toBeVisible()
     await expect(page.getByText('Platform members could not be loaded')).toBeVisible()
     await expect(page.getByText(/req-platform-members/)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
@@ -1370,7 +1370,7 @@ test.describe('user interactions', () => {
     await page.goto('/platforms?site=site-a')
 
     const overview = page.locator('.sw-platform-fleet-overview')
-    await expect(overview).toContainText('2 platforms need attention')
+    await expect(overview).toContainText('2 Platforms need attention')
     await expect(overview).toContainText('Total3')
     await expect(overview).toContainText('Active1')
     await expect(overview).toContainText('Failed1')
@@ -1431,7 +1431,7 @@ test.describe('user interactions', () => {
     await expect(page.getByRole('button', { name: 'More removal options' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Delete platform', exact: true }).click()
     const deleteDialog = page.getByRole('dialog', { name: 'Delete platform record' })
-    await expect(deleteDialog.getByText(/was not deployed by Swallow, so Swallow cannot uninstall it/)).toBeVisible()
+    await expect(deleteDialog.getByText(/Swallow did not deploy this Platform and cannot uninstall it/)).toBeVisible()
     await expect(deleteDialog.getByLabel('Platform name confirmation')).toBeFocused()
   })
 
@@ -1444,7 +1444,7 @@ test.describe('user interactions', () => {
     // k0s reports its controllers itself, so nothing is added to its counts.
     await expect(table.getByRole('row', { name: /production-k0s/ })).toContainText('4 / 5')
     await page.goto('/platforms/platform-slurm-ha/overview?site=site-a')
-    await expect(page.getByText('Slurm runtime · 4 of 4 members matched')).toBeVisible()
+    await expect(page.getByText('Slurm · 4 of 4 members matched')).toBeVisible()
     await expect(page.getByText('4 matched · 4 total')).toBeVisible()
   })
 
@@ -1462,16 +1462,16 @@ test.describe('user interactions', () => {
 
     await page.getByRole('button', { name: 'Repair deployment' }).click()
     const dialog = page.getByRole('dialog', { name: 'Repair platform deployment' })
-    await expect(dialog.getByText('Provisioning recovery may redeploy failed Servers')).toBeVisible()
-    await expect(dialog.getByText(/no MAAS address is released, returned to Ready, and redeployed/)).toBeVisible()
-    await expect(dialog.getByText(/1 original deployment target/)).toBeVisible()
-    await expect(dialog.getByText(/same machines, roles, network settings/)).toBeVisible()
+    await expect(dialog.getByText('Repair may redeploy failed Servers')).toBeVisible()
+    await expect(dialog.getByText(/Failed Servers without an assigned address may be released and redeployed/)).toBeVisible()
+    await expect(dialog.getByText(/Targets: 1 Server/)).toBeVisible()
+    await expect(dialog.getByText(/Repair keeps deployment settings, completed work, and logs/)).toBeVisible()
 
     await dialog.getByRole('button', { name: 'Repair deployment' }).click()
 
     await expect(page).toHaveURL('/platforms/platform-b/overview?site=site-a')
     await expect(page.getByText('Platform repair started')).toBeVisible()
-    await expect(page.getByText(/Provision and verify operating system on srv-4 will retry in Operation op-deploy-failed/)).toBeVisible()
+    await expect(page.getByText(/Retrying Provision and verify operating system on srv-4 in Workflow op-deploy-failed/)).toBeVisible()
     await expect(page.getByText('Platform deployment is running')).toBeVisible()
     await expect(page.getByText('Deployment failed')).toHaveCount(0)
     await page.getByRole('tablist', { name: 'Platform workspace' }).getByRole('tab', { name: 'Activity' }).click()
@@ -1507,7 +1507,7 @@ test.describe('user interactions', () => {
     await dialog.getByRole('button', { name: 'Repair deployment' }).click()
 
     await expect(page.getByText('Platform repair started')).toBeVisible()
-    await expect(page.getByText(/Operation op-rerun is rerunning the deployment on the same platform/)).toBeVisible()
+    await expect(page.getByText('Deployment restarted in Workflow op-rerun.')).toBeVisible()
     await expect(page.getByText('Platform deployment is running')).toBeVisible()
   })
 
@@ -1542,24 +1542,25 @@ test.describe('user interactions', () => {
     const dialog = page.getByRole('dialog', { name: 'Uninstall platform' })
     const confirmation = dialog.getByLabel('Platform name confirmation')
     await expect(confirmation).toBeFocused()
-    await expect(dialog.locator('p').filter({ hasText: 'Targets: 3 original deployment targets' })).toBeVisible()
-    await expect(dialog.getByText(/operating system, user data, and other installed packages remain/)).toBeVisible()
+    await expect(dialog.locator('p').filter({ hasText: 'Targets: 3 Servers' })).toBeVisible()
+    await expect(dialog.getByText(/The OS, user data, and other packages stay/)).toBeVisible()
     // Confirming approves the uninstall's Change Plan unless the policy says otherwise; the record goes after it.
-    await expect(dialog.getByText(/Confirming approves the uninstall and starts it, unless the Change Plan policy requires a separate approval in Change Plans\. The Swallow record is deleted once the uninstall succeeds/)).toBeVisible()
+    await expect(dialog.getByText('The uninstall starts on confirmation unless separate approval is required in Change Plans. The Platform record is deleted only on success.')).toBeVisible()
     const uninstall = dialog.getByRole('button', { name: 'Uninstall', exact: true })
     await expect(uninstall).toBeDisabled()
     await confirmation.fill('wrong-name')
     await expect(uninstall).toBeDisabled()
     await confirmation.fill('production-k0s')
     // The deployment still running on these targets must be canceled first, and the user says so.
-    await expect(dialog.getByText('An unfinished workflow still holds these servers')).toBeVisible()
-    await expect(dialog.getByRole('list', { name: "Workflows holding the platform's servers" })).toContainText('Deploy Kubernetes Platform production-k0s')
+    await expect(dialog.getByText('One Workflow blocks these Servers')).toBeVisible()
+    await expect(dialog.getByText(/Servers still getting an OS return to Ready; completed OS installs stay/)).toBeVisible()
+    await expect(dialog.getByRole('list', { name: 'Blocking Workflows for this Platform' })).toContainText('Deploy Kubernetes Platform production-k0s')
     await expect(uninstall).toBeDisabled()
-    await dialog.getByLabel('Cancel these workflows, then uninstall').locator('..').click()
+    await dialog.getByLabel('Cancel Workflows before uninstall').locator('..').click()
     await uninstall.click()
     await expect(page).toHaveURL('/change-plans?site=site-a')
     await expect(page.getByText('Uninstall waits for approval')).toBeVisible()
-    await expect(page.getByText('The Change Plan policy requires a separate approval. Approve it in Change Plans to remove platform software from 3 original deployment targets.')).toBeVisible()
+    await expect(page.getByText('The Change Plan policy requires a separate approval. Approve it in Change Plans to remove platform software from 3 Servers.')).toBeVisible()
     // The body carries only the removal choices.
     expect(uninstalls.map((request) => request.platformId)).toEqual(['platform-a'])
     expect(uninstalls[0].body).not.toHaveProperty('deleteRecord')
@@ -1568,12 +1569,12 @@ test.describe('user interactions', () => {
     await page.getByRole('button', { name: 'More removal options' }).click()
     await page.getByRole('menuitem', { name: 'Delete only…' }).click()
     const deleteDialog = page.getByRole('dialog', { name: 'Delete platform record' })
-    await expect(deleteDialog.locator('p').filter({ hasText: 'Target: Swallow record “production-k0s”. Hosts are not targeted.' })).toBeVisible()
-    await expect(deleteDialog.getByText('Hosts will not be cleaned up')).toBeVisible()
-    await expect(deleteDialog.getByText(/If you want host cleanup, cancel this dialog and use Uninstall instead/)).toBeVisible()
+    await expect(deleteDialog.locator('p').filter({ hasText: 'Target: “production-k0s” record only.' })).toBeVisible()
+    await expect(deleteDialog.getByText('Servers will not be cleaned up')).toBeVisible()
+    await expect(deleteDialog.getByText(/use Uninstall or let the current uninstall finish/)).toBeVisible()
     // Record-only Delete has nothing to release and no Workflow to cancel on the hosts' behalf.
-    await expect(deleteDialog.getByLabel('Release all servers instead of uninstalling platform software')).toHaveCount(0)
-    await expect(deleteDialog.getByRole('list', { name: "Workflows holding the platform's servers" })).toHaveCount(0)
+    await expect(deleteDialog.getByLabel('Release all Servers')).toHaveCount(0)
+    await expect(deleteDialog.getByRole('list', { name: 'Blocking Workflows for this Platform' })).toHaveCount(0)
     await expect(deleteDialog.getByLabel('Platform name confirmation')).toBeFocused()
     await deleteDialog.getByLabel('Platform name confirmation').fill('production-k0s')
     await deleteDialog.getByRole('button', { name: 'Delete record' }).click()
@@ -1596,14 +1597,14 @@ test.describe('user interactions', () => {
     await page.getByRole('button', { name: 'Uninstall platform', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Uninstall platform' })
     await dialog.getByLabel('Platform name confirmation').fill('production-k0s')
-    await dialog.getByLabel('Cancel these workflows, then uninstall').locator('..').click()
+    await dialog.getByLabel('Cancel Workflows before uninstall').locator('..').click()
     await dialog.getByRole('button', { name: 'Uninstall', exact: true }).click()
 
     // The confirmed dialog approved the plan with the request, so nothing waits in Change Plans.
     await expect(dialog).toBeHidden()
     await expect(page).toHaveURL('/platforms/platform-a/overview?site=site-a')
     await expect(page.getByText('Uninstall started')).toBeVisible()
-    await expect(page.getByText('Swallow is removing platform software from 3 original deployment targets. The Swallow record is deleted after the uninstall succeeds.')).toBeVisible()
+    await expect(page.getByText('The Platform record is deleted only after uninstall succeeds on 3 Servers.')).toBeVisible()
     await expect(page.getByText('Platform uninstall is running')).toBeVisible()
     expect(deleteURLs.every((url) => new URL(url).searchParams.get('approve') === 'true')).toBe(true)
     expect(uninstalls).toEqual([{
@@ -1627,7 +1628,7 @@ test.describe('user interactions', () => {
     await page.getByRole('button', { name: 'Uninstall platform', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Uninstall platform' })
     await dialog.getByLabel('Platform name confirmation').fill('production-k0s')
-    await dialog.getByLabel('Cancel these workflows, then uninstall').locator('..').click()
+    await dialog.getByLabel('Cancel Workflows before uninstall').locator('..').click()
     await dialog.getByRole('button', { name: 'Uninstall', exact: true }).click()
 
     await expect(page.getByText('Uninstall started')).toBeVisible()
@@ -1646,7 +1647,7 @@ test.describe('user interactions', () => {
     await page.keyboard.press('Enter')
     await page.getByRole('menuitem', { name: 'Delete only…' }).click()
     const dialog = page.getByRole('dialog', { name: 'Delete platform record' })
-    await expect(dialog.getByText(/if an uninstall is already running, let it finish/)).toBeVisible()
+    await expect(dialog.getByText(/let the current uninstall finish/)).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Delete record' })).toBeDisabled()
   })
 
@@ -1658,7 +1659,7 @@ test.describe('user interactions', () => {
     await page.getByRole('button', { name: 'Delete platform', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Delete platform record' })
     await expect(dialog.getByText('Delete the remaining record')).toBeVisible()
-    await expect(dialog.getByText(/Platform software has already been removed from the original deployment targets/)).toBeVisible()
+    await expect(dialog.getByText('Permanently delete the record. No Servers are changed.')).toBeVisible()
     const confirmation = dialog.getByLabel('Platform name confirmation')
     await expect(confirmation).toBeFocused()
     await confirmation.fill('production-k0s')
@@ -1676,22 +1677,22 @@ test.describe('user interactions', () => {
     await page.getByRole('button', { name: 'Uninstall platform', exact: true }).click()
 
     const dialog = page.getByRole('dialog', { name: 'Uninstall platform' })
-    await expect(dialog.getByText(/platform services, configuration, credentials, and managed state from the original deployment targets\. The operating system/)).toBeVisible()
+    await expect(dialog.getByText(/Uninstall permanently removes Platform services, settings, credentials, and state from the Platform’s Servers/)).toBeVisible()
     await expect(dialog.getByText(/k0s services|After k0s/)).toHaveCount(0)
     // Release is an alternative execution path, and its options stay hidden until selected.
     await expect(dialog.getByLabel('Erase disks')).toHaveCount(0)
-    await dialog.getByLabel('Release all servers instead of uninstalling platform software').locator('..').click()
+    await dialog.getByLabel('Release all Servers').locator('..').click()
     // The dialog now proposes a release, so its title and intro say so instead of "uninstall".
     const releaseDialog = page.getByRole('dialog', { name: 'Release platform servers' })
-    await expect(releaseDialog.getByText('Release every server of “production-k0s” to its provisioner instead of uninstalling platform software.', { exact: false })).toBeVisible()
+    await expect(releaseDialog.getByText('Release the Servers of “production-k0s”.')).toBeVisible()
     await expect(releaseDialog.getByText('Servers will be released', { exact: true })).toBeVisible()
-    await expect(releaseDialog.getByText(/directly to its provider instead of uninstalling platform software\. Releasing removes each deployed operating system/)).toBeVisible()
+    await expect(releaseDialog.getByText(/Release permanently removes the OS from all Platform Servers and skips software uninstall/)).toBeVisible()
     await expect(releaseDialog.getByText(/leaves this platform|host exporters/)).toHaveCount(0)
     await releaseDialog.getByLabel('Erase disks').locator('..').click()
     await releaseDialog.getByLabel('Secure erase', { exact: true }).locator('..').click()
     await releaseDialog.getByLabel('Remove static IPs').locator('..').click()
     await releaseDialog.getByLabel('Platform name confirmation').fill('production-k0s')
-    await releaseDialog.getByLabel('Cancel these workflows, then release the servers').locator('..').click()
+    await releaseDialog.getByLabel('Cancel Workflows before release').locator('..').click()
     // Hold the proposal so the in-flight state can be checked: the release options lock with the rest.
     let releaseProposal = () => {}
     const proposalGate = new Promise<void>((resolve) => { releaseProposal = resolve })
@@ -1742,13 +1743,13 @@ test.describe('user interactions', () => {
     await page.getByRole('button', { name: 'Uninstall platform', exact: true }).click()
 
     const dialog = page.getByRole('dialog', { name: 'Uninstall platform' })
-    await expect(dialog.getByRole('list', { name: "Workflows holding the platform's servers" })).toContainText('Deploy Kubernetes Platform edge-staging')
-    await dialog.getByLabel('Release all servers instead of uninstalling platform software').locator('..').click()
+    await expect(dialog.getByRole('list', { name: 'Blocking Workflows for this Platform' })).toContainText('Deploy Kubernetes Platform edge-staging')
+    await dialog.getByLabel('Release all Servers').locator('..').click()
     const releaseDialog = page.getByRole('dialog', { name: 'Release platform servers' })
     await releaseDialog.getByLabel('Platform name confirmation').fill('edge-staging')
     const release = releaseDialog.getByRole('button', { name: 'Release servers' })
     await expect(release).toBeDisabled()
-    await releaseDialog.getByLabel('Cancel these workflows, then release the servers').locator('..').click()
+    await releaseDialog.getByLabel('Cancel Workflows before release').locator('..').click()
     await release.click()
 
     await expect(releaseDialog).toBeHidden({ timeout: 2_000 })
@@ -1765,11 +1766,11 @@ test.describe('user interactions', () => {
     await page.goto('/platforms/platform-a?site=site-a')
     await page.getByRole('button', { name: 'Uninstall platform', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Uninstall platform' })
-    await expect(dialog.getByRole('list', { name: "Workflows holding the platform's servers" })).toContainText('Deploy Kubernetes Platform production-k0s')
+    await expect(dialog.getByRole('list', { name: 'Blocking Workflows for this Platform' })).toContainText('Deploy Kubernetes Platform production-k0s')
     await dialog.getByLabel('Platform name confirmation').fill('production-k0s')
     const uninstall = dialog.getByRole('button', { name: 'Uninstall', exact: true })
     await expect(uninstall).toBeDisabled()
-    await dialog.getByLabel('Cancel these workflows, then uninstall').locator('..').click()
+    await dialog.getByLabel('Cancel Workflows before uninstall').locator('..').click()
     await uninstall.click()
 
     await expect(page).toHaveURL('/platforms/platform-a/overview?site=site-a')
@@ -1788,23 +1789,23 @@ test.describe('user interactions', () => {
     await page.getByRole('button', { name: 'Uninstall platform', exact: true }).click()
     let dialog = page.getByRole('dialog', { name: 'Uninstall platform' })
     await dialog.getByLabel('Platform name confirmation').fill('production-k0s')
-    await dialog.getByLabel('Cancel these workflows, then uninstall').locator('..').click()
+    await dialog.getByLabel('Cancel Workflows before uninstall').locator('..').click()
     await dialog.getByRole('button', { name: 'Uninstall', exact: true }).click()
     await expect(page).toHaveURL('/change-plans?site=site-a')
 
     // Back on the Platform page, the header says what the uninstall waits for and links there.
     await page.goto('/platforms/platform-a?site=site-a')
     await expect(page.getByText('Uninstall waits for approval', { exact: true })).toBeVisible()
-    await expect(page.getByText(/^Nothing was removed yet\. Change Plan \S+ waits for approval: the Change Plan policy requires a separate approval\. Approve it in Change Plans to uninstall production-k0s\./)).toBeVisible()
+    await expect(page.getByText(/^Change Plan \S+ waits for approval: the Change Plan policy requires a separate approval\./)).toBeVisible()
     await expect(page.getByText('Platform uninstall is running')).toHaveCount(0)
 
     // Choosing release this time proposes a new plan with it; the waiting one is superseded.
     await page.getByRole('button', { name: 'Uninstall platform', exact: true }).click()
     dialog = page.getByRole('dialog', { name: 'Uninstall platform' })
-    await dialog.getByLabel('Release all servers instead of uninstalling platform software').locator('..').click()
+    await dialog.getByLabel('Release all Servers').locator('..').click()
     const releaseDialog = page.getByRole('dialog', { name: 'Release platform servers' })
     await releaseDialog.getByLabel('Platform name confirmation').fill('production-k0s')
-    await releaseDialog.getByLabel('Cancel these workflows, then release the servers').locator('..').click()
+    await releaseDialog.getByLabel('Cancel Workflows before release').locator('..').click()
     await releaseDialog.getByRole('button', { name: 'Release servers' }).click()
     await expect(page).toHaveURL('/change-plans?site=site-a')
     expect(uninstalls.map((body) => body?.releaseServers)).toEqual([false, true])
@@ -1824,7 +1825,7 @@ test.describe('user interactions', () => {
       await page.getByRole('button', { name: 'Uninstall platform', exact: true }).click()
       const dialog = page.getByRole('dialog', { name: 'Uninstall platform' })
       await dialog.getByLabel('Platform name confirmation').fill('production-k0s')
-      const cancel = dialog.getByLabel('Cancel these workflows, then uninstall')
+      const cancel = dialog.getByLabel('Cancel Workflows before uninstall')
       if (await cancel.count()) await cancel.locator('..').click()
       await dialog.getByRole('button', { name: 'Uninstall', exact: true }).click()
     }
@@ -1837,7 +1838,7 @@ test.describe('user interactions', () => {
     // The Platform page says the uninstall needs a new plan, and the safety switch goes off.
     await page.goto('/platforms/platform-a?site=site-a')
     await expect(page.getByText('Uninstall needs a new Change Plan', { exact: true })).toBeVisible()
-    await expect(page.getByText(/Its Change Plan was rejected or expired\. Choose Uninstall again to propose a new one\./)).toBeVisible()
+    await expect(page.getByText('The previous plan was rejected or expired. Select Uninstall to propose a new one.')).toBeVisible()
     await page.goto('/change-plans?site=site-a')
     await page.getByRole('switch', { name: 'Require a separate approval for every Change Plan' }).locator('..').click()
     await expect(page.getByText('Confirmed changes start at once')).toBeVisible()
@@ -1860,7 +1861,7 @@ test.describe('user interactions', () => {
     await page.getByRole('button', { name: 'Uninstall platform', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Uninstall platform' })
     await dialog.getByLabel('Platform name confirmation').fill('production-k0s')
-    await dialog.getByLabel('Cancel these workflows, then uninstall').locator('..').click()
+    await dialog.getByLabel('Cancel Workflows before uninstall').locator('..').click()
     await dialog.getByRole('button', { name: 'Uninstall', exact: true }).click()
 
     await expect(dialog).toBeHidden()
@@ -1873,7 +1874,7 @@ test.describe('user interactions', () => {
     await installApiFixtures(page, { platformLifecycleStates: { 'platform-a': 'deploying' }, platformRemovals: { 'platform-a': 'converging' } })
     await page.goto('/platforms/platform-a?site=site-a')
     await expect(page.getByText('Uninstall is starting', { exact: true })).toBeVisible()
-    await expect(page.getByText(/Swallow uninstalls production-k0s once its deployment ends/)).toBeVisible()
+    await expect(page.getByText(/Uninstall starts after deployment ends/)).toBeVisible()
     await expect(page.getByText('Platform deployment is running')).toHaveCount(0)
   })
 
@@ -1888,19 +1889,19 @@ test.describe('user interactions', () => {
 
     const dialog = page.getByRole('dialog', { name: 'Uninstall selected platforms' })
     await expect(dialog.getByRole('list', { name: 'Platforms to uninstall' })).toHaveText('edge-staging')
-    await expect(dialog.getByRole('list', { name: "Workflows holding the selected platforms' servers" })).toContainText('Deploy Kubernetes Platform edge-staging')
+    await expect(dialog.getByRole('list', { name: 'Blocking Workflows for selected Platforms' })).toContainText('Deploy Kubernetes Platform edge-staging')
     // Releasing the servers instead retitles the dialog as a release; turning it off restores it.
-    const releaseChoice = 'Release all servers instead of uninstalling platform software'
+    const releaseChoice = 'Release all Servers'
     await dialog.getByLabel(releaseChoice).locator('..').click()
-    const releaseDialog = page.getByRole('dialog', { name: 'Release servers of selected platforms' })
-    await expect(releaseDialog.getByText(/^Release the servers of selected Platforms that are currently eligible to their provisioner instead of uninstalling platform software/)).toBeVisible()
-    await expect(releaseDialog.getByRole('list', { name: 'Platforms whose servers are released' })).toHaveText('edge-staging')
+    const releaseDialog = page.getByRole('dialog', { name: 'Release selected Platforms’ Servers' })
+    await expect(releaseDialog.getByText('Each eligible Platform gets its own Change Plan; the rest are skipped.')).toBeVisible()
+    await expect(releaseDialog.getByRole('list', { name: 'Platforms whose Servers will be released' })).toHaveText('edge-staging')
     await releaseDialog.getByLabel(releaseChoice).locator('..').click()
     await expect(dialog).toBeVisible()
     await dialog.getByLabel('Type uninstall to confirm').fill('uninstall')
     const submit = dialog.getByRole('button', { name: 'Uninstall 1 platform' })
     await expect(submit).toBeDisabled()
-    await dialog.getByLabel('Cancel these workflows, then uninstall the selected platforms').locator('..').click()
+    await dialog.getByLabel('Cancel Workflows before bulk uninstall').locator('..').click()
     await submit.click()
     await expect(dialog).toBeHidden()
     expect(uninstalls).toEqual([{ platformId: 'platform-b', body: expect.objectContaining({ releaseServers: false, cancelActiveWorkflows: true }) }])
@@ -1918,7 +1919,7 @@ test.describe('user interactions', () => {
     await page.getByRole('button', { name: 'Uninstall selected', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Uninstall selected platforms' })
     await dialog.getByLabel('Type uninstall to confirm').fill('uninstall')
-    await dialog.getByLabel('Cancel these workflows, then uninstall the selected platforms').locator('..').click()
+    await dialog.getByLabel('Cancel Workflows before bulk uninstall').locator('..').click()
     await dialog.getByRole('button', { name: 'Uninstall 1 platform' }).click()
 
     await expect(page).toHaveURL('/change-plans?site=site-a')
@@ -1960,9 +1961,9 @@ test.describe('user interactions', () => {
     await expect(dialog.getByRole('list', { name: 'Platforms to uninstall' })).toHaveText('edge-staging')
     await expect(dialog.getByRole('list', { name: 'Platforms skipped by uninstall' }))
       .toHaveText('research-slurm — Externally registered platforms can only be deleted.')
-    await expect(dialog.getByText(/Each Swallow record is deleted once that platform’s uninstall succeeds/)).toBeVisible()
+    await expect(dialog.getByText(/Only successful uninstalls delete their Platform records/)).toBeVisible()
     await dialog.getByLabel('Type uninstall to confirm').fill('uninstall')
-    await dialog.getByLabel('Cancel these workflows, then uninstall the selected platforms').locator('..').click()
+    await dialog.getByLabel('Cancel Workflows before bulk uninstall').locator('..').click()
     await dialog.getByRole('button', { name: 'Uninstall 1 platform' }).click()
     await expect(dialog).toBeHidden()
     expect(uninstalls).toEqual([{ platformId: 'platform-b', body: expect.objectContaining({ cancelActiveWorkflows: true }) }])
@@ -1978,7 +1979,7 @@ test.describe('user interactions', () => {
     await page.getByRole('button', { name: 'Delete selected', exact: true }).click()
     await expect(deleteDialog.getByRole('list', { name: 'Platform records to delete' })).toHaveText('research-slurm')
     await deleteDialog.getByLabel('Type delete to confirm').fill('delete')
-    await deleteDialog.getByRole('button', { name: 'Delete 1 Swallow record' }).click()
+    await deleteDialog.getByRole('button', { name: 'Delete 1 record' }).click()
     await expect(deleteDialog).toBeHidden()
     expect(deletes).toEqual(['platform-slurm'])
     await expect(page.getByText('Platform records deleted')).toBeVisible()

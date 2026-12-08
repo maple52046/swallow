@@ -47,7 +47,7 @@ export function MemberConditionsSummary({
           {present.map((condition) => condition.type).join(', ')}
         </Text>
       )}
-      <Button variant="ghost" size="xs" onClick={onShowDetails} aria-label={`Show the conditions of ${nodeName}`}>
+      <Button variant="ghost" size="xs" onClick={onShowDetails} aria-label={`Show conditions for ${nodeName}`}>
         Details
       </Button>
     </HStack>

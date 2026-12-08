@@ -106,8 +106,8 @@ export function gpuOperatorFormProblem(
   k0sVersion: string | null,
 ): string | null {
   if (!value.enabled) return null
-  if (!hasAMDGPUWorkload) return 'No workload Server in this Platform has an AMD compute GPU.'
-  if (!releases) return 'GPU Operator releases are not loaded yet.'
+  if (!hasAMDGPUWorkload) return 'No workload Server has an AMD compute GPU.'
+  if (!releases) return 'Wait for GPU Operator releases to load.'
   const release = resolveGPUOperatorRelease(value, releases)
   if (!release) return 'Choose a GPU Operator version.'
   if (k0sVersion && kubernetesVersionAtLeast(k0sVersion, release.minKubernetesVersion) === false) {
@@ -115,7 +115,7 @@ export function gpuOperatorFormProblem(
   }
   if (value.allocationMode === 'dra' && k0sVersion &&
     kubernetesVersionAtLeast(k0sVersion, release.draMinKubernetesVersion) === false) {
-    return `DRA needs Kubernetes ${release.draMinKubernetesVersion} or later. Use the Device Plugin, or a newer k0s version.`
+    return `DRA needs Kubernetes ${release.draMinKubernetesVersion} or later. Choose Device Plugin or a newer k0s version.`
   }
   return null
 }
