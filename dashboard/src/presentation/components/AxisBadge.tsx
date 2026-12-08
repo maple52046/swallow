@@ -63,11 +63,11 @@ function DeploymentImageValue({ tooltip, children }: { tooltip: string; children
 /**
  * Compact Deployment presentation for Server inventory rows and cards.
  *
- * One line: the lifecycle state is a boxed label in the Network column's classifier style, tinted
- * by its tone while its text carries the meaning, so installed
- * images no longer make a deployed Server look structurally unrelated to Ready, Failed, or
- * in-progress Servers. The badge has no tooltip; why a deployment failed or what is running is one
- * step away through the injected action. After the badge comes the installed image name, or the
+ * One line: the lifecycle state is a label in the inventory classifier style (`src/index.css`),
+ * tinted by its tone while its text carries the meaning, so installed images no longer make a
+ * deployed Server look structurally unrelated to Ready, Failed, or in-progress Servers. The label
+ * has no tooltip; why a deployment failed or what is running is one
+ * step away through the injected action. After the label comes the installed image name, or the
  * running time and the contextual action. In the table a long image name truncates; its tooltip
  * carries the full name and nothing else, and inventory rows also show it in their details. The
  * caller may inject the Server-specific contextual action without duplicating lifecycle
