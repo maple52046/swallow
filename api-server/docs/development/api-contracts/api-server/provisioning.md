@@ -119,6 +119,12 @@ artifact.
 the `spec` value when set, otherwise the provider value. The `status.provider*` fields
 (`providerName`, `providerOsSystem`, `providerRelease`) always carry the provider's own values.
 
+`status.providerBaseImage`, present only for an uploaded image whose provider reports one, is the
+image's base image: the synced OS it is deployed with, as `<osSystem>/<release>` (for MAAS, the
+resource's `base_image`). It is the provider's record of the `baseImage` sent at upload (see "Create
+an upload"), shown so a wrong value is visible; swallow cannot change it afterwards, so a wrong base
+image is fixed by deleting and re-uploading the image.
+
 `status.defaultUser` is the effective login user swallow automation uses on Servers deployed with
 this image (see the glossary OS Image and
 [decision 039](../../../../../docs/decisions/039-ssh-key-management-and-default-user.md) (ssh key management and default user)):
@@ -241,6 +247,13 @@ JSON body has these fields:
 - `title` (optional): a human-readable label.
 - `filetype` (optional): the artifact format, validated by the provider adapter. When omitted the
   provider's default is used (for MAAS, `tgz`).
+- `baseImage` (optional): the synced OS whose installation semantics the artifact follows, in the
+  catalog id form `<osSystem>/<release>` (for example `rhel/10` or `ubuntu/noble`). It is a fact
+  about the artifact only the caller knows, since swallow streams the content without inspecting it;
+  it does not choose the custom classification, which stays the provider's. The adapter maps it to
+  the provider's field (for MAAS, `base_image`, which decides the installer steps MAAS runs) and
+  refuses an OS family it cannot deploy with (for MAAS: `ubuntu`, `centos`, `rhel`). When omitted the
+  provider's default applies (for MAAS, Ubuntu), so a non-Ubuntu image must set it.
 - `defaultUser` (optional): the image's default login user, stored as the image's metadata
   `defaultUser` once the upload succeeds. It must be a POSIX login name
   (`^[a-z_][a-z0-9_-]{0,31}$`).
@@ -256,11 +269,13 @@ sent:
 ```
 
 An upload expires one hour after it is created. A missing `integrationId`, `name`,
-`architecture`, `sizeBytes`, or `sha256`, a `name`, `architecture`, `title`, or `filetype` longer
-than 200 characters, a `sizeBytes` that is not a positive integer, a `sha256` that is not 64
-lowercase hex characters, an invalid `defaultUser`, an Integration that is not a provisioner, a
+`architecture`, `sizeBytes`, or `sha256`, a `name`, `architecture`, `title`, `filetype`, or
+`baseImage` longer than 200 characters, a `sizeBytes` that is not a positive integer, a `sha256` that
+is not 64 lowercase hex characters, a `baseImage` not in the `<osSystem>/<release>` form, an invalid
+`defaultUser`, an Integration that is not a provisioner, a
 provisioner whose adapter does not implement upload, or an intent the adapter refuses (for
-example an unsupported `filetype`) is `400 validation_error`. An unknown integration is
+example an unsupported `filetype` or a `baseImage` OS family the provider cannot deploy with) is
+`400 validation_error`. An unknown integration is
 `404 not_found`. A `sizeBytes` larger than the installation's upload limit
 (`api.imageUploadMaxBytes`) is `413 payload_too_large`. An Integration with no credential is
 `503 provider_unavailable`.
@@ -301,7 +316,7 @@ On success it returns `201` with the created image in the same shape as one `GET
 `providerOsSystem` reflects the provider's classification of the uploaded artifact (for MAAS,
 `custom`); the caller never sends it. A freshly uploaded image has no metadata, so its `spec` is
 empty and each effective field equals its provider value. `sizeBytes` is present when the provider
-reports the completed artifact size. When `defaultUser` was sent, the response carries it as
+reports the completed artifact size, and `providerBaseImage` when the provider records a base image. When `defaultUser` was sent, the response carries it as
 `spec.defaultUser` and `status.defaultUser`. If the provider accepted the artifact but storing the
 default user failed, the endpoint returns `500 internal_error`; the image exists and the default
 user can be set afterwards with `PUT /images/metadata`.
@@ -1090,6 +1105,11 @@ answers `200`, and the same message is recorded as the Integration's last sync e
 unknown Integration is `404 not_found` and a non-provisioner Integration `400 validation_error`.
 
 ## Compatibility Notes
+
+On 2026-12-10 `POST /image-uploads` gained the optional `baseImage`, and an OS Image's `status` the
+optional `providerBaseImage` (both additive). An upload that omits `baseImage` behaves as before; until
+then every uploaded image took the provider's default base image (for MAAS, Ubuntu), so a non-Ubuntu
+image uploaded earlier carries the wrong one and is re-uploaded with `baseImage` set.
 
 On 2026-11-16 a Deployment Template became owned by a Pool. Breaking: `POST /templates` requires
 `poolId`; reading templates is Pool read instead of reference, so a User lists and reads only its Pools'

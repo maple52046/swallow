@@ -33,6 +33,11 @@ func TestOSImageUploadValidate(t *testing.T) {
 		{name: "short sha256", edit: func(u *OSImageUpload) { u.SHA256 = "abcd" }, wantErr: true},
 		{name: "uppercase sha256", edit: func(u *OSImageUpload) { u.SHA256 = strings.Repeat("AB", 32) }, wantErr: true},
 		{name: "invalid default user", edit: func(u *OSImageUpload) { u.DefaultUser = "Cloud User" }, wantErr: true},
+		{name: "valid with base image", edit: func(u *OSImageUpload) { u.BaseImage = "rhel/10" }},
+		{name: "base image with dotted release", edit: func(u *OSImageUpload) { u.BaseImage = "centos/8.5" }},
+		{name: "base image without release", edit: func(u *OSImageUpload) { u.BaseImage = "rhel" }, wantErr: true},
+		{name: "uppercase base image", edit: func(u *OSImageUpload) { u.BaseImage = "RHEL/10" }, wantErr: true},
+		{name: "base image too long", edit: func(u *OSImageUpload) { u.BaseImage = "rhel/" + strings.Repeat("1", 200) }, wantErr: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

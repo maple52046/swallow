@@ -111,7 +111,7 @@ func (p *Provider) ListOSImages(ctx context.Context) ([]*provisioningdomain.OSIm
 }
 
 // populateBootResourceSets enriches deployable list entries with their detailed MAAS
-// resource sets. Size is optional metadata: a detail that disappears during the list/detail
+// resource sets and an uploaded resource's base_image. Size is optional metadata: a detail that disappears during the list/detail
 // race, or a temporary detail failure, leaves only that image without a size instead of
 // making the otherwise usable deployment catalog unavailable.
 func (p *Provider) populateBootResourceSets(ctx context.Context, resources []bootResourceJSON) {
@@ -138,6 +138,11 @@ func (p *Provider) populateBootResourceSets(ctx context.Context, resources []boo
 				var detail bootResourceJSON
 				if err := p.client.get(ctx, bootResourcePath(resources[index].ID), nil, &detail); err == nil {
 					resources[index].Sets = detail.Sets
+					// base_image is reported on the detail, not the list; keep the list's when
+					// the detail has none.
+					if detail.BaseImage != "" {
+						resources[index].BaseImage = detail.BaseImage
+					}
 				}
 			}
 		}()
@@ -220,12 +225,18 @@ var maasUploadFileTypes = []string{
 	"tgz", "tbz", "txz", "ddtgz", "ddtbz", "ddtxz", "ddtar", "ddbz2", "ddgz", "ddxz", "ddraw",
 }
 
+// maasBaseImageOSSystems are the OS families MAAS can deploy an uploaded image with, the osystem
+// part of its base_image (MAAS 3.7 osystem handlers for custom images). Another value would make
+// MAAS fail the create or, worse, deploy the image with the wrong installer, so it is refused
+// before any content is sent.
+var maasBaseImageOSSystems = []string{"ubuntu", "centos", "rhel"}
+
 // maasUploadArchitecturePattern is the "<arch>/<subarch>" form MAAS stores boot resources under,
 // for example "amd64/generic" or "arm64/hwe-24.04".
 var maasUploadArchitecturePattern = regexp.MustCompile(`^[a-z0-9]+/[a-z0-9._-]+$`)
 
 // ValidateOSImageUpload refuses, before any content is sent, an upload MAAS would refuse for its
-// file type or architecture. It contacts nothing; the name and everything else are still MAAS's
+// file type, architecture, or base image OS family. It contacts nothing; the name and everything else are still MAAS's
 // to accept when the resource is created.
 func (p *Provider) ValidateOSImageUpload(req provisioningdomain.UploadOSImageRequest) error {
 	if req.FileType != "" && !slices.Contains(maasUploadFileTypes, req.FileType) {
@@ -233,6 +244,13 @@ func (p *Provider) ValidateOSImageUpload(req provisioningdomain.UploadOSImageReq
 			Kind: provisioningdomain.ProviderErrorRejected,
 			Detail: fmt.Sprintf("MAAS does not accept the file type %q; use one of %s.",
 				req.FileType, strings.Join(maasUploadFileTypes, ", ")),
+		}
+	}
+	if osSystem, _, _ := strings.Cut(req.BaseImage, "/"); req.BaseImage != "" && !slices.Contains(maasBaseImageOSSystems, osSystem) {
+		return &provisioningdomain.ProviderError{
+			Kind: provisioningdomain.ProviderErrorRejected,
+			Detail: fmt.Sprintf("MAAS cannot deploy an uploaded image based on %q; use one of %s, for example rhel/10.",
+				req.BaseImage, strings.Join(maasBaseImageOSSystems, ", ")),
 		}
 	}
 	if !maasUploadArchitecturePattern.MatchString(maasUploadArchitecture(req.Architecture)) {
@@ -250,8 +268,9 @@ func (p *Provider) ValidateOSImageUpload(req provisioningdomain.UploadOSImageReq
 // MAAS reserves the resource from metadata first — it needs the exact size and sha256 up front —
 // and then accepts the bytes in chunks against the upload URI it returns for the incomplete file.
 // The artifact is therefore streamed sequentially as it arrives and never held whole in memory.
-// The CPU architecture is expanded to MAAS's "<arch>/generic" form and MAAS classifies the result
-// as an Uploaded/custom resource on its own; swallow does not label it. When the transfer fails
+// The CPU architecture is expanded to MAAS's "<arch>/generic" form and a declared base image is sent
+// as base_image; MAAS classifies the result as an Uploaded/custom resource on its own; swallow does
+// not label it. When the transfer fails
 // after the resource was created, the incomplete resource is deleted so it does not linger as a
 // half-uploaded image. After the last chunk the resource is read back until a set is complete
 // (bounded by uploadStageWait), so the returned image carries the final size and classification
@@ -268,6 +287,9 @@ func (p *Provider) UploadOSImage(
 		"size":         strconv.FormatInt(req.Size, 10),
 		"title":        req.Title,
 		"filetype":     req.FileType,
+		// Without base_image MAAS assumes ubuntu/noble and deploys a non-Ubuntu artifact with
+		// Ubuntu installer steps; an empty value is dropped, keeping that default.
+		"base_image": req.BaseImage,
 	}
 	var created bootResourceJSON
 	if err := p.client.postMultipart(ctx, "/boot-resources/", fields, &created); err != nil {

@@ -1683,6 +1683,11 @@ components:
               description: The provider's classification; `custom` for an uploaded image.
             providerRelease:
               type: string
+            providerBaseImage:
+              type: string
+              description: >-
+                An uploaded image's base image, the synced OS it is deployed with, as
+                `<osSystem>/<release>` (for example `rhel/10`); omitted when the provider reports none.
             sizeBytes:
               type: integer
               format: int64
@@ -1729,6 +1734,15 @@ components:
           type: string
           maxLength: 200
           description: The artifact format, validated by the provider adapter; the provider's default when omitted.
+        baseImage:
+          type: string
+          maxLength: 200
+          pattern: '^[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9._-]*$'
+          description: >-
+            The synced OS whose installation semantics the artifact follows, as
+            `<osSystem>/<release>` (for example `rhel/10`); the provider adapter refuses an OS family it
+            cannot deploy with. When omitted the provider's default is used (for MAAS, Ubuntu), so a
+            non-Ubuntu image must set it.
         defaultUser:
           type: string
           pattern: '^[a-z_][a-z0-9_-]{0,31}$'

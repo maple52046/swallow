@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button, Field, Input, Progress, Stack, Text } from '@chakra-ui/react'
 import type { OSImageUploadProgress, ProvisioningRepository } from '@/application/ports/ProvisioningRepository'
-import { isValidDefaultUser, type Integration } from '@/domain/site/types'
+import { isValidBaseImage, isValidDefaultUser, type Integration } from '@/domain/site/types'
 import { FailureMessage } from '@/presentation/components/FailureMessage'
 import { failureOf, type DisplayedFailure } from '@/presentation/components/failure'
 import { Alert } from '@/presentation/components/ui/alert'
@@ -59,7 +59,7 @@ function uploadStatus(progress: OSImageUploadProgress | null): UploadStatus {
  * Uploads a new provider-owned OS image to one scoped provisioner.
  *
  * The dialog collects the swallow-neutral intent (target provisioner, name, architecture,
- * optional title, file type, and default login user) plus the file, and hands it to the
+ * optional title, file type, base image, and default login user) plus the file, and hands it to the
  * provisioning repository, which checks the file (computes its SHA-256 locally), records the
  * upload, and streams the file. The status line follows those phases for a potentially
  * multi-gigabyte artifact, including the wait while the provisioner stages the image. It never
@@ -85,6 +85,10 @@ export function UploadImageDialog({
   const [architecture, setArchitecture] = useState('amd64')
   const [title, setTitle] = useState('')
   const [filetype, setFiletype] = useState('')
+  // Optional; blank leaves the provisioner's default (Ubuntu on MAAS), which installs any other
+  // OS with the wrong installer, so the helper text asks for it on non-Ubuntu images.
+  const [baseImage, setBaseImage] = useState('')
+  const baseImageInvalid = baseImage.trim() !== '' && !isValidBaseImage(baseImage.trim())
   // Optional; a custom image has no built-in default user, so the uploader is the one who knows
   // the account its cloud-init creates. Validated locally so a typo never costs the upload.
   const [defaultUser, setDefaultUser] = useState('')
@@ -100,7 +104,7 @@ export function UploadImageDialog({
     if (!submitting) onClose()
   }
 
-  const canSubmit = Boolean(integrationId && name.trim() && architecture && file) && !defaultUserInvalid && !submitting
+  const canSubmit = Boolean(integrationId && name.trim() && architecture && file) && !baseImageInvalid && !defaultUserInvalid && !submitting
 
   const submit = async () => {
     if (!canSubmit || !file) return
@@ -115,6 +119,7 @@ export function UploadImageDialog({
           architecture,
           title: title.trim() || undefined,
           filetype: filetype || undefined,
+          baseImage: baseImage.trim() || undefined,
           defaultUser: defaultUser.trim() || undefined,
           file,
         },
@@ -216,6 +221,24 @@ export function UploadImageDialog({
             disabled={submitting}
           />
           <Field.HelperText>Use the default unless uploading a disk image.</Field.HelperText>
+        </Field.Root>
+        <Field.Root invalid={baseImageInvalid}>
+          <Field.Label htmlFor="upload-image-base-image">Base OS</Field.Label>
+          <Input
+            id="upload-image-base-image"
+            value={baseImage}
+            onChange={(event) => setBaseImage(event.target.value)}
+            maxLength={200}
+            placeholder="e.g. rhel/10"
+            autoComplete="off"
+            spellCheck={false}
+            disabled={submitting}
+          />
+          {baseImageInvalid ? (
+            <Field.ErrorText>Use the form "os/release" in lowercase, for example rhel/10.</Field.ErrorText>
+          ) : (
+            <Field.HelperText>Required for non-Ubuntu images, for example rhel/10 for Rocky Linux or RHEL 10. Leave blank for Ubuntu.</Field.HelperText>
+          )}
         </Field.Root>
         <Field.Root invalid={defaultUserInvalid}>
           <Field.Label htmlFor="upload-image-default-user">Default user</Field.Label>

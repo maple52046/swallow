@@ -46,14 +46,14 @@ func TestImageUploadDeclaresAndStreamsContent(t *testing.T) {
 
 	err := runCommand(t, provisioningImageUploadCmd(),
 		"--integration", "int1", "--name", "rocky-10", "--architecture", "amd64",
-		"--filetype", "tgz", "--default-user", "cloud-user", "--content", path)
+		"--filetype", "tgz", "--base-image", "rhel/10", "--default-user", "cloud-user", "--content", path)
 	if err != nil {
 		t.Fatalf("upload: %v", err)
 	}
 
 	want := map[string]any{
 		"integrationId": "int1", "name": "rocky-10", "architecture": "amd64", "filetype": "tgz",
-		"defaultUser": "cloud-user", "sizeBytes": float64(len(content)), "sha256": hex.EncodeToString(sum[:]),
+		"baseImage": "rhel/10", "defaultUser": "cloud-user", "sizeBytes": float64(len(content)), "sha256": hex.EncodeToString(sum[:]),
 	}
 	for key, value := range want {
 		if intent[key] != value {

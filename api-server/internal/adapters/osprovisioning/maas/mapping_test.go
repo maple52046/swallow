@@ -180,3 +180,26 @@ func TestToDomainMachineListsNICAddressesFirst(t *testing.T) {
 		}
 	}
 }
+
+// Only an uploaded resource carries a base image; a synced resource's base_image is not one.
+func TestToDomainOSImagesBaseImage(t *testing.T) {
+	var resources []bootResourceJSON
+	body := `[
+	  {"id": 1, "type": "Uploaded", "name": "rocky-10", "architecture": "amd64/generic", "base_image": " rhel/10 "},
+	  {"id": 2, "type": "Synced", "name": "ubuntu/noble", "architecture": "amd64/generic", "base_image": "ubuntu/noble"}
+	]`
+	if err := json.Unmarshal([]byte(body), &resources); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	images := toDomainOSImages(resources)
+	got := map[string]string{}
+	for _, image := range images {
+		got[image.ID] = image.BaseImage
+	}
+	if got["rocky-10"] != "rhel/10" {
+		t.Errorf("uploaded base image: got %q, want rhel/10", got["rocky-10"])
+	}
+	if base, ok := got["ubuntu/noble"]; !ok || base != "" {
+		t.Errorf("synced base image: got %q (present %t), want empty", base, ok)
+	}
+}

@@ -500,7 +500,9 @@ driver，IPMI 使用者則留在 BMC 上。它不會切換電源，也不會改 
 # OS images
 swallow provisioning images list --integration int1
 swallow provisioning images upload --integration int1 --name "Ubuntu ROCm" \
-  --architecture amd64 --content ./ubuntu-rocm.tgz [--title "..."] [--filetype tgz] [--default-user cloud-user]
+  --architecture amd64 --content ./ubuntu-rocm.tgz [--title "..."] [--filetype tgz] [--base-image rhel/10] \
+  [--default-user cloud-user]
+# --base-image 指定非 Ubuntu 映像依循的 OS（例如 rhel/10）；省略時 MAAS 會當作 Ubuntu 安裝
 swallow provisioning images delete --integration int1 --image custom/ubuntu-rocm --architecture amd64
 swallow provisioning images metadata set --integration int1 --image ubuntu/jammy --architecture amd64 -f metadata.yaml
 swallow provisioning images metadata clear --integration int1 --image ubuntu/jammy --architecture amd64

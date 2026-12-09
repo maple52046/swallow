@@ -6206,6 +6206,8 @@ export interface components {
                 /** @description The effective name, `spec.name` when set, else the provider's. */
                 name: string;
                 osSystem: string;
+                /** @description An uploaded image's base image, the synced OS it is deployed with, as `<osSystem>/<release>` (for example `rhel/10`); omitted when the provider reports none. */
+                providerBaseImage?: string;
                 providerName: string;
                 /** @description The provider's classification; `custom` for an uploaded image. */
                 providerOsSystem: string;
@@ -6258,6 +6260,8 @@ export interface components {
         OsImageUploadRequest: {
             /** @description The CPU architecture, for example `amd64`. */
             architecture: string;
+            /** @description The synced OS whose installation semantics the artifact follows, as `<osSystem>/<release>` (for example `rhel/10`); the provider adapter refuses an OS family it cannot deploy with. When omitted the provider's default is used (for MAAS, Ubuntu), so a non-Ubuntu image must set it. */
+            baseImage?: string;
             /** @description Stored as the image's metadata default user once the upload succeeds. */
             defaultUser?: string;
             /** @description The artifact format, validated by the provider adapter; the provider's default when omitted. */

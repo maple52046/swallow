@@ -199,6 +199,11 @@ type OSImage struct {
 	// SizeBytes is the provider-reported size of the current complete image artifact.
 	// Zero means the provider did not report a usable size.
 	SizeBytes int64
+	// BaseImage is the provider-reported base image of an uploaded image, the synced OS whose
+	// installation semantics it is deployed with, in the "<osSystem>/<release>" form (MAAS
+	// base_image). Empty for synced images and when the provider reports none. It is observed,
+	// never written by swallow after the upload, so a wrong value is fixed by re-uploading.
+	BaseImage string
 	// Complete reports whether the provider has fully staged this image so it can be
 	// deployed. An incomplete image — for example a custom upload whose boot or kernel
 	// resources are still missing — is refused by the deploy preflight with a clear reason

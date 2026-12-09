@@ -13505,6 +13505,9 @@ components:
               type: string
             osSystem:
               type: string
+            providerBaseImage:
+              description: An uploaded image's base image, the synced OS it is deployed with, as `<osSystem>/<release>` (for example `rhel/10`); omitted when the provider reports none.
+              type: string
             providerName:
               type: string
             providerOsSystem:
@@ -13621,6 +13624,11 @@ components:
         architecture:
           description: The CPU architecture, for example `amd64`.
           maxLength: 200
+          type: string
+        baseImage:
+          description: The synced OS whose installation semantics the artifact follows, as `<osSystem>/<release>` (for example `rhel/10`); the provider adapter refuses an OS family it cannot deploy with. When omitted the provider's default is used (for MAAS, Ubuntu), so a non-Ubuntu image must set it.
+          maxLength: 200
+          pattern: ^[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9._-]*$
           type: string
         defaultUser:
           description: Stored as the image's metadata default user once the upload succeeds.

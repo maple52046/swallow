@@ -905,6 +905,9 @@ func TestUploadOSImage_CreatesResourceAndStreamsChunks(t *testing.T) {
 	if fake.lastForm["filetype"] != "tgz" {
 		t.Errorf("create filetype: got %q", fake.lastForm["filetype"])
 	}
+	if _, sent := fake.lastForm["base_image"]; sent {
+		t.Errorf("create base_image: sent %q, want it omitted so MAAS keeps its default", fake.lastForm["base_image"])
+	}
 
 	if fake.uploadChunks != 2 {
 		t.Errorf("upload chunks: got %d, want 2 (one full + one partial)", fake.uploadChunks)
@@ -927,6 +930,51 @@ func TestUploadOSImage_CreatesResourceAndStreamsChunks(t *testing.T) {
 	}
 	if image.SizeBytes != 10485760 {
 		t.Errorf("image SizeBytes: got %d, want the completed set size", image.SizeBytes)
+	}
+}
+
+// A declared base image reaches MAAS as base_image, and the staged image reports it back.
+func TestUploadOSImage_SendsBaseImage(t *testing.T) {
+	fake := newFakeMAAS(t)
+	fake.onCreateBootResource(http.StatusOK, `{
+	  "id": 9,
+	  "type": "Uploaded",
+	  "name": "rocky-10",
+	  "architecture": "amd64/generic",
+	  "base_image": "rhel/10",
+	  "sets": {
+	    "20261210": {
+	      "version": "20261210",
+	      "complete": false,
+	      "files": {
+	        "root-tgz": {"filename": "root-tgz", "complete": false, "upload_uri": "`+apiPrefix+`/boot-resources/9/upload/3/"}
+	      }
+	    }
+	  }
+	}`)
+	fake.onUploadBootResourceChunk(http.StatusOK)
+	fake.onBootResourceDetails(map[string]string{
+		"9": `{"id": 9, "type": "Uploaded", "name": "rocky-10", "architecture": "amd64/generic", "base_image": "rhel/10", "sets": {"20261210": {"version": "20261210", "size": 4, "complete": true}}}`,
+	})
+	provider := newTestProvider(t, fake)
+
+	content := []byte("root")
+	image, err := provider.UploadOSImage(context.Background(), provisioningdomain.UploadOSImageRequest{
+		Name:         "rocky-10",
+		Architecture: "amd64",
+		BaseImage:    "rhel/10",
+		Size:         int64(len(content)),
+		SHA256:       "deadbeef",
+		Content:      bytes.NewReader(content),
+	})
+	if err != nil {
+		t.Fatalf("UploadOSImage: %v", err)
+	}
+	if fake.lastForm["base_image"] != "rhel/10" {
+		t.Errorf("create base_image: got %q, want rhel/10", fake.lastForm["base_image"])
+	}
+	if image.BaseImage != "rhel/10" {
+		t.Errorf("image BaseImage: got %q, want rhel/10", image.BaseImage)
 	}
 }
 
@@ -991,6 +1039,7 @@ func TestValidateOSImageUpload(t *testing.T) {
 		name         string
 		fileType     string
 		architecture string
+		baseImage    string
 		wantRejected bool
 	}{
 		{name: "default file type", architecture: "amd64"},
@@ -998,11 +1047,14 @@ func TestValidateOSImageUpload(t *testing.T) {
 		{name: "explicit subarchitecture", fileType: "tgz", architecture: "amd64/hwe-24.04"},
 		{name: "unknown file type", fileType: "iso", architecture: "amd64", wantRejected: true},
 		{name: "malformed architecture", architecture: "AMD 64", wantRejected: true},
+		{name: "rhel base image", architecture: "amd64", baseImage: "rhel/10"},
+		{name: "ubuntu base image", architecture: "amd64", baseImage: "ubuntu/noble"},
+		{name: "base image MAAS cannot deploy", architecture: "amd64", baseImage: "rocky/10", wantRejected: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			err := provider.ValidateOSImageUpload(provisioningdomain.UploadOSImageRequest{
-				Name: "rocky-10", Architecture: tc.architecture, FileType: tc.fileType,
+				Name: "rocky-10", Architecture: tc.architecture, FileType: tc.fileType, BaseImage: tc.baseImage,
 			})
 			var providerErr *provisioningdomain.ProviderError
 			rejected := errors.As(err, &providerErr) && providerErr.Kind == provisioningdomain.ProviderErrorRejected

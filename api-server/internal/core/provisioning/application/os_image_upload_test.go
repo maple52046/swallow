@@ -177,6 +177,8 @@ func TestCreateOSImageUploadRefusesIntent(t *testing.T) {
 			edit: func(in *CreateOSImageUploadInput) { in.SizeBytes = 0 }, wantErr: provisioningdomain.ErrInvalidOSImageUpload},
 		{name: "invalid default user", provider: &osImageUploadableProvider{},
 			edit: func(in *CreateOSImageUploadInput) { in.DefaultUser = "Cloud User" }, wantErr: provisioningdomain.ErrInvalidOSImageUpload},
+		{name: "malformed base image", provider: &osImageUploadableProvider{},
+			edit: func(in *CreateOSImageUploadInput) { in.BaseImage = "rhel" }, wantErr: provisioningdomain.ErrInvalidOSImageUpload},
 		{name: "over the upload limit", provider: &osImageUploadableProvider{},
 			edit: func(in *CreateOSImageUploadInput) { in.SizeBytes = 1025 }, wantErr: provisioningdomain.ErrOSImageUploadTooLarge},
 		{name: "adapter refusal", provider: &osImageUploadableProvider{validateErr: adapterRefusal},
@@ -207,15 +209,16 @@ func TestCreateOSImageUploadRefusesIntent(t *testing.T) {
 	})
 }
 
-// SendContent forwards the declared intent and exactly the declared bytes to the provider,
-// stores the default user, returns the provider's image, and removes the upload.
+// SendContent forwards the declared intent, base image included, and exactly the declared bytes
+// to the provider, stores the default user, returns the provider's image, and removes the upload.
 func TestSendOSImageUploadContentForwardsAndRemovesUpload(t *testing.T) {
 	provider := &osImageUploadableProvider{
-		result: &provisioningdomain.OSImage{ID: "rocky-10", Name: "rocky-10", OSSystem: "custom", Release: "rocky-10", Architecture: "amd64", Complete: true},
+		result: &provisioningdomain.OSImage{ID: "rocky-10", Name: "rocky-10", OSSystem: "custom", Release: "rocky-10", Architecture: "amd64", Complete: true, BaseImage: "rhel/10"},
 	}
 	f := newUploadServiceFixture(provider)
 	input := validUploadInput()
 	input.DefaultUser = "cloud-user"
+	input.BaseImage = " rhel/10 "
 	if _, err := f.service.Create(context.Background(), input); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
@@ -227,11 +230,14 @@ func TestSendOSImageUploadContentForwardsAndRemovesUpload(t *testing.T) {
 	if provider.received.Name != "rocky-10" || provider.received.Size != 4 || provider.received.SHA256 != testUploadSHA256 {
 		t.Errorf("provider request = %+v, want the declared name, size, and sha256", provider.received)
 	}
+	if provider.received.BaseImage != "rhel/10" {
+		t.Errorf("provider base image = %q, want the trimmed rhel/10", provider.received.BaseImage)
+	}
 	if provider.content != "data" {
 		t.Errorf("provider content = %q, want %q", provider.content, "data")
 	}
-	if item.ID != "rocky-10" || item.Status.ProviderOSSystem != "custom" || item.Status.DefaultUser != "cloud-user" {
-		t.Errorf("SendContent() item = %+v, want rocky-10, custom, cloud-user", item)
+	if item.ID != "rocky-10" || item.Status.ProviderOSSystem != "custom" || item.Status.DefaultUser != "cloud-user" || item.Status.ProviderBaseImage != "rhel/10" {
+		t.Errorf("SendContent() item = %+v, want rocky-10, custom, cloud-user, rhel/10", item)
 	}
 	stored, _ := f.metadata.ListByIntegration(context.Background(), "integration-1")
 	if len(stored) != 1 || stored[0].ImageID != "rocky-10" || stored[0].DefaultUser != "cloud-user" {

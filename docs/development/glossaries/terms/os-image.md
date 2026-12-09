@@ -11,11 +11,15 @@
   image is provider-owned exactly like a synced one. Whether an uploaded artifact
   is classified as a custom image is provider-determined by the site's provisioner,
   not chosen by swallow or the caller (for MAAS an uploaded boot resource surfaces
-  as `osSystem: custom`). Upload and delete are optional provider capabilities,
+  as `osSystem: custom`). An uploaded image's **base image** is the synced OS whose installation
+  semantics it follows, in the catalog id form `<osSystem>/<release>` (for MAAS, the
+  resource's `base_image`); the caller declares it at upload because swallow does not
+  inspect the content, it does not change the custom classification, and the provider's
+  record of it is shown with the image. Upload and delete are optional provider capabilities,
   refused through `ProviderCapabilities` when the provisioner does not offer them.
   An **OS Image upload** is the short-lived, single-use swallow record of one upload
   intent (target provisioner, name, architecture, the content's size and sha256, and
-  the optional default user), accepted before any content is sent; it holds no
+  the optional base image and default user), accepted before any content is sent; it holds no
   artifact bytes and expires unused. The content is then streamed through swallow to
   the provider once, and the upload succeeds only when the provider reports the image
   fully staged.
@@ -85,3 +89,5 @@
   Updated 2026-11-05 for the OS Image upload record: the caller states the content's size and
   sha256 first and then streams the content through swallow, which forwards it without staging
   a copy, per [decision 027](../../../decisions/027-os-image-upload.md) (os image upload).
+  Updated 2026-12-10: an uploaded image's base image, declared at upload and shown from
+  the provider, because without it MAAS deployed every uploaded image as Ubuntu.

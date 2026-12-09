@@ -26,6 +26,7 @@ type osImageUploadDoc struct {
 	Architecture  string    `bson:"architecture"`
 	Title         string    `bson:"title,omitempty"`
 	FileType      string    `bson:"fileType,omitempty"`
+	BaseImage     string    `bson:"baseImage,omitempty"`
 	SizeBytes     int64     `bson:"sizeBytes"`
 	SHA256        string    `bson:"sha256"`
 	DefaultUser   string    `bson:"defaultUser,omitempty"`
@@ -127,6 +128,7 @@ func toOSImageUploadDoc(upload *provisioningdomain.OSImageUpload) osImageUploadD
 		Architecture:  upload.Architecture,
 		Title:         upload.Title,
 		FileType:      upload.FileType,
+		BaseImage:     upload.BaseImage,
 		SizeBytes:     upload.SizeBytes,
 		SHA256:        upload.SHA256,
 		DefaultUser:   upload.DefaultUser,
@@ -146,6 +148,7 @@ func toOSImageUpload(doc *osImageUploadDoc) *provisioningdomain.OSImageUpload {
 		Architecture:  doc.Architecture,
 		Title:         doc.Title,
 		FileType:      doc.FileType,
+		BaseImage:     doc.BaseImage,
 		SizeBytes:     doc.SizeBytes,
 		SHA256:        doc.SHA256,
 		DefaultUser:   doc.DefaultUser,

@@ -23,6 +23,7 @@ type CreateOSImageUploadInput struct {
 	Architecture  string
 	Title         string
 	FileType      string
+	BaseImage     string
 	DefaultUser   string
 	SizeBytes     int64
 	SHA256        string
@@ -86,6 +87,7 @@ func (s *OSImageUploadService) Create(
 		Architecture:  strings.TrimSpace(input.Architecture),
 		Title:         strings.TrimSpace(input.Title),
 		FileType:      strings.TrimSpace(input.FileType),
+		BaseImage:     strings.TrimSpace(input.BaseImage),
 		SizeBytes:     input.SizeBytes,
 		SHA256:        strings.TrimSpace(input.SHA256),
 		DefaultUser:   strings.TrimSpace(input.DefaultUser),
@@ -215,6 +217,7 @@ func uploadRequest(upload *provisioningdomain.OSImageUpload, content io.Reader) 
 		Architecture: upload.Architecture,
 		Title:        upload.Title,
 		FileType:     upload.FileType,
+		BaseImage:    upload.BaseImage,
 		Size:         upload.SizeBytes,
 		SHA256:       upload.SHA256,
 		Content:      content,

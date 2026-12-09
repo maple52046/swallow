@@ -24,6 +24,12 @@ deploy one to the Servers of a Pool they own. Preparing images is an admin's: un
 Uploading an image from the Dashboard is in development, and release builds
 hide the Upload action; see [Features in development](dashboard.md#features-in-development).
 
+An uploaded image that is not Ubuntu needs its **base OS** declared at upload
+(`--base-image` in the CLI), for example `rhel/10` for a Rocky Linux or RHEL 10
+image. Without it MAAS installs the image as Ubuntu, and the deployment fails. The
+image details show the base OS the provisioner recorded; to change it, upload the
+image again.
+
 Upload limits, content types, and provider requirements are defined by the
 [active provisioning contract](../../../api-server/docs/development/api-contracts/api-server/provisioning.md).
 Deleting an image removes it from its owning provider and also removes the

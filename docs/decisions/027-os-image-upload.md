@@ -42,7 +42,10 @@ artifact. The uploaded image is provider-owned exactly like a synced one, and it
    silent success. It joins delete as an operation-side capability of the
    [ADR 071](071-provisioner-realized-desired-state.md) capability model.
 2. **The classification is provider-determined.** The API and the dashboard never send or infer a
-   "custom" flag; the provider adapter reports it.
+   "custom" flag; the provider adapter reports it. What the caller may declare is the artifact's base image, the synced
+   OS whose installation semantics it follows (for MAAS, `base_image`): it is a fact about the
+   content that only the caller knows, since swallow streams the content without inspecting it, and
+   it does not choose the classification.
 3. **The caller declares the content, then streams it through api-server to the provider; swallow
    keeps no copy.** The client (CLI or browser) computes the `size` and `sha256` the provider
    requires up front and records them, with the rest of the intent, as a short-lived, single-use
@@ -101,3 +104,4 @@ artifact. The uploaded image is provider-owned exactly like a synced one, and it
 
 - 2026-11-02: referred to the people who use swallow as users instead of operators; the decision is unchanged.
 - 2026-11-05: replaced the single multipart request, spooled and hashed in api-server, with a declared, single-use upload whose content api-server forwards as it arrives, succeeding only once the provider has staged the image; recorded why the client does not upload to the provider directly.
+- 2026-12-10: the caller may declare an uploaded image's base image; without it MAAS assumed Ubuntu and deployed non-Ubuntu images with Ubuntu installer steps.
