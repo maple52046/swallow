@@ -264,6 +264,12 @@ export interface UploadOSImageInput {
   title?: string;
   filetype?: string;
   /**
+   * Optional OS the artifact is built on, `<osSystem>/<release>` (e.g. `rhel/10`). It decides how
+   * the provider installs the image; omitted, the provider uses its default (Ubuntu on MAAS). The
+   * backend rejects a malformed value or an OS the provider cannot install before any bytes are sent.
+   */
+  baseImage?: string;
+  /**
    * Optional default login user stored in the new image's metadata (decision 039). The
    * backend rejects a non-POSIX value when the upload is created, before any bytes are sent.
    */

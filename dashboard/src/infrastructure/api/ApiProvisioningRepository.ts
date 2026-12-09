@@ -206,6 +206,7 @@ export class ApiProvisioningRepository implements ProvisioningRepository {
       sha256,
       ...(input.title ? { title: input.title } : {}),
       ...(input.filetype ? { filetype: input.filetype } : {}),
+      ...(input.baseImage ? { baseImage: input.baseImage } : {}),
       ...(input.defaultUser ? { defaultUser: input.defaultUser } : {}),
     };
     const upload = await apiRequest<

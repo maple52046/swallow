@@ -549,6 +549,7 @@ type imageUploadRequest struct {
 	Architecture  string `json:"architecture"`
 	Title         string `json:"title"`
 	FileType      string `json:"filetype"`
+	BaseImage     string `json:"baseImage"`
 	DefaultUser   string `json:"defaultUser"`
 	SizeBytes     int64  `json:"sizeBytes"`
 	SHA256        string `json:"sha256"`
@@ -577,6 +578,7 @@ func (h *ProvisioningHandler) CreateImageUpload(c *fiber.Ctx) error {
 		Architecture:  req.Architecture,
 		Title:         req.Title,
 		FileType:      req.FileType,
+		BaseImage:     req.BaseImage,
 		DefaultUser:   req.DefaultUser,
 		SizeBytes:     req.SizeBytes,
 		SHA256:        req.SHA256,

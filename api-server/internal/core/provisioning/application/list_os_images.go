@@ -31,7 +31,8 @@ type OSImageMetadataItem struct {
 // Name, OSSystem, and Release are the metadata value when set, else the provider's; DefaultUser is
 // the metadata value, else swallow's built-in for the provider OS family
 // (provisioningdomain.EffectiveDefaultUser), and omitted when none applies. The provider* fields
-// are the provider's own values. SizeBytes is omitted when the provider reports no complete size.
+// are the provider's own values; ProviderBaseImage, an uploaded image's base image, is omitted when
+// the provider reports none. SizeBytes is omitted when the provider reports no complete size.
 // VerifiedDeployTargets and FailedDeployTargets are swallow's verification attestations ("disk",
 // "ram"), never nil; a target is in at most one of them.
 type OSImageStatusItem struct {
@@ -42,6 +43,7 @@ type OSImageStatusItem struct {
 	ProviderName          string   `json:"providerName"`
 	ProviderOSSystem      string   `json:"providerOsSystem"`
 	ProviderRelease       string   `json:"providerRelease"`
+	ProviderBaseImage     string   `json:"providerBaseImage,omitempty"`
 	SizeBytes             int64    `json:"sizeBytes,omitempty"`
 	VerifiedDeployTargets []string `json:"verifiedDeployTargets"`
 	FailedDeployTargets   []string `json:"failedDeployTargets"`
@@ -155,6 +157,7 @@ func newOSImageItem(image *provisioningdomain.OSImage) OSImageItem {
 			ProviderName:          image.Name,
 			ProviderOSSystem:      image.OSSystem,
 			ProviderRelease:       image.Release,
+			ProviderBaseImage:     image.BaseImage,
 			SizeBytes:             image.SizeBytes,
 			VerifiedDeployTargets: []string{},
 			FailedDeployTargets:   []string{},

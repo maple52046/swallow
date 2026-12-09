@@ -21,6 +21,11 @@ const osImageUploadFieldMaxLen = 200
 // hex characters, the same form providers compare against what they received.
 var sha256HexPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
+// baseImagePattern is the form of an upload's declared base image: the catalog id of a synced OS,
+// "<osSystem>/<release>" in lowercase (for example "rhel/10" or "ubuntu/noble"). Whether the OS
+// family is one the provisioner can deploy with is the adapter's decision, not this pattern's.
+var baseImagePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9._-]*$`)
+
 // OSImageUploadState is where one OS Image upload is in its single-use lifecycle.
 type OSImageUploadState string
 
@@ -54,6 +59,9 @@ type OSImageUpload struct {
 	Title string
 	// FileType is the optional artifact format; empty means the provider's default.
 	FileType string
+	// BaseImage is the optional synced OS, "<osSystem>/<release>", whose installation semantics the
+	// artifact follows; empty means the provider's default (see UploadOSImageRequest.BaseImage).
+	BaseImage string
 	// SizeBytes is the exact length of the content the caller declared. The content request must
 	// carry exactly this many bytes, and providers that reserve space before the bytes arrive
 	// need it up front.
@@ -73,7 +81,7 @@ type OSImageUpload struct {
 }
 
 // Validate checks the swallow-owned rules of an upload intent: the required fields, the field
-// lengths, a positive size, the digest's form, and the default user's form. It does not check
+// lengths, a positive size, the digest's form, the base image's form, and the default user's form. It does not check
 // the size against the installation's limit or anything the provider decides (whether the
 // filetype or name is acceptable); those belong to the caller and the provider adapter.
 // Failures wrap ErrInvalidOSImageUpload with a message fit for the API client.
@@ -86,8 +94,11 @@ func (u *OSImageUpload) Validate() error {
 	case u.Architecture == "":
 		return invalidOSImageUpload("architecture is required")
 	case len(u.Name) > osImageUploadFieldMaxLen, len(u.Architecture) > osImageUploadFieldMaxLen,
-		len(u.Title) > osImageUploadFieldMaxLen, len(u.FileType) > osImageUploadFieldMaxLen:
-		return invalidOSImageUpload(fmt.Sprintf("name, architecture, title, and filetype must be at most %d characters", osImageUploadFieldMaxLen))
+		len(u.Title) > osImageUploadFieldMaxLen, len(u.FileType) > osImageUploadFieldMaxLen,
+		len(u.BaseImage) > osImageUploadFieldMaxLen:
+		return invalidOSImageUpload(fmt.Sprintf("name, architecture, title, filetype, and baseImage must be at most %d characters", osImageUploadFieldMaxLen))
+	case u.BaseImage != "" && !baseImagePattern.MatchString(u.BaseImage):
+		return invalidOSImageUpload("baseImage must be \"<osSystem>/<release>\" in lowercase, for example \"rhel/10\"")
 	case u.SizeBytes <= 0:
 		return invalidOSImageUpload("sizeBytes must be a positive integer")
 	case !sha256HexPattern.MatchString(u.SHA256):

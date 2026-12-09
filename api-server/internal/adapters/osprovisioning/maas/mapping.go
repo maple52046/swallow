@@ -183,12 +183,15 @@ func toDomainSubnet(subnet subnetJSON) provisioningdomain.NetworkSubnet {
 }
 
 type bootResourceJSON struct {
-	ID           int                            `json:"id"`
-	Type         string                         `json:"type"`
-	Name         string                         `json:"name"`
-	Title        string                         `json:"title"`
-	Architecture string                         `json:"architecture"`
-	Sets         map[string]bootResourceSetJSON `json:"sets"`
+	ID           int    `json:"id"`
+	Type         string `json:"type"`
+	Name         string `json:"name"`
+	Title        string `json:"title"`
+	Architecture string `json:"architecture"`
+	// BaseImage is an uploaded resource's base_image ("rhel/10"), the OS MAAS deploys it with. MAAS
+	// reports it on a boot-resource detail; it is empty for synced resources.
+	BaseImage string                         `json:"base_image"`
+	Sets      map[string]bootResourceSetJSON `json:"sets"`
 }
 
 // bootResourceSetJSON is the deployable file set MAAS nests only in a boot-resource
@@ -565,6 +568,9 @@ func toDomainOSImages(resources []bootResourceJSON) []*provisioningdomain.OSImag
 			if complete {
 				images[index].Complete = true
 			}
+			if images[index].BaseImage == "" {
+				images[index].BaseImage = uploadedBaseImage(r)
+			}
 			continue
 		}
 		byKey[key] = len(images)
@@ -582,10 +588,20 @@ func toDomainOSImages(resources []bootResourceJSON) []*provisioningdomain.OSImag
 			Architecture: arch,
 			SizeBytes:    sizeBytes,
 			Complete:     complete,
+			BaseImage:    uploadedBaseImage(r),
 		})
 	}
 
 	return images
+}
+
+// uploadedBaseImage returns an uploaded resource's base_image. A synced resource reports none of
+// its own, and MAAS may echo one on it, so only Uploaded resources carry it into the catalog.
+func uploadedBaseImage(r bootResourceJSON) string {
+	if !strings.EqualFold(r.Type, "Uploaded") {
+		return ""
+	}
+	return strings.TrimSpace(r.BaseImage)
 }
 
 // deletableBootResourceIDs returns the numeric ids of the uploaded (custom) boot resources
