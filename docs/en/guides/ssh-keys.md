@@ -112,7 +112,7 @@ swallow ssh-keys list
 swallow ssh-keys generate --name laptop --private-key-out ~/.ssh/id_ed25519_laptop
 swallow ssh-keys deployment show
 swallow provisioning images upload --integration int1 --name rocky-10 \
-  --architecture amd64 --content ./rocky.tgz --default-user cloud-user
+  --architecture amd64 --content ./rocky.tgz --base-image rhel/10 --default-user cloud-user
 ```
 
 Exact fields are defined by the

@@ -524,7 +524,9 @@ changes nothing.
 # OS images
 swallow provisioning images list --integration int1
 swallow provisioning images upload --integration int1 --name "Ubuntu ROCm" \
-  --architecture amd64 --content ./ubuntu-rocm.tgz [--title "..."] [--filetype tgz] [--default-user cloud-user]
+  --architecture amd64 --content ./ubuntu-rocm.tgz [--title "..."] [--filetype tgz] [--base-image rhel/10] \
+  [--default-user cloud-user]
+# --base-image names the OS a non-Ubuntu image follows (e.g. rhel/10); without it MAAS installs it as Ubuntu
 swallow provisioning images delete --integration int1 --image custom/ubuntu-rocm --architecture amd64
 swallow provisioning images metadata set --integration int1 --image ubuntu/jammy --architecture amd64 -f metadata.yaml
 swallow provisioning images metadata clear --integration int1 --image ubuntu/jammy --architecture amd64

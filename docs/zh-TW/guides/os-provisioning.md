@@ -22,6 +22,10 @@ converge 到 requested result。
 從 Dashboard 上傳 image 仍在開發中，release build 會隱藏 Upload，見
 [開發中的功能](dashboard.md#開發中的功能)。
 
+上傳非 Ubuntu 的 image 時，要宣告它的 **base OS**（CLI 用 `--base-image`），例如 Rocky Linux
+或 RHEL 10 的 image 用 `rhel/10`。沒有宣告時，MAAS 會把 image 當成 Ubuntu 安裝，deployment 會失敗。
+Image 詳細資料會顯示 provisioner 記錄的 base OS；要修改，就重新上傳 image。
+
 Upload limit、content type 與 provider requirement 定義於
 [active provisioning contract](../../../api-server/docs/development/api-contracts/api-server/provisioning.md)。
 刪除 image 時會從 owning provider 移除它，並一併刪除 swallow 為它保存的 metadata。

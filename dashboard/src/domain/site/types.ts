@@ -123,6 +123,12 @@ export interface OSImageStatus {
   providerName: string
   providerOsSystem: string
   providerRelease: string
+  /**
+   * The OS an uploaded image follows when it is installed, as the provider records it
+   * (`<osSystem>/<release>`, e.g. `rhel/10`). Absent for synced images and for an upload that
+   * declared none, which the provider installs with its default (Ubuntu on MAAS).
+   */
+  providerBaseImage?: string
   /** Provider-reported bytes for the current complete artifact; absent when unavailable. */
   sizeBytes?: number
   /**
@@ -180,4 +186,17 @@ const DEFAULT_USER_PATTERN = /^[a-z_][a-z0-9_-]{0,31}$/
 /** Whether `value` is an acceptable OS Image default user. An empty value is not; callers treat blank as "not set". */
 export function isValidDefaultUser(value: string): boolean {
   return DEFAULT_USER_PATTERN.test(value)
+}
+
+/**
+ * The `<osSystem>/<release>` shape the backend accepts for an upload's base image
+ * (provisioning.md), e.g. `rhel/10`. Mirrored only so the upload form flags a typo before the
+ * file is hashed and sent; the backend stays the validator of record, and whether the provisioner
+ * can install that OS is its decision, not this pattern's.
+ */
+const BASE_IMAGE_PATTERN = /^[a-z0-9][a-z0-9_-]*\/[a-z0-9][a-z0-9._-]*$/
+
+/** Whether `value` is an acceptable upload base image. An empty value is not; callers treat blank as "provider default". */
+export function isValidBaseImage(value: string): boolean {
+  return value.length <= 200 && BASE_IMAGE_PATTERN.test(value)
 }

@@ -97,6 +97,7 @@ func provisioningImageUploadCmd() *cobra.Command {
 			architecture, _ := cmd.Flags().GetString("architecture")
 			title, _ := cmd.Flags().GetString("title")
 			filetype, _ := cmd.Flags().GetString("filetype")
+			baseImage, _ := cmd.Flags().GetString("base-image")
 			defaultUser, _ := cmd.Flags().GetString("default-user")
 			path, _ := cmd.Flags().GetString("content")
 
@@ -127,6 +128,9 @@ func provisioningImageUploadCmd() *cobra.Command {
 			if filetype != "" {
 				intent["filetype"] = filetype
 			}
+			if baseImage != "" {
+				intent["baseImage"] = baseImage
+			}
 			if defaultUser != "" {
 				intent["defaultUser"] = defaultUser
 			}
@@ -153,6 +157,7 @@ func provisioningImageUploadCmd() *cobra.Command {
 	cmd.Flags().String("architecture", "", "CPU architecture, e.g. amd64")
 	cmd.Flags().String("title", "", "optional human-readable label")
 	cmd.Flags().String("filetype", "", "optional artifact format (provider default when omitted)")
+	cmd.Flags().String("base-image", "", "optional OS the image is based on, as <osSystem>/<release>, e.g. rhel/10 (provider default when omitted)")
 	cmd.Flags().String("default-user", "", "optional default login user the image's cloud-init creates, e.g. cloud-user")
 	cmd.Flags().String("content", "", "path to the image artifact file")
 	_ = cmd.MarkFlagRequired("integration")

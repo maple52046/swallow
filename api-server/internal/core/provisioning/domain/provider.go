@@ -315,6 +315,13 @@ type UploadOSImageRequest struct {
 	// FileType is the provider-validated artifact format, e.g. "tgz". Empty means the
 	// provider's own default.
 	FileType string
+	// BaseImage names the synced OS whose installation semantics the artifact follows, in the
+	// catalog id form "<osSystem>/<release>" (for example "rhel/10"). It is a fact about the
+	// artifact that only the caller knows, since swallow streams the content without inspecting
+	// it; it does not choose the custom classification, which stays provider-determined. Empty
+	// means the provider's default (MAAS assumes Ubuntu). The application validates the form; the
+	// adapter refuses an OS family it cannot map with an error wrapping ErrInvalidOSImageUpload.
+	BaseImage string
 	// Size is the exact byte length of Content. Providers that reserve a resource before the
 	// bytes arrive (MAAS) require it up front, so callers must supply the real size.
 	Size int64

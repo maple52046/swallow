@@ -2665,6 +2665,35 @@ test.describe('user interactions', () => {
     await expect(customData.locator('.sw-os-image-col--identity')).toContainText('Unknown')
     await customTitle.getByRole('button', { name: 'Show details for Ubuntu 24.04 ROCm' }).click()
     await expect(page.getByRole('row', { name: /Artifact and source/ }).first()).toContainText('Catalog refreshed')
+    // An upload that declared no base image is installed with the provisioner's default.
+    await expect(page.getByRole('row', { name: /Artifact and source/ }).first()).toContainText('Base OSProvider default')
+  })
+
+  test('OS Images upload declares the base OS of a non-Ubuntu image', async ({ page }) => {
+    const intents: Record<string, unknown>[] = []
+    await page.unroute('**/api/v1/**')
+    await installApiFixtures(page, { onOSImageUploadIntent: (intent) => intents.push(intent) })
+
+    await page.goto('/provisioning/images?site=site-a')
+    await page.getByRole('button', { name: 'Upload image' }).click()
+    await chooseSingleSelectOption(page, 'Provisioner integration', 'MAAS Taipei')
+    await page.locator('#upload-image-name').fill('rocky-10')
+    await page.locator('#upload-image-file').setInputFiles({
+      name: 'rocky-10.tar.gz',
+      mimeType: 'application/gzip',
+      buffer: Buffer.from('fake-image-bytes'),
+    })
+
+    // A malformed base OS is flagged before the file is hashed or sent.
+    const baseOS = page.getByLabel('Base OS')
+    await baseOS.fill('Rocky 10')
+    await expect(page.getByText('Use the form "os/release" in lowercase, for example rhel/10.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Upload', exact: true })).toBeDisabled()
+
+    await baseOS.fill('rhel/10')
+    await page.getByRole('button', { name: 'Upload', exact: true }).click()
+    await expect(page.getByText('OS image uploaded')).toBeVisible()
+    await expect.poll(() => intents.map((intent) => intent.baseImage)).toEqual(['rhel/10'])
   })
 
   test('OS Images uploads a new image to the selected provisioner', async ({ page }) => {
