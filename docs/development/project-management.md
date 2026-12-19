@@ -56,8 +56,8 @@ Relation to swallow's existing documents:
 
 - `docs/decisions/` (ADRs) keeps architecture decisions that constrain later work. PM decision records hold product
   and scheduling decisions (whether to do something, what comes first). They do not overlap.
-- `docs/plans/` keeps implementation plans. The PM reads them to draft the project overview and themes; it does not
-  edit them.
+- Implementation plans are scratch, not records: they stay out of git and are deleted when the work ends
+  (`skills/plan-work/SKILL.md`). What lasts is in issues and pull requests.
 
 ## Status Flow
 
@@ -83,10 +83,10 @@ example `v0.1.0-rc.7`), and its scope is set by the decision maker.
 
 Classifications:
 
-- Type: `epic` (theme epic), `feature`, `bug`, `docs`, `chore`.
+- Type: `epic` (theme epic), `feature`, `bug`, `optimize`, `refactor`, `docs`, `chore`.
+- Design origin, for design problems only: `design:flawed`, `design:drifted`, `design:better`.
 - Area: the five areas above.
-- Theme: long-lived areas of work. The PM drafts the first set from the roadmaps in `docs/plans/` on its first run;
-  the decision maker decides.
+- Theme: long-lived areas of work. The PM drafts them from the epics and open issues; the decision maker decides.
 - Size: S, M, L, as technical complexity, never time.
 
 ## Work From Start to Closure

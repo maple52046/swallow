@@ -144,12 +144,6 @@ A UI label may differ from a domain value — for example status `maintain` is
 displayed as "Maintenance" — but the domain value is what flows through filters,
 API payloads, and persistence.
 
-## Plans
-
-Plans follow the root `../AGENTS.md` (Plans): a plan you write is also saved in
-the repository root `../docs/plans/manuscripts/` as `YYYYMMDD-<short-topic>.md`,
-never in a component-local plan tree.
-
 ## Commit Messages
 
 When asked to draft or validate a commit message, read and follow the repository

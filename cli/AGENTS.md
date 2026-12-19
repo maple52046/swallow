@@ -104,12 +104,6 @@ HTTP proxy, and Subnet DNS have no commands, and the public pages above say so.
 Adding a command for one of them is an ordinary consumer feature; update those
 statements, and this paragraph, in the same commit.
 
-## Plans
-
-Plans follow the root `../AGENTS.md` (Plans): a plan you write is also saved in
-the repository root `../docs/plans/manuscripts/` as `YYYYMMDD-<short-topic>.md`,
-never in a component-local plan tree.
-
 ## Commit Messages
 
 When asked to draft or validate a commit message, follow

@@ -180,30 +180,10 @@ historical rationale.
 
 ## Plans
 
-Not every change needs a plan. When you do write an implementation plan, in a
-tool's plan mode or as a planning step, also save it in this repository, so it is
-not kept only in the tool's own directory (for example `~/.cursor/plans/`), and
-save it before implementing it:
-
-- Location: the root `docs/plans/manuscripts/`, even when the plan concerns one
-  component. Never use a component-local plan tree or drop the `plans/` segment.
-  A pre-write hook in Cursor (`.cursor/hooks.json`) and in Claude Code
-  (`.claude/settings.json`) denies a plan manuscript written anywhere else; re-issue
-  the write at the path it names.
-- Name: `YYYYMMDD-<short-topic>.md`, in Markdown. Claude Code's plan mode writes
-  its plan file straight into `docs/plans/manuscripts/` (`plansDirectory` in
-  `.claude/settings.json`) under a name Claude Code chooses. Once the plan is
-  approved, rename that file to this convention, or merge it into the existing plan
-  on the same topic and delete it, instead of saving a second copy.
-- One plan per topic: list the file names in `docs/plans/manuscripts/` (listing
-  names is not reading plans) to find a plan on the same topic, and update that
-  file instead of creating a duplicate. Open only that file.
-- A plan that replaces or retires a mechanism lists, in its completion conditions,
-  the documents that restate the mechanism, and adds the retired names to
-  `RETIRED_TERMS` in `scripts/check-docs.py`.
-
-Otherwise do not read `docs/plans/`. Plans are historical records, read only when
-the user asks for planning history, decision archaeology, or plan consolidation.
+Plans stay out of git: a plan you need goes in `docs/plans/manuscripts/` (ignored
+by git) and is deleted when the work ends; issues and pull requests keep what
+lasts. Before starting a feature, bug fix, or refactor, follow
+`skills/plan-work/SKILL.md`.
 
 ## Project Management
 
@@ -212,8 +192,7 @@ GitHub Project "Swallow" owned by `maple52046`. That is the source of truth for
 status, priority, and owners. The policy (roles, record homes, status flow,
 authority) is `docs/development/project-management.md`.
 
-- The agent acting as swallow's PM follows `skills/manage-project/SKILL.md`. It
-  may read `docs/plans/` to draft the project overview and themes.
+- The agent acting as swallow's PM follows `skills/manage-project/SKILL.md`.
 - The agent responsible for a piece of work also follows
   `skills/manage-project/SKILL.md` (its tasks for the responsible agent): when
   the work starts, open or claim its issue and send the start signal; during
@@ -247,7 +226,7 @@ submodule-pointer dance.
 
 Task-specific operating guides live under `skills/`. When the task acts on real
 machines or drives the running development stack (automated tests against its
-MongoDB do not count), writes a commit, or consolidates plans, read
+MongoDB do not count), starts a piece of work, or writes a commit, read
 `skills/README.md` and follow its lookup workflow before acting.
 Cursor, Codex, and Claude Code expose these skills through thin wrappers under
 `.cursor/skills/`, `.agents/skills/`, and `.claude/skills/`; a wrapper only points
