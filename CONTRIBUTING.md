@@ -44,9 +44,9 @@ follows.
    [core and extensions design](docs/development/core-and-extensions.md), and
    the [glossary workflow](docs/development/glossaries/README.md).
 
-Not every change needs a written plan. If you write one, keep it under the
-repository root `docs/plans/manuscripts/`, not in a component or only in your
-tool's own directory.
+Not every change needs a written plan. A plan is working scratch: keep it in
+`docs/plans/manuscripts/`, which git ignores, and delete it when the work ends.
+What should last goes into the issue and the pull request.
 
 ## Development environment
 

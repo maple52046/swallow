@@ -7,7 +7,7 @@
 > [`docs/development/glossaries/`](../development/glossaries/outline.md)；架構憲法在
 > [`docs/development/architecture-spec.md`](../development/architecture-spec.md)；repository
 > 結構契約在 [`docs/development/codebase-structure.md`](../development/codebase-structure.md)；
-> 現行行為在 `docs/development/` 的設計規格；近期工作脈絡在 `docs/plans/`。ADR 只記錄
+> 現行行為在 `docs/development/` 的設計規格；工作脈絡在 GitHub 的 issue 與 pull request。ADR 只記錄
 > **決策本身**，不重述規則或實作細節。
 
 ## 何時新增 ADR

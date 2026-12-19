@@ -57,15 +57,15 @@ coding style。
 ├── skills/         # 任務導向操作指南
 ├── AGENTS.md       # AI agent 入口導引（唯一來源）
 ├── CLAUDE.md       # Claude Code 入口，只 import AGENTS.md
-├── .cursor/        # Cursor rules / hooks / skills
+├── .cursor/        # Cursor rules / skills
 ├── .agents/        # Codex skills
-└── .claude/        # Claude Code settings / hooks / skills
+└── .claude/        # Claude Code settings / skills
 ```
 
 `.cursor/`、`.agents/` 與 `.claude/` 是各 agent 工具的 adapter：skill 只放指向 `skills/<name>/SKILL.md`
 的 wrapper，`CLAUDE.md`（root 與每個帶 `AGENTS.md` 的 component）只 import 同目錄的 `AGENTS.md`；
-規則本文只寫在 `AGENTS.md`。Claude Code 的 plan 位置 hook 轉接 `.cursor/hooks/` 的同一支腳本；
-`.claude/settings.json` 的 `plansDirectory` 讓 Claude Code 的 plan mode 直接把 plan 寫進 `docs/plans/manuscripts/`。
+規則本文只寫在 `AGENTS.md`。`.claude/settings.json` 的 `plansDirectory` 讓 Claude Code 的 plan mode 把 plan
+寫進 `docs/plans/manuscripts/`（git 忽略的工作暫存）。
 
 ## Component 與目錄對應關係
 
@@ -131,7 +131,7 @@ flowchart LR
   - [`glossaries/`](glossaries) — 跨 component 共通的 domain glossary，定義 swallow 的 ubiquitous language。
   - [`context-maps/`](context-maps) — 跨 context 的 context map：[`automation-execution.md`](context-maps/automation-execution.md)、[`os-provisioning.md`](context-maps/os-provisioning.md)、[`validation.md`](context-maps/validation.md)；需要時新增。
 - [`docs/decisions/`](../decisions) — 輕量 ADR，記錄現行的決議與「為什麼」；決議改變時更新，修訂紀錄在每份的最後；現行行為寫在上列規格。
-- `docs/plans/` — 歷史計畫紀錄；`docs/plans/manuscripts/` 為進行中的計畫草稿。
+- `docs/plans/manuscripts/` — 工作中的計畫暫存，不進 git，工作結束就刪除（`skills/plan-work/SKILL.md`）。
 
 每個類別目錄內的文件應遵循相同風格：採結構化段落，描述 swallow 範圍內的共識，不描述某個
 component 的內部實作細節。

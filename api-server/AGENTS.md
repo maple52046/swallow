@@ -120,12 +120,6 @@ changes a domain term, entity, status value, or data model concept, confirm the
 term against swallow's glossary first; if the term is missing or ambiguous,
 resolve it there before implementing.
 
-## Plans
-
-Plans follow the root `../AGENTS.md` (Plans): a plan you write is also saved in
-the repository root `../docs/plans/manuscripts/` as `YYYYMMDD-<short-topic>.md`,
-never in a component-local plan tree.
-
 ## Commit Messages
 
 When asked to draft or validate a commit message, read and follow the repository

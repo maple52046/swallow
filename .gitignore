@@ -1,4 +1,5 @@
-docs/plans/manuscripts/*.md
+docs/plans/manuscripts/*
+!docs/plans/manuscripts/README.md
 dashboard/.vite/
 out/
 /.agent-tasks/

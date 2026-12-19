@@ -39,8 +39,8 @@ swallow 的 core 是通用的：組合負責和外部系統溝通的 provider，
    [core and extensions](docs/development/core-and-extensions.md) 與
    [glossary workflow](docs/development/glossaries/README.md)。
 
-不是每個變更都需要書面計畫。寫了計畫時，放在 repository root 的
-`docs/plans/manuscripts/`，不要放在 component 內，也不要只留在工具自己的目錄。
+不是每個變更都需要書面計畫。計畫是工作暫存：放在 git 忽略的 `docs/plans/manuscripts/`，
+工作結束就刪除。需要留下的內容寫進 issue 與 pull request。
 
 ## Development environment
 

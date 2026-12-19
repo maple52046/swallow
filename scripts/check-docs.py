@@ -149,8 +149,8 @@ RETIRED_TERM_RECORDS = {
     ("api-server/docs/development/api-contracts/api-server/validation.md", "automation-user"),
 }
 
-# Architecture-review tracking codes are defined only in uncommitted plan drafts, so a committed
-# document that cites one points nowhere.
+# Architecture-review tracking codes are not defined in the repository, so a committed document
+# that cites one points nowhere.
 TRACKING_CODE_RE = re.compile(r"\b(?:AR|DF)-\d{2}\b")
 # An ADR ends with its revision history (decisions/README.md); what it says about the past may
 # name paths and mechanisms that no longer exist.
@@ -178,8 +178,6 @@ def markdown_files() -> list[Path]:
     for name in result.stdout.splitlines():
         path = Path(name)
         if any(part in SKIP_PARTS for part in path.parts):
-            continue
-        if path.parts[:2] == ("docs", "plans"):
             continue
         # A tracked file deleted in the working tree is still listed until the deletion is staged.
         if not (ROOT / path).is_file():
@@ -291,14 +289,6 @@ def check_links(files: list[Path], errors: list[str]) -> None:
                 )
 
 
-def is_current_spec(path: Path) -> bool:
-    """Return whether path is a current specification whose inline paths must exist.
-
-    Plans are history, so they may name paths that moved since.
-    """
-    return is_development_source(path) and "plans" not in path.parts
-
-
 def current_text(path: Path, text: str) -> str:
     """Return the part of a document that describes the present: an ADR without its revision history."""
     if path.parts[:2] != ("docs", "decisions") or path.name == "README.md":
@@ -353,7 +343,7 @@ def check_code_paths(files: list[Path], errors: list[str]) -> None:
     repository prefix are checked; bare file names are not.
     """
     for source in files:
-        if not is_current_spec(source):
+        if not is_development_source(source):
             continue
         text = without_fenced_code(current_text(source, (ROOT / source).read_text(encoding="utf-8")))
         for raw in INLINE_CODE_RE.findall(text):
