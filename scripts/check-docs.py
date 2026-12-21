@@ -47,6 +47,7 @@ HISTORICAL_CODE_PATHS = {
         "docs/api-contracts/README.md",
     ): "migrated-from note",
     ("skills/README.md", "skills/inspect-logs/SKILL.md"): "example of a skill to add",
+    ("skills/manage-project/SKILL.md", "docs/project-management.md"): "generic default for other projects",
     ("docs/development/glossaries/terms/integration.md", "docs/glossaries/site.md"): "change note",
     ("docs/development/glossaries/terms/machine.md", "docs/glossaries/provisioning.md"): "change note",
     (
@@ -307,6 +308,9 @@ def code_path_candidates(source: Path, token: str) -> list[Path]:
         bases.append(ROOT / "api-server")
     if token.startswith("src/"):
         bases.append(ROOT / "dashboard")
+    # Agent Skills write paths relative to the skill's own directory, not to the file citing them.
+    if len(source.parts) > 2 and source.parts[0] == "skills":
+        bases.append(ROOT / "skills" / source.parts[1])
     bases.append(ROOT / source.parent)
     return bases
 
