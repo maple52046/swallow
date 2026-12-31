@@ -1782,6 +1782,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/provisioning/boot-isos/{id}/mounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The Boot ISO's opaque id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the Boot ISO's mounts of the last 24 hours, newest first.
+         * @description Requires role `admin`. Clients poll it for progress. No credential is returned.
+         */
+        get: operations["listBootIsoMounts"];
+        put?: never;
+        /**
+         * Mount the Boot ISO on a machine's BMC over Redfish and boot the machine from it.
+         * @description Requires role `admin`. For a machine that is not a Server yet. Accepts one BMC and continues in the background; follow it with the list. The BMC account is used in memory for this mount only.
+         */
+        post: operations["mountBootIso"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/provisioning/boot-isos/{id}/rebuild": {
         parameters: {
             query?: never;
@@ -4714,6 +4741,51 @@ export interface components {
             builder: components["schemas"]["BootIsoBuilder"];
             items: components["schemas"]["BootIso"][];
         };
+        /** @description One mount of a Boot ISO on the BMC of a machine that was not a Server when it started. */
+        BootIsoMount: {
+            /** @description When the BMC confirmed the ISO and the boot direction; `null` before that. */
+            appliedAt: components["schemas"]["Timestamp"] | null;
+            /** @description The normalized BMC address, `host` or `host:port`. */
+            bmcAddress: string;
+            error: components["schemas"]["BootIsoMountError"] | null;
+            finishedAt: components["schemas"]["Timestamp"] | null;
+            id: string;
+            isoId: string;
+            /**
+             * @description The step running now, or the last one a finished mount reached.
+             * @enum {string}
+             */
+            phase: "probing" | "mounting" | "settling" | "directing" | "verifying" | "restarting";
+            /** @description Set only while `settling`. */
+            phaseEndsAt: components["schemas"]["Timestamp"] | null;
+            phaseStartedAt: components["schemas"]["Timestamp"];
+            /** @description The username that asked for it; omitted when unknown. */
+            requestedBy?: string;
+            /** @description The Server the machine became; `null` until it is recognized. */
+            serverId: string | null;
+            startedAt: components["schemas"]["Timestamp"];
+            /** @enum {string} */
+            status: "running" | "succeeded" | "failed";
+        };
+        /** @description Why a mount failed. */
+        BootIsoMountError: {
+            /** @enum {string} */
+            code: "bmc_unreachable" | "boot_media_unsupported" | "boot_media_rejected" | "host_running" | "server_exists" | "interrupted" | "internal_error";
+            /** @description For people, with the BMC's own explanation when it gave one. */
+            message: string;
+        };
+        BootIsoMountList: {
+            items: components["schemas"]["BootIsoMount"][];
+        };
+        BootIsoMountRequest: {
+            /** @description The BMC as a host, `host:port`, or `https://host[:port]`. */
+            bmcAddress: string;
+            /** @description Used in memory for this mount; never stored, logged, or returned. */
+            password: string;
+            /** @description Restart a machine that is not off instead of failing with `host_running`; default false. */
+            restartRunning?: boolean;
+            username: string;
+        };
         /** @description A Server's Boot Media setting, stored probes, and running preflight. */
         BootMedia: {
             apply: components["schemas"]["BootMediaApply"] | null;
@@ -4787,7 +4859,7 @@ export interface components {
             isoId: string | null;
             lastAppliedAt: components["schemas"]["Timestamp"] | null;
             /** @enum {string} */
-            lastAppliedBy?: "preflight" | "ensure";
+            lastAppliedBy?: "preflight" | "ensure" | "enrollment";
             lastError?: string;
             lastErrorAt: components["schemas"]["Timestamp"] | null;
             updatedAt: components["schemas"]["Timestamp"];
@@ -12882,7 +12954,99 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `conflict`: a Server has Boot Media enabled with this Boot ISO. */
+            /** @description `conflict`: a Server has Boot Media enabled with this Boot ISO, or one of its mounts is running or was applied and has no Server yet. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listBootIsoMounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The Boot ISO's opaque id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BootIsoMountList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            /** @description `not_found`: the Boot ISO does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    mountBootIso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The Boot ISO's opaque id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BootIsoMountRequest"];
+            };
+        };
+        responses: {
+            /** @description The accepted mount, running. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BootIsoMount"];
+                };
+            };
+            /** @description `validation_error`: the body is not valid JSON, `bmcAddress` is not a host, `host:port`, or `https://host[:port]`, or `username` or `password` is missing. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            /** @description `not_found`: the Boot ISO does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `conflict`: the Boot ISO is not served; a mount is already running on the BMC; the BMC belongs to an existing Server; or 32 mounts are already running. */
             409: {
                 headers: {
                     [name: string]: unknown;

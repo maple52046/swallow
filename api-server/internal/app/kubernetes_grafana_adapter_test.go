@@ -12,8 +12,8 @@ import (
 	workflowdomain "github.com/maple52046/swallow/internal/core/workflow/domain"
 )
 
-// kubernetesTestAutomation is a Site whose automation maps deploy-kubernetes to its playbook, as a
-// Kubernetes deployment requires.
+// kubernetesTestAutomation is a Site whose automation maps deploy-kubernetes to its playbook
+// explicitly, as a Site may although no deployment requires it.
 type kubernetesTestAutomation struct {
 	workflowdomain.AutomationConfigurationRepository
 }

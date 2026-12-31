@@ -100,7 +100,7 @@ func respondBootMediaError(c *fiber.Ctx, err error) error {
 		errors.Is(err, serverdomain.ErrNoBMC),
 		errors.Is(err, serverdomain.ErrNoHypervisor),
 		errors.Is(err, serverdomain.ErrBMCCredentialUnavailable),
-		errors.Is(err, serverdomain.ErrRedfishUnsupported),
+		errors.Is(err, serverdomain.ErrBootMediaUnsupported),
 		errors.Is(err, serverdomain.ErrBootMediaRejected),
 		errors.Is(err, serverdomain.ErrHypervisorNotDeployed),
 		errors.Is(err, serverdomain.ErrInvalidDefaultUser),

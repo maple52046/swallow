@@ -221,6 +221,28 @@ func TestMountBootMediaRemountsWithoutBootChange(t *testing.T) {
 	}
 }
 
+// ReadHost reports the host System, never the accelerator baseboard beside it, and calls it off only
+// when the BMC does: a state it does not report is not off.
+func TestReadHost(t *testing.T) {
+	bmc := newFakeAMI()
+	c, endpoint := newTestController(t, bmc)
+	const uuid = "7DD64000-D6C1-11EF-8000-74563CBCFD7D"
+	if host, err := c.ReadHost(context.Background(), endpoint); err != nil || host.UUID != uuid || host.PoweredOff {
+		t.Errorf("ReadHost(on) = %+v, %v; want %s, not off", host, err, uuid)
+	}
+	bmc.hostOff = true
+	if host, err := c.ReadHost(context.Background(), endpoint); err != nil || host.UUID != uuid || !host.PoweredOff {
+		t.Errorf("ReadHost(off) = %+v, %v; want %s, off", host, err, uuid)
+	}
+
+	// The DMTF fake reports no UUID.
+	plain, plainEndpoint := newTestController(t, newFakeDMTF())
+	plainEndpoint.Username = "root"
+	if host, err := plain.ReadHost(context.Background(), plainEndpoint); err != nil || host.UUID != "" || host.PoweredOff {
+		t.Errorf("ReadHost(no UUID) = %+v, %v; want no UUID, not off", host, err)
+	}
+}
+
 // ResetHost force-restarts a running host and powers on one that is off.
 func TestResetHost(t *testing.T) {
 	bmc := newFakeAMI()

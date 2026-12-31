@@ -15,7 +15,7 @@ without a provisioner shows **Connect a provisioner** instead.
 | Answers | What you do | Result |
 | --- | --- | --- |
 | Boot from PXE, provisioner DHCP | Boot the server from PXE (reboot or power it on yourself). | **New**, then inspected automatically to **Ready**. |
-| Boot from PXE, external DHCP | PXE goes through the iPXE Boot ISO: mount the shown Boot ISO URL from the BMC console (Virtual Media, boot once from the virtual CD) or run the generated Redfish commands; when the Server appears, enable its [Boot Media](os-provisioning.md#boot-media-for-networks-without-provisioner-dhcp). | Same as above. |
+| Boot from PXE, external DHCP | PXE goes through the iPXE Boot ISO: give swallow the servers' BMC addresses and account and it [mounts the ISO and boots them](#boot-from-the-boot-iso-over-redfish), or mount the shown Boot ISO URL from the BMC console yourself (Virtual Media, boot once from the virtual CD). | Same as above. |
 | Keep its OS | Run the shown command on the server. | **Deployed**, OS untouched, no reboot. |
 
 You never press *Commission* in MAAS: swallow waits until enlistment powers the
@@ -28,10 +28,41 @@ driver from enlistment, so MAAS cannot report its power-off; its inspection
 stops with **Set power configuration**. Give it a `virsh`
 [Power configuration](#power-configuration) and retry.
 
-The Redfish tab takes the BMC address and user, then prints `curl` commands that
-insert the virtual media, set a one-time boot from it, and power the system on;
-`curl` asks for the BMC password. The commands assume system `1` and virtual
-media `CD1` and show how to list the real IDs.
+### Boot from the Boot ISO over Redfish
+
+On the **Redfish** tab, enter one BMC address per line (up to 32) and the BMC
+account they share, then choose **Mount and boot**. swallow checks each BMC,
+mounts the Boot ISO, directs the boot at it, and powers the server on. This
+usually takes about five minutes, mostly a deliberate three-minute wait after
+the mount. Every BMC has a row with its current step, its result, and **Retry**
+when it failed; one failure does not affect the others.
+
+- swallow uses the account for the mount only and does not store it. Enter it
+  again after closing the dialog.
+- A server that is on is left unchanged and reported. Select **Restart servers
+  that are already on** to restart it; anything running on it stops without a
+  clean shutdown.
+- A BMC that belongs to an existing Server is refused. Use that Server's
+  [Boot Media](os-provisioning.md#boot-media-for-networks-without-provisioner-dhcp).
+- Closing the dialog does not stop a mount; open the step again to follow it.
+  Restarting the swallow API service does stop it, and you can start it again.
+- swallow must reach the BMC over HTTPS, and the BMC must reach the Boot ISO URL.
+
+When the server enrolls, swallow recognizes it, links it from its row, and
+enables its Boot Media with the same Boot ISO, so the hardware inspection that
+follows and every OS deployment boot the ISO again. You can disable it on the
+Server at any time. From then on swallow uses the BMC account that MAAS holds; if
+that account may not use Redfish, the inspection asks for attention.
+
+swallow cannot recognize a server you booted from the BMC console: choose **Enable
+Boot Media** next to it, before its inspection restarts it.
+
+For a BMC that swallow cannot reach, **Swallow cannot reach the BMC?** shows `curl`
+commands that insert the virtual media, set a one-time boot from it, and power
+the system on; `curl` asks for the BMC password. They assume system `1` and
+virtual media `CD1` and show how to list the real IDs.
+
+### Keep the OS
 
 The keep-OS command needs nothing installed beforehand:
 

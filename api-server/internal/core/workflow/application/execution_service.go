@@ -100,6 +100,29 @@ func keepsOwnPackageSources(target *serverdomain.Server) bool {
 	return target.RunsImportedOS() && target.Provisioning != nil && target.Provisioning.State == "deployed"
 }
 
+// selectPlaybook names the release-manifest playbook a run of kind executes, taking the first of:
+// the input's explicit PlaybookName, the Site's playbookMappings entry for kind, and the input's
+// DefaultPlaybookName. Nothing naming one is ErrInvalidOperation, and a name the release manifest
+// does not list is the catalog's ErrPlaybookNotAllowed; both say which setting chose the name,
+// because the message reaches the user through the Platform's realized Condition or the API error,
+// not only the worker log.
+func (s *ExecutionService) selectPlaybook(configuration *workflowdomain.AutomationConfiguration, kind workflowdomain.WorkflowKind, input CreateExecutionInput) (string, error) {
+	playbook, chosenBy := strings.TrimSpace(input.PlaybookName), "playbookName"
+	if playbook == "" {
+		playbook, chosenBy = configuration.PlaybookMappings[kind], "the Site's playbookMappings entry for "+string(kind)
+	}
+	if playbook == "" {
+		playbook, chosenBy = strings.TrimSpace(input.DefaultPlaybookName), "this release's default for "+string(kind)
+	}
+	if playbook == "" {
+		return "", fmt.Errorf("%w: no playbook is mapped for %s; map it to a release-manifest playbook in the Site's automation playbookMappings", ErrInvalidOperation, kind)
+	}
+	if _, err := s.catalog.Resolve(playbook); err != nil {
+		return "", fmt.Errorf("%s names %q: %w", chosenBy, playbook, err)
+	}
+	return playbook, nil
+}
+
 // ExecutionItem is the `execution` summary every Workflow response still carries (WorkflowItem).
 // It contains no controller-specific fields.
 type ExecutionItem struct {
@@ -111,14 +134,21 @@ type ExecutionItem struct {
 	FinishedAt   *string `json:"finishedAt"`
 }
 
-// CreateExecutionInput is accepted by POST /workflows.
+// CreateExecutionInput is accepted by POST /workflows and, with the server-side fields only a
+// launcher sets, by PrepareAnsibleStep when a larger Workflow composes an Ansible Task.
 type CreateExecutionInput struct {
 	Kind            string
 	Intent          string
 	TargetServerIDs []string
 	PlatformID      string
-	PlaybookName    string
-	ExtraVars       map[string]any
+	// PlaybookName selects a release-manifest playbook explicitly, so the Site's playbookMappings
+	// are not consulted; it is required for the custom kind.
+	PlaybookName string
+	// DefaultPlaybookName is the playbook a launcher runs for its kind when neither PlaybookName
+	// nor the Site's playbookMappings name one: the kind's bundled playbook, which a Site that maps
+	// the kind still overrides. Server-side only; POST /workflows never sets it.
+	DefaultPlaybookName string
+	ExtraVars           map[string]any
 	// TrustedVars are extra vars the caller is a trusted server-side use case, so they
 	// bypass the swallow_ prefix filter that user-supplied ExtraVars are subject to.
 	// A platform deployment uses this to assign node roles the client cannot forge.
@@ -163,18 +193,11 @@ func (s *ExecutionService) Create(ctx context.Context, input CreateExecutionInpu
 		return nil, err
 	}
 
-	playbook := strings.TrimSpace(input.PlaybookName)
-	if kind == workflowdomain.WorkflowKindCustom {
-		if playbook == "" {
-			return nil, fmt.Errorf("%w: playbookName is required for the custom kind", ErrInvalidOperation)
-		}
-	} else if playbook == "" {
-		playbook = configuration.PlaybookMappings[kind]
+	if kind == workflowdomain.WorkflowKindCustom && strings.TrimSpace(input.PlaybookName) == "" {
+		return nil, fmt.Errorf("%w: playbookName is required for the custom kind", ErrInvalidOperation)
 	}
-	if playbook == "" {
-		return nil, fmt.Errorf("%w: no playbook mapping for %s", ErrInvalidOperation, kind)
-	}
-	if _, err := s.catalog.Resolve(playbook); err != nil {
+	playbook, err := s.selectPlaybook(configuration, kind, input)
+	if err != nil {
 		return nil, err
 	}
 	artifactVars, err := s.artifactVars(ctx, siteID, playbook, targets)
@@ -458,11 +481,11 @@ type PreparedAnsibleStep struct {
 	Targets   []workflowdomain.ResourceReference
 }
 
-// PrepareAnsibleStep applies the same catalog, credential, policy, lock, and artifact checks as
-// Create while letting a preceding provision-os Step satisfy the final deployed state. A playbook
-// marked as fetching artifacts gets the trusted vars that say where from, or is refused with
-// localrepodomain.ErrLocalRepositoryUnavailable while the Site's Local Repository serves
-// deployments and is not ready.
+// PrepareAnsibleStep applies the same playbook selection (selectPlaybook) and the same catalog,
+// credential, policy, lock, and artifact checks as Create while letting a preceding provision-os
+// Step satisfy the final deployed state. A playbook marked as fetching artifacts gets the trusted
+// vars that say where from, or is refused with localrepodomain.ErrLocalRepositoryUnavailable while
+// the Site's Local Repository serves deployments and is not ready.
 func (s *ExecutionService) PrepareAnsibleStep(ctx context.Context, input CreateExecutionInput, operationID string, provisionFirst bool) (*PreparedAnsibleStep, error) {
 	kind := workflowdomain.WorkflowKind(strings.TrimSpace(input.Kind))
 	if !s.kinds.Valid(kind) || len(input.TargetServerIDs) == 0 {
@@ -504,14 +527,8 @@ func (s *ExecutionService) PrepareAnsibleStep(ctx context.Context, input CreateE
 	if err := configuration.CheckRunnable(); err != nil {
 		return nil, err
 	}
-	playbook := strings.TrimSpace(input.PlaybookName)
-	if playbook == "" {
-		playbook = configuration.PlaybookMappings[kind]
-	}
-	if playbook == "" {
-		return nil, fmt.Errorf("%w: no playbook mapping for %s", ErrInvalidOperation, kind)
-	}
-	if _, err := s.catalog.Resolve(playbook); err != nil {
+	playbook, err := s.selectPlaybook(configuration, kind, input)
+	if err != nil {
 		return nil, err
 	}
 	artifactVars, err := s.artifactVars(ctx, siteID, playbook, targets)

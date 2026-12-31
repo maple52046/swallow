@@ -251,6 +251,24 @@ func (f *fakeEnsurer) Ensure(_ context.Context, serverID string, iso serverapp.B
 	return serverapp.EnsureOutcome{}, f.err
 }
 
+// fakeRecognizer is a bootISOMountRecognizer; onAdopt stands for what recognizing a Server changes.
+type fakeRecognizer struct {
+	err     error
+	onAdopt func(serverID string)
+	calls   int
+}
+
+func (f *fakeRecognizer) Adopt(_ context.Context, serverID string) (bool, error) {
+	f.calls++
+	if f.err != nil {
+		return false, f.err
+	}
+	if f.onAdopt != nil {
+		f.onAdopt(serverID)
+	}
+	return f.onAdopt != nil, nil
+}
+
 func ensureInput(isoURL string) temporalworkflow.StepExecutionInput {
 	return temporalworkflow.StepExecutionInput{Step: workflowdomain.Task{
 		ID: "ensure-boot-media-srv", Kind: ensureBootMediaTaskKind,
@@ -305,7 +323,7 @@ func TestEnsureBootMediaFailureDiagnostic(t *testing.T) {
 		{"rejected account", &serverdomain.BootMediaError{Err: serverdomain.ErrBMCUnreachable, Server: "hv-01",
 			Detail: "The BMC rejected the account (HTTP 401).", Endpoint: root, Operation: "GET /redfish/v1/Systems", Permanent: true},
 			workflowdomain.FailurePermanent, "BMC account"},
-		{"refused request", &serverdomain.BootMediaError{Err: serverdomain.ErrRedfishUnsupported, Server: "hv-01",
+		{"refused request", &serverdomain.BootMediaError{Err: serverdomain.ErrBootMediaUnsupported, Server: "hv-01",
 			Detail: "The BMC refused GET /redfish/v1/Systems/1/Bios with HTTP 403: Not licensed.", Endpoint: root,
 			Operation: "GET /redfish/v1/Systems/1/Bios", Permanent: true},
 			workflowdomain.FailurePermanent, "license"},

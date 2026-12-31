@@ -945,10 +945,13 @@ playbook 若需回傳結果（例如叢集 credential），寫入 runner 提供�
 - **Site `playbookMappings`**：站台的 Automation Configuration 把 workflow `kind` 映射到 manifest
   的 playbook `name`（合約見
   [site-automation.md](../../api-server/docs/development/api-contracts/api-server/site-automation.md)）。
-- **現況不對稱（需注意）**：`uninstall-kubernetes` 由 platform use case **硬編碼** playbook 名，
-  不需 site mapping；`deploy-kubernetes` **需要** site 設定
-  `playbookMappings["deploy-kubernetes"]`。新增 platform 時請沿用「hardcode 或 mapping」其一並
-  在文件註明。
+- **launcher 如何選 playbook**：每個 launcher 都直接以 manifest 的名稱啟動 playbook（`uninstall-kubernetes`、
+  Slurm、GPU Operator、Managed Software、NTP），不需要 site mapping。`deploy-kubernetes` 是唯一接受 Site 覆寫的
+  kind：launcher 以 manifest 的 `deploy-kubernetes` 為預設（`PrepareAnsibleStep` 的 `DefaultPlaybookName`），Site 有
+  `playbookMappings["deploy-kubernetes"]` 時改跑它指定的 playbook，所以 bootstrap 預設的空 mapping 可以直接部署，
+  刻意設定的 mapping 也保留。mapping 指向 manifest 沒有的 playbook 時，controller 規劃部署時拒絕，Platform 的
+  `realized` condition（`failed`）點名該修的設定，已核准的 Change Plan 維持 approved，修好後下一輪自動開始。
+  新增 platform 時同樣直接命名 playbook；要讓 Site 覆寫時，比照 `deploy-kubernetes` 提供預設值。
 
 ### 4.6 SSH host key 驗證
 

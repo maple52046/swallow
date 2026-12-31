@@ -1316,6 +1316,47 @@ func TestControllerReportsARealizationTheLocalRepositoryRefused(t *testing.T) {
 	}
 }
 
+// An approved install whose playbook cannot be selected (the Site's playbookMappings name one the
+// release does not ship) is refused when the controller plans it: nothing starts, the plan stays
+// approved, and the Platform's realized Condition carries the refusal for the user to act on. Once
+// the Site is fixed the install starts at the next pass, without a new approval.
+func TestControllerReportsAnInstallWhosePlaybookCannotBeSelected(t *testing.T) {
+	h := newSpecHarness(nil)
+	created, err := h.specs.Create(context.Background(), CreatePlatformSpecInput{
+		SiteID: "site-1", Name: "lab-k0s", Type: platformdomain.PlatformTypeKubernetes, Spec: labSpec(), RequestedBy: "admin",
+	})
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	if _, err := h.plans.Approve(context.Background(), created.Plan.ID, "admin"); err != nil {
+		t.Fatalf("Approve() error = %v", err)
+	}
+	refusal := errors.New(`the Site's playbookMappings entry for deploy-kubernetes names "deploy-kubernetes-retired": playbook is not registered in the release manifest`)
+	h.launcher.err = refusal
+	if err := h.controller.Reconcile(context.Background(), convergence.Request{Key: created.Platform.ID}); !errors.Is(err, refusal) {
+		t.Fatalf("Reconcile() error = %v, want the refusal for the runtime's backoff", err)
+	}
+	plan, err := h.plans.Get(context.Background(), created.Plan.ID)
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+	realized, _ := convergence.FindCondition(h.platforms.platforms[created.Platform.ID].Status.Conditions, convergence.ConditionRealized)
+	if h.launcher.launches != 0 || plan.State != convergence.PlanApproved || realized.Status != convergence.ConditionFalse ||
+		realized.Reason != convergence.ReasonFailed || !strings.Contains(realized.Message, refusal.Error()) {
+		t.Errorf("launches %d, plan %s, realized %+v; want nothing started, the plan approved, and the refusal reported",
+			h.launcher.launches, plan.State, realized)
+	}
+
+	h.launcher.err = nil
+	h.reconcile(t, created.Platform.ID)
+	if plan, err = h.plans.Get(context.Background(), created.Plan.ID); err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+	if h.launcher.launches != 1 || plan.State != convergence.PlanApplied {
+		t.Errorf("launches = %d, plan %s once the Site is fixed; want the install started and the plan applied", h.launcher.launches, plan.State)
+	}
+}
+
 // A newer spec supersedes a failed realization; one that still waits for the user holds its
 // targets, so the controller cancels it and starts the newer generation only once it ended.
 func TestControllerCancelsASupersededRealizationThatStillWaits(t *testing.T) {

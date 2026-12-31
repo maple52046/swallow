@@ -197,8 +197,8 @@ playbook 可以執行（[decision 072](../decisions/072-store-driven-workflow-ex
 - api、worker 與 ansible-executor 啟動時以 `LoadManifestCatalog` 驗證 manifest，失敗就拒絕啟動；
   `deploy/release/validate.sh` 另外檢查 `schemaVersion` 與 playbook 不為空。
 - 沒有登錄的 playbook 不會被執行；目前每一支 playbook 都已登錄，新增時一併登錄。
-- launcher 選擇 playbook 名稱的方式有兩種：寫死在 launcher（Slurm、GPU Operator、Managed Software、
-  `uninstall-kubernetes`），或經 Site 的 `playbookMappings`（`deploy-kubernetes`），見
+- launcher 直接以 manifest 的名稱選擇 playbook（Slurm、GPU Operator、Managed Software、`uninstall-kubernetes`）；
+  `deploy-kubernetes` 也以 manifest 的同名 playbook 為預設，只是 Site 的 `playbookMappings` 可以覆寫它，見
   [platform-deployment.md](platform-deployment.md) §4.5。
 
 ## 3. role 的解析與命名

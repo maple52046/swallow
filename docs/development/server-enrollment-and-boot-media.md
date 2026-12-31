@@ -58,9 +58,40 @@ Machine；之後的 Server 一律來自 reconcile。
 - user 讓機器 power cycle 並從網路開機，provisioner 的 enlistment 把它建成 New，swallow 投影為
   `new`，接著由自動 hardware inspection（§2.4）帶到 `ready`。
 - **External DHCP 仍是 PXE**，只是經由 iPXE Boot ISO：provisioner 還沒 enlist 這台機器，swallow 不知道
-  它的 BMC，因此 Add servers 引導 user 選（或先建）該 provisioner 的 Boot ISO，顯示 ISO URL，讓
-  user 從 BMC web console 或以畫面給出的 Redfish 指令掛載後開機。enlist 之後，同一台 Server 的 Boot
-  Media（§4）才由 swallow 自動套用。
+  它的 BMC，因此 Add servers 引導 user 選（或先建）該 provisioner 的 Boot ISO，再以下列任一種方式掛載後開機：
+  - **由 swallow 掛載**（Redfish 分頁）：user 給一個或多個 BMC 的位址與一組帳密，swallow 逐台掛載並開機（下面的
+    Boot ISO mount）。
+  - **從 BMC web console 掛載**：畫面顯示 ISO URL。swallow 連不到 BMC 網路時，也可以用畫面給出的 Redfish 指令。
+
+**Boot ISO mount**（[boot-isos.md](../../api-server/docs/development/api-contracts/api-server/boot-isos.md#mounts)）：
+對一台還不是 Server 的機器掛載 Boot ISO 並讓它開機。
+
+- **帳密由 request 帶入，只在 API process 的記憶體中用到這次掛載結束**：不儲存、不記錄、不回傳，也不寫進 provisioner。
+- **是動作，不是 desired state，也不是 Workflow**：機器還不是 Server，沒有可以承載意圖的資源；durable Workflow 要能在
+  另一個 process 重跑，就必須把密碼寫進 store（decision 054 否決）。所以它在 API process 的背景執行，紀錄
+  （`boot_iso_mounts`，保留 24 小時）只有進度與結果。API process 停止時進行中的 mount 記為 `interrupted`，不續跑；
+  沒來得及記錄的，十分鐘後讀成 `interrupted`。每一步都是 ensure，user 重送即可。這也表示主機之後自己退出 ISO 時
+  swallow 不會發現；機器成為 Server 之後由 Boot Media（§4）接手。
+- **先檢查再改動**：Redfish 支援程度、機器是不是既有的 Server（受理時比對 BMC 位址，probe 時比對 hardware UUID）、主機
+  是否關機，全部通過才掛載。沒有關機的主機只有 user 明確同意（`restartRunning`）才重開；電源狀態不明時視為沒有關機。
+- **掛載與開機導向重用 Boot Media 的 Redfish adapter**（§4.5，含三分鐘的 settle 與 BMC Profile），之後經 Redfish 開機，
+  45 秒後檢查 ISO 是否還掛著，掉了就再掛一次。整體上限九分鐘。
+- `succeeded` 只表示 ISO 已掛上且 BMC 接受開機；有沒有 enlist 由 Server 是否出現判斷。
+
+**註冊後認出 Server**：Server 由 reconcile 投影，和先前的 mount 沒有關聯。不處理的話，Server 的 Boot Media 會是停用，
+inspection 與 OS 部署不會重新套用 ISO，BMC 上卻仍掛著它。所以 swallow 把 Server 對應到 mount，並以同一個 Boot ISO 啟用它的
+Boot Media（`lastAppliedBy: enrollment`）：
+
+- 先比對 hardware UUID；任一方沒有 UUID 時才比對 BMC 位址（取自 Power Configuration）。UUID 不同就不對應，即使位址相同。
+  完整的規則見契約。
+- 候選是 24 小時內已套用（`appliedAt`）、尚未對應的 mount，不論它之後成功或失敗，因為 ISO 已經掛上。Server 必須屬於同一個
+  Integration，而且在 mount 開始之後才首次被觀察到；重新 enlist 的舊 Server（同一個 `serverId`）因此不會自動啟用。
+- **只在 Server 從未有過 Boot Media 設定時寫入**，與 mount 的 `serverId` 在同一個 transaction：user 啟用、換過 ISO 或停用
+  的都不覆寫。
+- 不碰 BMC。之後的套用使用 provisioner 持有的 BMC 帳密；它沒有 Redfish 權限時，inspection 停在
+  `boot_media_ensure_failed`，由 user 修正 Power Configuration 或停用 Boot Media 後 retry。
+- 兩個觸發點呼叫同一個 use case：`inspect-hardware` 的 `ensure-boot-media` Task（§4.7），讓第一次自動 inspection 就套用；
+  以及 worker 的 `boot-iso-mount-adoption` pass，涵蓋關閉 `autoInspect` 的 Integration。
 
 ### 1.2 Existing OS（保留作業系統、不重開機）
 
@@ -386,6 +417,8 @@ enrollment wait 與 inspection 只需要知道 control（§2.2）。
 - 每台 Server 的 swallow-owned 欄位：Boot Media setting（`enabled`、`isoId`、`updatedAt`、
   `lastAppliedAt`／`lastAppliedBy`（`preflight` 或 `ensure`）、`bootOverride`、`lastError`／`lastErrorAt`）、
   Redfish capability、libvirt capability，以及進行中 preflight 的 apply 紀錄。reconcile 不覆寫它們。
+- setting 由 user 的 enable／disable 寫入；從未設定過的 Server 另有一個寫入時機：swallow 認出它是由 Boot ISO mount 開機的
+  （§1.1）。
 - setting 只記意圖與歷史，從不代表即時狀態；ISO 是否掛著、開機導向是否生效，一律從 BMC 或 Hypervisor 讀取
   （Read 的 `?live=true`）。
 - user 從不輸入 ISO URL：setting 指名一個 **同一 provisioner Integration** 的 Boot ISO，URL 由它推導
@@ -500,7 +533,9 @@ power-on 會覆寫一次性設定），每次 hardware inspection 與 OS 佈署�
   不相信「已經 ready」能撐到 host 開機。它不重開機：provisioner 的佈署本來就會開機。沒有 Boot Media 的 Server
   的 Workflow 與 Boot Media 存在之前完全相同。
 - **Hardware inspection**：Task 帶 `resolveLive`、不凍結 ISO，執行時才讀 Server 的 Boot Media，讓 inspection
-  停在 attention 後才啟用的 Boot Media 也能被 retry 用上；停用時直接成功、不碰 BMC。
+  停在 attention 後才啟用的 Boot Media 也能被 retry 用上；停用時直接成功、不碰 BMC。讀取之前先把 Server 對應到它的
+  Boot ISO mount（§1.1）；有候選卻連不到 provisioner 讀 BMC 位址時，以可 retry 的 `boot_media_ensure_failed` 停下，
+  不當成停用而略過。
 - 失敗：BMC 或 Hypervisor 不可達、拒絕，為可 retry 的 `boot_media_ensure_failed`，依賴它的 `provision-os` 或
   `inspect` 不會執行。它帶 Task diagnostic（decision 077）：帳號被拒（401）、BMC 拒絕請求（403）與缺少 BMC、BMC
   credential 或 Hypervisor 為 `permanent`，不可達為 `transient`；另有 BMC 的 service root、失敗的請求與該改什麼的
@@ -660,7 +695,8 @@ power-on 會覆寫一次性設定），每次 hardware inspection 與 OS 佈署�
 ### 5.5 刪除與已退場的 installation ISO
 
 - 有任何 Server 的已啟用 Boot Media 使用某個 Boot ISO 時，刪除回 `409`；須先停用那些 Server 的 Boot Media 或
-  換成其他 Boot ISO。刪除會一併移除檔案。
+  換成其他 Boot ISO。有執行中的 Boot ISO mount，或 24 小時內已套用但還沒對應到 Server 的 mount（§1.1）時同樣回 `409`，
+  因為機器仍從這個檔案開機。刪除會一併移除檔案。
 - installation 提供的單一 ISO（`api.bootMedia.isoPath`／`SWALLOW_API_BOOT_MEDIA_ISO_PATH`）與固定路由
   `/boot-media/ipxe/swallow-ipxe.iso` 已移除；設定值只會在啟動時被警告並忽略。舊路徑的 URL 只保留來退出 BMC 上
   先前掛著的 ISO。
@@ -743,6 +779,8 @@ power-on 會覆寫一次性設定），每次 hardware inspection 與 OS 佈署�
 | Power Configuration use case 與 MAAS 實作 | `internal/core/provisioning/application/power_configuration.go`、`internal/adapters/osprovisioning/maas/power_configuration.go` |
 | Boot Media model（setting、capability、method、phase） | `internal/core/server/domain/boot_media.go` |
 | Boot Media use case（probe、preflight、ensure、部署開機補救、capability sweep） | `internal/core/server/application/boot_media.go` |
+| Boot ISO mount（model、use case、HTTP、store） | `internal/core/server/domain/boot_iso_mount.go`、`internal/core/server/application/boot_iso_mount.go`、`internal/core/server/delivery/boot_iso_mount_handler.go`、`internal/adapters/store/mongodb/server/mongo_boot_iso_mount_repo.go` |
+| 把 Server 對應到 Boot ISO mount 並啟用 Boot Media | `internal/core/server/application/boot_iso_mount_adoption.go` |
 | method 解析、Boot ISO 檔案路由、capability sweep 迴圈 | `internal/app/boot_media_adapter.go` |
 | `ensure-boot-media` Task、OS 佈署的 Task 插入、部署開機監看 | `internal/app/boot_media_steps.go` |
 | Redfish adapter（探索、掛載、開機導向策略、BMC Profile） | `internal/adapters/bmc/redfish/controller.go`、`internal/adapters/bmc/redfish/boot.go`、`internal/adapters/bmc/redfish/profile*.go`（[bmc-profiles.md](bmc-profiles.md) §9） |

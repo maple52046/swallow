@@ -28,7 +28,13 @@ import (
 )
 
 const (
-	deployKubernetesKind        = "deploy-kubernetes"
+	deployKubernetesKind = "deploy-kubernetes"
+	// deployKubernetesPlaybook is the manifest playbook a Kubernetes deploy runs unless the Site's
+	// playbookMappings map deploy-kubernetes to another one: the bundled playbook is the default, as
+	// for every other launcher, and the mapping stays an override for a Site that chose one. Without
+	// the default, a Site with the bootstrap's empty mappings accepted the Platform but its approved
+	// Change Plan never started a Workflow.
+	deployKubernetesPlaybook    = "deploy-kubernetes"
 	uninstallKubernetesKind     = "uninstall-kubernetes"
 	uninstallKubernetesPlaybook = "uninstall-kubernetes"
 	// configureSlurmKind is the workflow kind for a Slurm platform deployment, and
@@ -248,7 +254,8 @@ func (l platformDeploymentLauncher) prepareKubernetes(ctx context.Context, launc
 		operationID = uuid.NewString()
 	}
 	prepared, err := l.operations.PrepareAnsibleStep(ctx, workflowapp.CreateExecutionInput{
-		Kind: deployKubernetesKind, Intent: "Deploy Kubernetes Platform " + launch.Platform.Name,
+		Kind: deployKubernetesKind, DefaultPlaybookName: deployKubernetesPlaybook,
+		Intent:          "Deploy Kubernetes Platform " + launch.Platform.Name,
 		TargetServerIDs: launch.TargetServerIDs, PlatformID: launch.Platform.ID,
 		TrustedVars: launch.TrustedVars, SecretVars: launch.SecretVars,
 		RequestedBy: launch.RequestedBy,

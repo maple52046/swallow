@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from 'playwright/test'
+import type { BootISOMount } from '@/domain/provisioning/types'
 import type { HealthState, MembershipCondition, Server, ServerHealthCounts } from '@/domain/server/types'
 import type { SoftwareAssignment, SoftwareCatalogEntry } from '@/domain/software/types'
 import { createAccessFixtures, type FixtureIdentity } from './accessFixtures'
@@ -855,6 +856,20 @@ export interface FixtureOptions {
   bootISOBuilderUnavailable?: string
   /** Makes the Boot ISO build fail with this API error instead of storing an ISO. */
   bootISOBuildError?: { status: number; code: string; message: string }
+  /**
+   * Boot ISO mounts (boot-isos.md, Mounts), newest first. An accepted POST adds a running one at the
+   * front; the test keeps the array and moves a mount on by changing its entry.
+   */
+  bootISOMounts?: BootISOMount[]
+  /** Makes the mount POST for a BMC address, as the user typed it, fail with this API error. */
+  bootISOMountErrors?: Record<string, { status: number; code: string; message: string }>
+  /** Called for every mount POST with the Boot ISO id and its JSON body (the BMC password included). */
+  onBootISOMountRequest?: (isoId: string, body: Record<string, unknown>) => void
+  /**
+   * Servers the list leaves out while their id is in the set, read on every request, so a test can let
+   * one appear as if it had just enrolled.
+   */
+  withheldServerIds?: Set<string>
   /** Called for every Boot ISO write with its method, path, and JSON body. */
   onBootISORequest?: (method: string, path: string, body: Record<string, unknown> | null) => void
   /** Removes every provisioner Integration, modelling a Site that has none yet. */
@@ -1638,6 +1653,7 @@ export async function installApiFixtures(page: Page, options: FixtureOptions = {
     createdAt: now,
     createdBy: 'admin',
   }))
+  const bootISOMounts = options.bootISOMounts ?? []
   const bootISOURL = (id: string) => `http://192.0.2.1/boot-media/ipxe/${id}/swallow-ipxe.iso`
   const bootISOView = (iso: (typeof bootISOItems)[number]) => {
     // legacyTemplate is fixture state, not an API field, so it is kept out of the response.
@@ -3513,6 +3529,27 @@ export async function installApiFixtures(page: Page, options: FixtureOptions = {
       bootISOItems = bootISOItems.map((item, position) => (position === index ? rebuilt : item))
       return json(route, bootISOView(rebuilt))
     }
+    // Mounts (boot-isos.md): the real API drives the BMC in the background; here the test does, by
+    // changing the entries of `bootISOMounts`. The answer never repeats the account it was sent.
+    const bootISOMountsMatch = path.match(/^\/api\/v1\/provisioning\/boot-isos\/([^/]+)\/mounts$/)
+    if (bootISOMountsMatch) {
+      const isoId = decodeURIComponent(bootISOMountsMatch[1])
+      if (!bootISOItems.some((item) => item.id === isoId)) return json(route, { error: { code: 'not_found', message: 'Boot ISO not found.' } }, 404)
+      if (request.method() === 'GET') return json(route, { items: bootISOMounts.filter((mount) => mount.isoId === isoId) })
+      const body = (request.postDataJSON() ?? {}) as Record<string, unknown>
+      options.onBootISOMountRequest?.(isoId, body)
+      const address = String(body.bmcAddress ?? '')
+      const refusal = options.bootISOMountErrors?.[address]
+      if (refusal) return json(route, { error: { code: refusal.code, message: refusal.message, requestId: 'req-boot-iso-mount' } }, refusal.status)
+      const started = new Date().toISOString()
+      const mount: BootISOMount = {
+        id: `mount-${bootISOMounts.length + 1}`, isoId, bmcAddress: address.replace(/^https:\/\//i, '').replace(/\/+$/, '').toLowerCase(),
+        status: 'running', phase: 'probing', phaseStartedAt: started, phaseEndsAt: null, error: null, startedAt: started,
+        appliedAt: null, finishedAt: null, requestedBy: 'admin', serverId: null,
+      }
+      bootISOMounts.unshift(mount)
+      return json(route, mount, 202)
+    }
     const bootISOMatch = path.match(/^\/api\/v1\/provisioning\/boot-isos\/([^/]+)$/)
     if (bootISOMatch) {
       const iso = bootISOItems.find((item) => item.id === decodeURIComponent(bootISOMatch[1]))
@@ -3757,7 +3794,7 @@ export async function installApiFixtures(page: Page, options: FixtureOptions = {
         serverListFailuresRemaining -= 1
         return json(route, { error: { code: 'unavailable', message: 'Server inventory refresh failed.' } }, 503)
       }
-      let items = [...fleet]
+      let items = fleet.filter((item) => !options.withheldServerIds?.has(item.id))
       const siteId = url.searchParams.get('siteId'); const platformId = url.searchParams.get('platformId'); const provisioningState = url.searchParams.get('provisioningState'); const keyword = url.searchParams.get('keyword')?.toLowerCase()
       const includeAbsent = url.searchParams.get('includeAbsent') === 'true'
       if (!includeAbsent) items = items.filter((item) => !item.status.absent)

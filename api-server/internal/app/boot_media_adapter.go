@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/adaptor"
@@ -93,16 +94,24 @@ func (c bootISOCatalog) URL(id string) string {
 }
 
 // bootISOUsage answers the provisioning context's "is this Boot ISO in use" from the Server
-// projection (provisioningdomain.BootISOUsage).
+// projection and the Boot ISO mounts (provisioningdomain.BootISOUsage).
 type bootISOUsage struct {
 	servers interface {
 		CountBootMediaUsing(ctx context.Context, isoID string) (int, error)
 	}
+	mounts serverdomain.BootISOMountStore
 }
 
 // CountEnabledUsing implements provisioningdomain.BootISOUsage.
 func (u bootISOUsage) CountEnabledUsing(ctx context.Context, isoID string) (int, error) {
 	return u.servers.CountBootMediaUsing(ctx, isoID)
+}
+
+// CountMountsHolding implements provisioningdomain.BootISOUsage with the mount's own limits: a
+// running record older than any mount is abandoned, and one past the retention no longer matches.
+func (u bootISOUsage) CountMountsHolding(ctx context.Context, isoID string) (int, error) {
+	now := time.Now().UTC()
+	return u.mounts.CountHolding(ctx, isoID, now.Add(-serverdomain.BootISOMountStaleAfter), now.Add(-serverdomain.BootISOMountRetention))
 }
 
 // serveBootISO returns the unauthenticated GET/HEAD handler for Boot ISO files.

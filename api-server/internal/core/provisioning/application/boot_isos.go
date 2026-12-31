@@ -64,7 +64,7 @@ type CreateBootISOInput struct {
 // only then stores the record, so a listed Boot ISO always has a file; a record that cannot be
 // stored removes the file again. A rebuild renders the current templates for the ISO's stored
 // address and replaces the file under the same id. Deletion is refused while a Server's enabled
-// Boot Media uses the ISO (BootISOUsage). Authorization (admin) is the delivery layer's job.
+// Boot Media or a machine being enrolled uses the ISO (BootISOUsage). Authorization (admin) is the delivery layer's job.
 type BootISOService struct {
 	isos         provisioningdomain.BootISORepository
 	integrations provisioningdomain.ProvisionerIntegrationReader
@@ -264,7 +264,7 @@ func (s *BootISOService) Get(ctx context.Context, id string) (*BootISOItem, erro
 }
 
 // Delete removes a Boot ISO and its file. It is refused while a Server's enabled Boot Media uses
-// the ISO. A file that cannot be removed is only logged: the record is gone, so the ISO is no
+// the ISO, or a machine that was booted from it has no Server yet. A file that cannot be removed is only logged: the record is gone, so the ISO is no
 // longer offered. Errors: ErrBootISONotFound, ErrBootISOInUse.
 func (s *BootISOService) Delete(ctx context.Context, id string) error {
 	if _, err := s.isos.FindByID(ctx, id); err != nil {
@@ -276,6 +276,13 @@ func (s *BootISOService) Delete(ctx context.Context, id string) error {
 	}
 	if inUse > 0 {
 		return fmt.Errorf("%w: %d Server(s) have Boot Media enabled with it; disable Boot Media on them or switch them to another Boot ISO first", provisioningdomain.ErrBootISOInUse, inUse)
+	}
+	mounts, err := s.usage.CountMountsHolding(ctx, id)
+	if err != nil {
+		return err
+	}
+	if mounts > 0 {
+		return fmt.Errorf("%w: %d machine(s) booting from it have no Server yet; wait until they appear, or up to 24 hours", provisioningdomain.ErrBootISOInUse, mounts)
 	}
 	if err := s.isos.Delete(ctx, id); err != nil {
 		return err

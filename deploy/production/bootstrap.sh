@@ -273,8 +273,10 @@ ensure_repository_spec() {
 
 # ensure_automation writes defaults only for a Site with no configuration, so a user's
 # later edits survive every rerun. Automation is enabled (Ansible Tasks refuse to run
-# otherwise) with no playbook mappings. Without user-supplied known_hosts the static block
-# is a comment: the executor scans each target's host key per run and merges this block.
+# otherwise) with no playbook mappings: every deployment, Kubernetes included, runs the
+# playbook its release names, and a mapping is only an override. Without user-supplied
+# known_hosts the static block is a comment: the executor scans each target's host key per
+# run and merges this block.
 # Automation always logs in with the Deployment Key (decision 039), so no Site credential is
 # written; a user adds a become password later only if their hosts need one.
 ensure_automation() {

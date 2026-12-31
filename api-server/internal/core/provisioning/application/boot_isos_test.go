@@ -132,6 +132,11 @@ func (u bootISOUsageFake) CountEnabledUsing(_ context.Context, id string) (int, 
 	return u[id], nil
 }
 
+// CountMountsHolding counts under a key of its own, so a test can hold an ISO by a mount alone.
+func (u bootISOUsageFake) CountMountsHolding(_ context.Context, id string) (int, error) {
+	return u["mounts:"+id], nil
+}
+
 func containsString(values []string, want string) bool {
 	for _, value := range values {
 		if value == want {
@@ -358,7 +363,7 @@ func TestRebuildBootISORefusals(t *testing.T) {
 	}
 }
 
-// Deleting an ISO that enabled Boot Media uses is refused and keeps the file.
+// Deleting an ISO that enabled Boot Media or a mount uses is refused and keeps the file.
 func TestDeleteBootISO(t *testing.T) {
 	f := newBootISOFixture()
 	f.repo.isos["a"] = &provisioningdomain.BootISO{ID: "a", Name: "a", IntegrationID: "maas-south"}
@@ -370,7 +375,16 @@ func TestDeleteBootISO(t *testing.T) {
 		t.Fatal("an in-use Boot ISO was deleted")
 	}
 
-	f.usage["a"] = 0
+	// A machine that was booted from it and has no Server yet still needs the file.
+	f.usage["a"], f.usage["mounts:a"] = 0, 1
+	if err := f.service.Delete(context.Background(), "a"); !errors.Is(err, provisioningdomain.ErrBootISOInUse) {
+		t.Fatalf("Delete of an ISO a mount holds error = %v, want ErrBootISOInUse", err)
+	}
+	if _, ok := f.repo.isos["a"]; !ok || len(f.builder.removed) != 0 {
+		t.Fatal("a Boot ISO a mount holds was deleted")
+	}
+
+	f.usage["mounts:a"] = 0
 	if err := f.service.Delete(context.Background(), "a"); err != nil {
 		t.Fatalf("Delete error = %v", err)
 	}

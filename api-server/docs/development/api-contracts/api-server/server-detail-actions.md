@@ -607,7 +607,10 @@ installations publish `/boot-media/` there. The former fixed route
   chosen (enable again with an `isoId`); until then its deployments' ensure Task fails
   `boot_media_not_configured`.
 - `setting` is `null` when Boot Media was never set on the Server. `lastAppliedBy` is
-  `preflight` (the enable action) or `ensure` (the Task of an OS deployment). `bootOverride` is
+  `preflight` (the enable action), `ensure` (the Task of an inspection or OS deployment), or
+  `enrollment` (swallow booted the machine from this Boot ISO before it was a Server, and enabled Boot
+  Media when it recognized the Server; see
+  [boot-isos.md](boot-isos.md#recognizing-the-server)). `bootOverride` is
   the persistence the BMC accepted: `Continuous` (survives reboots) or `Once` (the next boot
   only). `lastError` / `lastErrorAt` describe the most recent failed apply and are cleared by a
   successful one; a failure never changes `enabled`.
@@ -775,6 +778,9 @@ not alter the Server projection. These are provider events, not a claim that swa
 owns a complete durable audit trail.
 
 ## Compatibility Notes
+
+On 2027-01-01 `setting.lastAppliedBy` gained the value `enrollment`; clients must show an unknown value
+rather than fail on it.
 
 On 2026-11-10 the Redfish capability gained `profile`, the BMC Profile the probe recognized
 (`null` until the Server is probed again), additive for clients that ignore unknown fields. A BMC

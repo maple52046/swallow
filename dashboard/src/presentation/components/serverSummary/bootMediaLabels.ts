@@ -93,6 +93,7 @@ export function redfishSupportStatus(support: RedfishSupport | string): string {
 export function bootMediaApplierLabel(applier: BootMediaApplier | string | undefined): string {
   if (applier === 'preflight') return 'when it was enabled'
   if (applier === 'ensure') return 'before an inspection or OS deployment'
+  if (applier === 'enrollment') return 'during enrollment'
   return ''
 }
 

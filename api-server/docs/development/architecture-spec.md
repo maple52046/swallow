@@ -26,9 +26,10 @@ contract 整合。`api-server` 不發布 HTTP 以外的 public protocol。
 同一個 `swallow-api` binary 提供四個 process role：
 
 - `api` — HTTP delivery、queries，以及把 store 的 change feed 轉成 Server SSE 的 relay；不執行背景迴圈。Workflow
-  只寫入 intent 與命令，不連 Temporal。
+  只寫入 intent 與命令，不連 Temporal。唯一在 request 結束後繼續的工作是 Boot ISO mount：它需要 request 帶入、不得儲存的
+  BMC 帳密，所以不能是 Workflow；時間有上限，process 停止時記為 `interrupted`，不續跑。
 - `worker` — desired-state controller（含派發 Workflow 的 `workflow-dispatch`）、觀察外部系統的 periodic pass
-  （reconcile、inventory sweep、membership sync、Redfish capability probe）、Temporal driver workflow，以及 provider
+  （reconcile、inventory sweep、membership sync、Redfish capability probe、Boot ISO mount 的對應）、Temporal driver workflow，以及 provider
   與 internal Runner 的 activities。
 - `ansible-executor` — `swallow-ansible` task queue 的 Temporal worker：執行 idempotent Ansible attempt、保存
   artifacts、發布 events，並依 retention 刪除自己寫入的 artifacts 與 events。
