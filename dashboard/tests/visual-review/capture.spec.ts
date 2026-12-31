@@ -5,6 +5,7 @@ import type {
   OperationTaskDiagnostic,
   OperationTimelineEvent,
 } from '@/domain/operation/types'
+import type { BootISOMount } from '@/domain/provisioning/types'
 import type { SoftwareAssignment } from '@/domain/software/types'
 import { CONTROLLER_WORKFLOW_ID, expectPlatformInstallStarted, installApiFixtures } from '../e2e/fixtures'
 
@@ -1361,6 +1362,87 @@ test.describe('Slurm hardware counters visual review', () => {
     await expect(page.getByRole('alertdialog', { name: 'Turn on GPU hardware counters' })).toBeVisible()
     await prepareCapture(page, appearance)
     await capture(page, testInfo, 'slurm-hardware-counters-on-dialog', false)
+  })
+})
+
+/**
+ * Captures the external-DHCP step of Add servers (decision 047): the form for several BMCs with the
+ * restart agreed, then one row per outcome — refused, settling, booting, failed, and enrolled — over
+ * the new Server's line, and the folded commands. The dialog scrolls, so the rows are captured again
+ * on their own. The Server Summary then shows Boot Media that the enrollment enabled.
+ */
+test.describe('Add servers Boot ISO visual review', () => {
+  test('add-servers-boot-iso', async ({ page }, testInfo) => {
+    const appearance = testInfo.project.name.endsWith('-dark') ? 'dark' : 'light'
+    const mobile = testInfo.project.name.startsWith('mobile-')
+    const mounts: BootISOMount[] = []
+    const withheldServerIds = new Set(['srv-1'])
+    await installApiFixtures(page, {
+      withheldServerIds, bootISOMounts: mounts,
+      bootISOMountErrors: { '10.0.0.500': { status: 400, code: 'validation_error', message: 'invalid boot ISO mount: the BMC address must be a host, host:port, or https://host[:port]' } },
+      bootMediaSetting: {
+        enabled: true, isoId: 'iso-taipei', updatedAt: '2026-08-27T02:00:00Z', lastAppliedAt: '2026-08-27T02:00:00Z',
+        lastAppliedBy: 'enrollment', bootOverride: 'Once', lastErrorAt: null,
+      },
+    })
+    await setAppearance(page, appearance)
+    await page.goto('/servers?site=site-a')
+    await page.getByRole('button', { name: 'Add servers' }).first().click()
+    const dialog = page.getByRole('dialog', { name: 'Add servers' })
+    await dialog.getByRole('button', { name: /No, boot it from PXE/ }).click()
+    await dialog.getByRole('button', { name: /External DHCP/ }).click()
+    await dialog.getByRole('textbox', { name: /^BMC addresses/ }).fill('10.0.0.50\n10.0.0.51\ngpu-rack-07-node-12-bmc.oob.taipei.lab.example:8443\n10.0.0.53\n10.0.0.500')
+    await dialog.getByRole('textbox', { name: /^BMC user/ }).fill('admin')
+    await dialog.getByLabel(/^BMC password/).fill('bmc-secret')
+    await dialog.getByText('Restart servers that are already on').click()
+    await prepareCapture(page, appearance)
+    if (mobile) await expectNoHorizontalOverflow(page)
+    await capture(page, testInfo, 'add-servers-boot-iso-form', false)
+
+    await dialog.getByRole('button', { name: 'Mount and boot 5 servers' }).click()
+    await expect(dialog.getByRole('group', { name: '10.0.0.500' })).toContainText('Not started')
+    const change = (address: string, next: Partial<BootISOMount>) => {
+      const mount = mounts.find((item) => item.bmcAddress === address)
+      if (!mount) throw new Error(`no mount on ${address}`)
+      Object.assign(mount, next)
+    }
+    const applied = '2026-08-27T03:03:00Z'
+    change('10.0.0.50', { phase: 'settling', startedAt: '2026-08-27T03:02:50Z', phaseStartedAt: '2026-08-27T03:04:00Z', phaseEndsAt: '2026-08-27T03:07:00Z' })
+    change('10.0.0.51', { status: 'succeeded', phase: 'restarting', appliedAt: applied, finishedAt: applied })
+    change('gpu-rack-07-node-12-bmc.oob.taipei.lab.example:8443', {
+      status: 'failed', finishedAt: applied,
+      error: { code: 'boot_media_unsupported', message: 'The BMC at gpu-rack-07-node-12-bmc.oob.taipei.lab.example:8443 cannot boot the machine from a Boot ISO. The host System offers no virtual CD.' },
+    })
+    change('10.0.0.53', { status: 'succeeded', phase: 'restarting', appliedAt: applied, finishedAt: applied, serverId: 'srv-1' })
+    withheldServerIds.clear()
+    await page.evaluate(() => {
+      const sources = (window as typeof window & { __serverEventSources?: Array<{ emitMessage: (data: string) => void }> }).__serverEventSources
+      sources?.at(-1)?.emitMessage(JSON.stringify({ type: 'removed', id: 'srv-none' }))
+    })
+    const settled = async () => {
+      await expect(dialog.getByRole('group', { name: '10.0.0.53' })).toContainText('gpu-node-01')
+      await expect(dialog.getByRole('group', { name: '10.0.0.50', exact: true })).toContainText('left')
+      await expect(dialog.getByText('Boot Media enabled')).toBeVisible()
+    }
+    await prepareCapture(page, appearance, settled)
+    await dialog.getByRole('group', { name: 'Machines' }).scrollIntoViewIfNeeded()
+    await dialog.getByText('Boot Media enabled').scrollIntoViewIfNeeded()
+    if (mobile) await expectNoHorizontalOverflow(page)
+    await capture(page, testInfo, 'add-servers-boot-iso-progress', false)
+    await dialog.getByRole('group', { name: 'Machines' }).screenshot({
+      path: testInfo.outputPath(`add-servers-boot-iso-machines-${testInfo.project.name}.png`), animations: 'disabled', caret: 'hide',
+    })
+    await dialog.getByRole('button', { name: 'Swallow cannot reach the BMC?' }).click()
+    await dialog.getByLabel('Redfish commands', { exact: true }).scrollIntoViewIfNeeded()
+    if (mobile) await expectNoHorizontalOverflow(page)
+    await capture(page, testInfo, 'add-servers-boot-iso-commands', false)
+
+    await page.goto('/servers/srv-1/summary?site=site-a')
+    const bootMedia = page.getByRole('region', { name: 'Boot media' })
+    await expect(bootMedia).toContainText('during enrollment')
+    await bootMedia.screenshot({
+      path: testInfo.outputPath(`server-boot-media-enrollment-${testInfo.project.name}.png`), animations: 'disabled', caret: 'hide',
+    })
   })
 })
 

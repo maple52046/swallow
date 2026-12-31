@@ -58,6 +58,9 @@ type platformWorkflowStepExecutor struct {
 	// bootISOs resolves a Server's chosen Boot ISO for the inspect-hardware ensure-boot-media
 	// Task, which reads Boot Media when it runs rather than from a frozen URL (decision 053).
 	bootISOs serverdomain.BootISOResolver
+	// bootISOMounts recognizes, before that Task reads Boot Media, a Server that a Boot ISO mount
+	// booted. Nil fails the inspection's Task as unavailable instead of skipping the check.
+	bootISOMounts bootISOMountRecognizer
 	// validations reads a gate run's results for the complete-validation Task (decision 081). Nil
 	// fails a gate's complete-validation, retryably.
 	validations *validationapp.Recorder

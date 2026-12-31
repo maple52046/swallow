@@ -145,6 +145,9 @@ const (
 	BootMediaAppliedByPreflight BootMediaApplier = "preflight"
 	// BootMediaAppliedByEnsure is the ensure-boot-media Task of an OS Deployment.
 	BootMediaAppliedByEnsure BootMediaApplier = "ensure"
+	// BootMediaAppliedByEnrollment is the Boot ISO mount that booted the machine before it was a
+	// Server; the setting was enabled when swallow recognized the Server.
+	BootMediaAppliedByEnrollment BootMediaApplier = "enrollment"
 )
 
 // BootMediaSetting is a Server's Boot Media setting (decision 047): the user's
@@ -172,8 +175,9 @@ type BootMediaSetting struct {
 	LastErrorAt *time.Time
 }
 
-// BootMediaPhase is one step of an enable preflight, in the order they run. The values are the
-// published `apply.phase` of the Boot Media API. Steps that are not needed are skipped.
+// BootMediaPhase is one step of an enable preflight or a Boot ISO mount, in the order they run. The
+// values are the published `apply.phase` of the Boot Media API and `phase` of the Boot ISO mount
+// API. Steps that are not needed are skipped.
 type BootMediaPhase string
 
 const (
@@ -190,6 +194,9 @@ const (
 	BootMediaPhaseDirecting BootMediaPhase = "directing"
 	// BootMediaPhaseVerifying reads the mount and the boot direction back.
 	BootMediaPhaseVerifying BootMediaPhase = "verifying"
+	// BootMediaPhaseRestarting powers the machine on, or restarts it, and checks that the BMC kept
+	// the ISO. Only a Boot ISO mount has it: a preflight never boots the Server.
+	BootMediaPhaseRestarting BootMediaPhase = "restarting"
 )
 
 // BootMediaApplyStaleAfter is how old a recorded apply may be before it is taken as abandoned
@@ -264,6 +271,21 @@ type BMCEndpoint struct {
 	HostUUID   string
 }
 
+// OnBMC reports whether the Server's BMC, as last probed, is the one at address.
+func (s *Server) OnBMC(address string) bool {
+	probed := s.Redfish
+	return probed != nil && SameBMC(probed.ServiceRoot, address)
+}
+
+// BMCHost is the machine behind a BMC, as the BMC reports it for one request.
+type BMCHost struct {
+	// UUID is the hardware UUID verbatim, "" when the BMC reports none.
+	UUID string
+	// PoweredOff is true only when the BMC says the host is off. A host that is on, changing state,
+	// or in a state the BMC does not report is not known to be off.
+	PoweredOff bool
+}
+
 // BootMediaEndpointSource reads a Server's Boot Media method and endpoint from its provisioner's
 // Power Configuration (decisions 047, 054, and 055): a bmc-family driver gives redfish with the
 // BMC's endpoint, and a virsh driver gives libvirt with the Hypervisor its address names.
@@ -282,9 +304,24 @@ type BootMediaEndpointSource interface {
 // trusting stored paths, retries a busy BMC (HTTP 503, connection resets) until ctx is done, and
 // never puts the password into an error. ISO URLs passed in are Boot ISO URLs (decision 047).
 type RedfishController interface {
+	BMCBootController
 	// Probe classifies the BMC. It reports unreachable or unsupported BMCs in the result rather
 	// than as an error; it returns an error only when ctx ended before an answer.
 	Probe(ctx context.Context, endpoint BMCEndpoint) (RedfishCapability, error)
+	// ClearBootMedia ejects isoURL from every virtual CD holding it and disables a boot override
+	// that targets the virtual CD. A BMC that already has neither is satisfied.
+	ClearBootMedia(ctx context.Context, endpoint BMCEndpoint, isoURL string) error
+}
+
+// BMCBootController boots the machine behind one BMC from an ISO, whatever protocol the BMC speaks.
+// It is all a Boot ISO mount needs, which has no Server whose capability could be stored. The rules
+// of RedfishController for discovery, a busy BMC, and the password apply to it. A failure wraps
+// exactly one of ErrBMCUnreachable, ErrBootMediaUnsupported, and ErrBootMediaRejected.
+type BMCBootController interface {
+	// ReadHost reports which machine the BMC belongs to and whether it is off, without changing
+	// anything. It fails with ErrBootMediaUnsupported when the BMC could not boot that machine from
+	// an ISO, so a caller learns it before the first change.
+	ReadHost(ctx context.Context, endpoint BMCEndpoint) (BMCHost, error)
 	// ReadBootMedia reports the live state for isoURL without changing anything.
 	ReadBootMedia(ctx context.Context, endpoint BMCEndpoint, isoURL string) (BootMediaState, error)
 	// ApplyBootMedia makes the next boots start from isoURL: it enables the BMC's remote media
@@ -292,26 +329,28 @@ type RedfishController interface {
 	// sets a boot override to that CD — Continuous when allowed, else Once — then reads the result
 	// back. It is idempotent. It returns the override mode applied and the verified state.
 	ApplyBootMedia(ctx context.Context, endpoint BMCEndpoint, isoURL string) (string, BootMediaState, error)
-	// ClearBootMedia ejects isoURL from every virtual CD holding it and disables a boot override
-	// that targets the virtual CD. A BMC that already has neither is satisfied.
-	ClearBootMedia(ctx context.Context, endpoint BMCEndpoint, isoURL string) error
 	// MountBootMedia mounts isoURL on the virtual CD at once, for a host that is already booting:
 	// without the settle ApplyBootMedia gives a mount that a power-on follows, and without
 	// changing the boot direction. A mounted ISO is left alone. It returns the state read back.
 	MountBootMedia(ctx context.Context, endpoint BMCEndpoint, isoURL string) (BootMediaState, error)
 	// ResetHost restarts the host through Redfish (ForceRestart, or On when it is off). It is used
-	// only to recover a deployment boot that missed the ISO.
+	// only to recover a deployment boot that missed the ISO, and to boot a machine that is not a
+	// Server yet from a Boot ISO.
 	ResetHost(ctx context.Context, endpoint BMCEndpoint) error
 }
 
 // BootMediaStore persists the swallow-owned Boot Media fields of a Server. It is separate from
 // ServerRepository so the many repository fakes need not implement it; the production Mongo
 // repository implements both on the same document. Every method touches only its own field and
-// returns ErrServerNotFound for an unknown id.
+// returns ErrServerNotFound for an unknown id, except SetBootMediaIfUnset, which reports false.
 type BootMediaStore interface {
 	// SetBootMedia, SetRedfishCapability, and SetLibvirtCapability replace their field; nil clears
 	// it.
 	SetBootMedia(ctx context.Context, id string, setting *BootMediaSetting) error
+	// SetBootMediaIfUnset writes the setting only on a Server that never had one, and reports
+	// whether it did. The check and the write are one conditional update, so it cannot override a
+	// choice a user makes at the same time.
+	SetBootMediaIfUnset(ctx context.Context, id string, setting *BootMediaSetting) (bool, error)
 	SetRedfishCapability(ctx context.Context, id string, capability *RedfishCapability) error
 	SetLibvirtCapability(ctx context.Context, id string, capability *LibvirtCapability) error
 	// BeginBootMediaApply records apply atomically unless one started at or after staleBefore is
@@ -384,9 +423,9 @@ var (
 	// ErrBMCUnreachable means the BMC's Redfish service could not be reached, stayed busy, or
 	// rejected the account (401).
 	ErrBMCUnreachable = errors.New("the BMC's Redfish service is unreachable")
-	// ErrRedfishUnsupported means the BMC lacks a Redfish function Boot Media needs, or refuses it
+	// ErrBootMediaUnsupported means the BMC lacks a Redfish function Boot Media needs, or refuses it
 	// to the account (403, for example a function its license does not cover).
-	ErrRedfishUnsupported = errors.New("the BMC does not support redfish boot media")
+	ErrBootMediaUnsupported = errors.New("the BMC does not support boot media")
 	// ErrBootMediaRejected means the BMC refused to mount the ISO or set the boot override.
 	ErrBootMediaRejected = errors.New("the BMC refused the boot media")
 	// ErrBootMediaApplying means an enable preflight is already running on the Server.
@@ -429,7 +468,7 @@ func (e *BootMediaError) Error() string {
 		return fmt.Sprintf("The provisioner did not reveal the BMC connection of Server %q; its integration account must be a provisioner administrator.", e.Server)
 	case errors.Is(e.Err, ErrBMCUnreachable):
 		return fmt.Sprintf("The BMC of Server %q could not be reached over Redfish.%s", e.Server, detail)
-	case errors.Is(e.Err, ErrRedfishUnsupported):
+	case errors.Is(e.Err, ErrBootMediaUnsupported):
 		return fmt.Sprintf("The BMC of Server %q does not support Redfish Boot Media.%s", e.Server, detail)
 	case errors.Is(e.Err, ErrBootMediaRejected):
 		return fmt.Sprintf("The BMC of Server %q refused the Boot Media.%s", e.Server, detail)

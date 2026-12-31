@@ -470,6 +470,69 @@ export function bootISONeedsRebuild(iso: Pick<BootISO, "uefiChainUrl">): boolean
 }
 
 /**
+ * One request to mount a Boot ISO on the BMC of a machine that is not a Server yet and boot it
+ * (contract boot-isos.md, Mounts). `username` and `password` are the BMC's own account: the API keeps
+ * them in memory for this mount only, and the console must not store them either.
+ */
+export interface MountBootISOInput {
+  /** A host, `host:port`, or `https://host[:port]`; the API validates it. */
+  bmcAddress: string;
+  username: string;
+  password: string;
+  /** Agrees to restart a machine that is not off; otherwise such a mount fails with `host_running`. */
+  restartRunning: boolean;
+}
+
+/**
+ * Why a mount failed (contract `error.code`). `host_running` and `server_exists` are decided before
+ * anything changes on the BMC; `interrupted` means the API service stopped, and mounting again is safe.
+ */
+export type BootISOMountErrorCode =
+  | "bmc_unreachable"
+  | "boot_media_unsupported"
+  | "boot_media_rejected"
+  | "host_running"
+  | "server_exists"
+  | "interrupted"
+  | "internal_error";
+
+/**
+ * A step of a mount, in the order they run (contract `phase`). A finished mount keeps the last one it
+ * reached.
+ */
+export type BootISOMountPhase =
+  | "probing"
+  | "mounting"
+  | "settling"
+  | "directing"
+  | "verifying"
+  | "restarting";
+
+/**
+ * One mount of a Boot ISO on a BMC, kept by the API for 24 hours. `succeeded` means the ISO is mounted
+ * and the BMC accepted the power-on, not that the machine has enrolled; `serverId` says that, once
+ * swallow recognizes the Server the machine became and enables its Boot Media with this ISO.
+ */
+export interface BootISOMount {
+  id: string;
+  isoId: string;
+  /** The BMC as the API normalized it, `host` or `host:port`. */
+  bmcAddress: string;
+  status: "running" | "succeeded" | "failed";
+  phase: BootISOMountPhase;
+  phaseStartedAt: string;
+  /** Set only while `settling`, the one step with a known end. */
+  phaseEndsAt: string | null;
+  error: { code: BootISOMountErrorCode; message: string } | null;
+  startedAt: string;
+  /** When the BMC confirmed the ISO; from then on the machine boots it, even if the mount failed later. */
+  appliedAt: string | null;
+  finishedAt: string | null;
+  requestedBy?: string;
+  serverId: string | null;
+}
+
+/**
  * Whether this installation can build Boot ISOs. `reason` (present when `available` is false) is
  * the API's user-facing explanation — a missing Boot Media base URL, an unwritable directory,
  * or iPXE assets or packaging tools missing from the image — shown verbatim.

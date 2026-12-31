@@ -23,7 +23,8 @@ Bring machines into a provisioner's inventory and inspect them to a usable state
 A Server still comes into being only through reconciliation; nothing here creates one.
 
 - **Network boot**: the user power-cycles the machine into the provisioner's enrollment
-  (PXE, or Boot Media on a network the provisioner does not serve). swallow then inspects it
+  (PXE, or a Boot ISO on a network the provisioner does not serve, which swallow can mount and boot
+  through the machine's BMC: [boot-isos.md](boot-isos.md#mounts)). swallow then inspects it
   with an `inspect-hardware` Workflow.
 - **Existing OS**: one command on a host that keeps its OS downloads a script and the swallow
   CLI from the installation and registers the host with the provisioner. This contract hands
@@ -118,7 +119,10 @@ within two readings; one that is still on settles once it is powered off (`POST
 /servers/{id}/power-off`).
 
 `ensure-boot-media` here reads the Server's Boot Media when it runs (it carries no frozen ISO
-URL). Disabled Boot Media succeeds without touching the BMC. Enabled Boot Media whose Boot ISO
+URL). Before that it recognizes a Server that swallow booted from a Boot ISO and enables its Boot Media
+([boot-isos.md](boot-isos.md#recognizing-the-server)); when that needs the BMC address and the
+provisioner cannot be reached, it fails retryably with `boot_media_ensure_failed`. Disabled Boot Media
+succeeds without touching the BMC. Enabled Boot Media whose Boot ISO
 is not served fails retryably with `boot_media_not_configured`; a BMC failure fails retryably
 with `boot_media_ensure_failed`.
 

@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Box, Button, Field, HStack, Input, InputGroup, Link, SimpleGrid, Stack, Tabs, Text } from '@chakra-ui/react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Box, Button, Field, HStack, Link, Stack, Text } from '@chakra-ui/react'
 import { ChevronRight, Disc3, HardDrive, MonitorCog, Network, Router, TriangleAlert } from 'lucide-react'
 import { Link as RouterLink } from 'react-router-dom'
 import { useApp } from '@/di/AppProvider'
-import type { BootISO, HostEnrollmentBundle } from '@/domain/provisioning/types'
+import type { HostEnrollmentBundle } from '@/domain/provisioning/types'
 import { serverDisplayName, type Server } from '@/domain/server/types'
 import { autoInspectEnabled, type Integration } from '@/domain/site/types'
 import { DeploymentBadge } from '@/presentation/components/AxisBadge'
@@ -18,7 +18,7 @@ import { Modal } from '@/presentation/components/ui/modal'
 import { Select } from '@/presentation/components/ui/select'
 import { useExperimentalFeature } from '@/presentation/contexts/ExperimentalFeaturesContext'
 import { useSiteScope } from '@/presentation/contexts/SiteScopeContext'
-import { redfishBootISOCommands } from './bootISORedfish'
+import { BootISOAction } from './BootISOAction'
 import { VirtualMachineEnrollmentAction } from './VirtualMachineEnrollmentAction'
 
 /**
@@ -51,7 +51,8 @@ interface AddServersDialogProps {
  *
  * It asks one question per step and shows only the next action: keep the OS, or PXE boot; for
  * PXE, whether the provisioner's DHCP or an external DHCP serves the network (external DHCP PXE
- * boots through the iPXE Boot ISO, mounted from the BMC console or with Redfish). While the
+ * boots through the iPXE Boot ISO, which swallow mounts through the BMCs the user names, or the user
+ * from the BMC console). While the
  * experimental `virtualMachines` switch is on, a third answer enrolls libvirt virtual machines by
  * name from a hypervisor (decision 055). Each path ends on a waiting panel that lists Servers
  * appearing in the live working set since the guide opened, with their state, so the user sees
@@ -59,8 +60,9 @@ interface AddServersDialogProps {
  * user's call; the guide only says how it must boot. Servers are never created here; they come
  * from reconciliation.
  *
- * The existing-OS command embeds the provisioner's credential. It is read only on that step,
- * kept only in component state, and dropped on close.
+ * The existing-OS command embeds the provisioner's credential, and the Boot ISO step takes a BMC
+ * account. Each lives only in the state of its own step and is dropped when the step or the dialog
+ * closes. Mounts go on in the API after that, and the step shows the running ones when it opens again.
  */
 export function AddServersDialog({ provisioners, servers, onClose }: AddServersDialogProps) {
   const [step, setStep] = useState<GuideStep>('keep-os')
@@ -71,6 +73,12 @@ export function AddServersDialog({ provisioners, servers, onClose }: AddServersD
     () => servers.filter((server) => !knownIds.has(server.id) && !server.status.absent),
     [knownIds, servers],
   )
+  // The Servers swallow recognized from a Boot ISO mount, whose Boot Media is therefore already on.
+  // Kept here because the Boot ISO step forgets its mounts when the user goes back or picks another ISO.
+  const [recognized, setRecognized] = useState<ReadonlySet<string>>(() => new Set<string>())
+  const addRecognized = useCallback((serverIds: readonly string[]) => {
+    setRecognized((current) => (serverIds.every((id) => current.has(id)) ? current : new Set([...current, ...serverIds])))
+  }, [])
   const previous = PREVIOUS_STEP[step]
   return (
     <Modal
@@ -116,8 +124,8 @@ export function AddServersDialog({ provisioners, servers, onClose }: AddServersD
       )}
       {step === 'boot-iso' && (
         <Stack gap="4">
-          <BootISOAction provisioners={provisioners} />
-          <Waiting servers={appeared} provisioners={provisioners} inspects enableBootMedia />
+          <BootISOAction provisioners={provisioners} servers={servers} onServersRecognized={addRecognized} />
+          <Waiting servers={appeared} provisioners={provisioners} inspects bootMedia={{ enabledIds: recognized }} />
         </Stack>
       )}
       {step === 'existing-os' && (
@@ -167,121 +175,6 @@ function Choice({ icon, title, hint, onSelect }: { icon: ReactNode; title: strin
 /** The one thing the user does on an action step. */
 function Action({ children }: { children: ReactNode }) {
   return <Text fontWeight="medium">{children}</Text>
-}
-
-/**
- * The external-DHCP step: pick (or build) the provisioner's Boot ISO, then mount it on the
- * server's BMC — from the BMC web console, or with the Redfish commands shown for the BMC address
- * and user the user types (curl prompts for the password; it is never entered here). Boot
- * ISOs are read for the current Site when the step opens; a failed read is shown inline.
- */
-function BootISOAction({ provisioners }: { provisioners: readonly Integration[] }) {
-  const { provisioning } = useApp()
-  const { siteId, scopedHref } = useSiteScope()
-  const [isos, setIsos] = useState<{ status: 'loading' } | ({ status: 'error' } & DisplayedFailure) | { status: 'ready'; items: BootISO[] }>({ status: 'loading' })
-  const [isoId, setIsoId] = useState('')
-  const [bmc, setBmc] = useState({ address: '', user: '' })
-
-  // Reads the Site's Boot ISOs once per Site; a late answer for a closed dialog is discarded.
-  useEffect(() => {
-    let cancelled = false
-    const ids = new Set(provisioners.map((integration) => integration.id))
-    provisioning
-      .listBootISOs({ siteId })
-      .then((catalog) => {
-        if (cancelled) return
-        const items = catalog.items.filter((iso) => ids.has(iso.integrationId) && iso.url)
-        setIsos({ status: 'ready', items })
-        setIsoId((current) => current || items[0]?.id || '')
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) setIsos({ status: 'error', ...failureOf(error, 'Boot ISOs could not be read.') })
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [provisioning, provisioners, siteId])
-
-  if (isos.status === 'loading') return <Text color="fg.muted">Loading Boot ISOs…</Text>
-  if (isos.status === 'error') {
-    return (
-      <Alert status="error" title="Boot ISOs could not be read">
-        <FailureMessage failure={isos} />
-      </Alert>
-    )
-  }
-  if (isos.items.length === 0) {
-    return (
-      <Stack gap="2" alignItems="flex-start">
-        <Action>Build a Boot ISO for the provisioner first.</Action>
-        <Button asChild colorPalette="brand" size="sm">
-          <RouterLink to={scopedHref('/infrastructure/boot-isos')}>Build Boot ISO</RouterLink>
-        </Button>
-      </Stack>
-    )
-  }
-  const iso = isos.items.find((item) => item.id === isoId) ?? isos.items[0]
-  const owner = (id: string) => provisioners.find((integration) => integration.id === id)?.name ?? id
-  const commands = redfishBootISOCommands({ bmcAddress: bmc.address, bmcUser: bmc.user, isoUrl: iso.url })
-  return (
-    <Stack gap="3">
-      <Action>Mount the Boot ISO on the server&apos;s BMC as virtual media, then boot from it.</Action>
-      {isos.items.length > 1 && (
-        <Select
-          id="add-servers-boot-iso"
-          aria-label="Boot ISO"
-          value={iso.id}
-          onChange={setIsoId}
-          options={isos.items.map((item) => ({ value: item.id, label: `${item.name} (${owner(item.integrationId)})` }))}
-        />
-      )}
-      <InputGroup endElement={<CopyButton value={iso.url} label="Copy Boot ISO URL" />} endElementProps={{ pe: '1' }}>
-        <Input aria-label="Boot ISO URL" value={iso.url} readOnly className="sw-mono" fontSize="sm" spellCheck={false} />
-      </InputGroup>
-      <Tabs.Root defaultValue="console" size="sm" variant="line" aria-label="How to mount the Boot ISO">
-        <Tabs.List>
-          <Tabs.Trigger value="console">BMC console</Tabs.Trigger>
-          <Tabs.Trigger value="redfish">Redfish</Tabs.Trigger>
-        </Tabs.List>
-        <Tabs.Content value="console">
-          <Text fontSize="sm" color="fg.muted">
-            Virtual Media → mount the URL as a CD → boot once from the virtual CD.
-          </Text>
-        </Tabs.Content>
-        <Tabs.Content value="redfish">
-          <Stack gap="2">
-            <SimpleGrid columns={2} gap="2">
-              <Input
-                aria-label="BMC address"
-                placeholder="BMC address"
-                size="sm"
-                value={bmc.address}
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(event) => setBmc((current) => ({ ...current, address: event.target.value }))}
-              />
-              <Input
-                aria-label="BMC user"
-                placeholder="admin"
-                size="sm"
-                value={bmc.user}
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(event) => setBmc((current) => ({ ...current, user: event.target.value }))}
-              />
-            </SimpleGrid>
-            <HStack justify="space-between">
-              <Text fontSize="sm" color="fg.muted">
-                Run from a machine that reaches the BMC.
-              </Text>
-              <CopyButton value={commands} label="Copy Redfish commands" />
-            </HStack>
-            <CodeBlock code={commands} language="bash" aria-label="Redfish commands" />
-          </Stack>
-        </Tabs.Content>
-      </Tabs.Root>
-    </Stack>
-  )
 }
 
 /** The enrollment bundle read for one provisioner. */
@@ -399,8 +292,11 @@ interface WaitingProps {
   provisioners: readonly Integration[]
   /** The path ends in automatic inspection, so Servers are expected to go New → Ready. */
   inspects?: boolean
-  /** Offer Enable Boot Media for each Server, for the Boot ISO path. */
-  enableBootMedia?: boolean
+  /**
+   * For the Boot ISO path: say that Boot Media is on for the Servers swallow recognized, and offer to
+   * enable it for the others, which it cannot tell were booted from the ISO.
+   */
+  bootMedia?: { enabledIds: ReadonlySet<string> }
 }
 
 /**
@@ -409,7 +305,7 @@ interface WaitingProps {
  * When the path relies on automatic inspection and a provisioner has it off, one line says to run
  * Inspect hardware instead.
  */
-function Waiting({ servers, provisioners, inspects = false, enableBootMedia = false }: WaitingProps) {
+function Waiting({ servers, provisioners, inspects = false, bootMedia }: WaitingProps) {
   const { scopedHref } = useSiteScope()
   const manual = inspects ? provisioners.filter((integration) => !autoInspectEnabled(integration)) : []
   return (
@@ -428,15 +324,22 @@ function Waiting({ servers, provisioners, inspects = false, enableBootMedia = fa
               </Link>
               <HStack gap="3">
                 <DeploymentBadge axis={server.status.deployment} provider={server.status.provisioning} />
-                {enableBootMedia && (
+                {bootMedia && (bootMedia.enabledIds.has(server.id) ? (
+                  <Text fontSize="sm" color="fg.muted">Boot Media enabled</Text>
+                ) : (
                   <Link asChild colorPalette="brand" fontSize="sm">
                     <RouterLink to={scopedHref(`/servers/${server.id}/summary`)}>Enable Boot Media</RouterLink>
                   </Link>
-                )}
+                ))}
               </HStack>
             </HStack>
           ))}
         </Stack>
+      )}
+      {bootMedia && servers.some((server) => !bootMedia.enabledIds.has(server.id)) && (
+        <Text fontSize="sm" color="fg.muted" mt="2">
+          Inspection restarts the server. Enable Boot Media first, so that it boots from the ISO again.
+        </Text>
       )}
       {manual.length > 0 && (
         <Text fontSize="sm" color="fg.muted" mt="2">

@@ -187,7 +187,7 @@ func TestClassifyKeepsOperationAndPermanence(t *testing.T) {
 		{"rejected account", &statusError{Method: "GET", Path: "/redfish/v1/Systems", Status: http.StatusUnauthorized},
 			serverdomain.ErrBMCUnreachable, "GET /redfish/v1/Systems", true},
 		{"refused request", &statusError{Method: "GET", Path: "/redfish/v1/Systems/1/Bios", Status: http.StatusForbidden, Message: "Not licensed"},
-			serverdomain.ErrRedfishUnsupported, "GET /redfish/v1/Systems/1/Bios", true},
+			serverdomain.ErrBootMediaUnsupported, "GET /redfish/v1/Systems/1/Bios", true},
 		{"server error", &statusError{Method: "PATCH", Path: "/redfish/v1/Systems/1", Status: http.StatusInternalServerError},
 			serverdomain.ErrBootMediaRejected, "PATCH /redfish/v1/Systems/1", false},
 		{"busy until ctx ended", &unreachableError{cause: context.DeadlineExceeded, operation: "GET /redfish/v1/"},

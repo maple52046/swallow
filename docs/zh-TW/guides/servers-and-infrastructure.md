@@ -14,7 +14,7 @@ Machine 進入 provisioner 的 inventory 後就會成為 Server。**Servers → 
 | 回答 | 要做的事 | 結果 |
 | --- | --- | --- |
 | 從 PXE 開機，provisioner DHCP | 讓 server 從 PXE 開機（重開機或開機由你決定）。 | 先是 **New**，自動檢視後變成 **Ready**。 |
-| 從 PXE 開機，external DHCP | PXE 經由 iPXE Boot ISO：在 BMC console 掛上畫面上的 Boot ISO URL（Virtual Media，從虛擬光碟開機一次），或執行產生的 Redfish 指令；Server 出現後啟用它的 [Boot Media](os-provisioning.md#沒有-provisioner-dhcp-的網路boot-media)。 | 同上。 |
+| 從 PXE 開機，external DHCP | PXE 經由 iPXE Boot ISO：把 server 的 BMC 位址與帳密交給 swallow，由它[掛載 ISO 並開機](#透過-redfish-從-boot-iso-開機)；或自己在 BMC console 掛上畫面上的 Boot ISO URL（Virtual Media，從虛擬光碟開機一次）。 | 同上。 |
 | 保留 OS | 在該主機執行畫面上的指令。 | **Deployed**，OS 不變、不重開機。 |
 
 不需要在 MAAS 按 *Commission*：swallow 會等 enlistment 結束並關機後自行檢視（見
@@ -26,9 +26,35 @@ iPXE 開機媒體開機），enlistment 無法替它設定 power driver，MAAS �
 檢視會停下並提示 **Set power configuration**。替它設定 `virsh` 的
 [Power configuration](#power-configuration) 後再 retry。
 
-Redfish 分頁填入 BMC 位址與帳號後，會產生 `curl` 指令：插入 virtual media、設定下次
-從它開機一次，並開機；`curl` 會詢問 BMC 密碼。指令假設 system 為 `1`、virtual media
-為 `CD1`，並附上列出實際 ID 的方式。
+### 透過 Redfish 從 Boot ISO 開機
+
+在 **Redfish** 分頁一行輸入一個 BMC 位址（最多 32 個），以及它們共用的 BMC 帳密，再按
+**Mount and boot**。swallow 會逐台檢查 BMC、掛載 Boot ISO、把開機導向它，然後開機。
+通常約需五分鐘，其中大部分是掛載後刻意等待的三分鐘。每個 BMC 各有一列，顯示目前的
+步驟與結果，失敗時可以按 **Retry**；一台失敗不影響其他台。
+
+- swallow 只在這次掛載使用這組帳密，不會儲存。關閉 dialog 後要重新輸入。
+- 已經開機的 server 不會被更動，並會回報。要重開它，請勾選 **Restart servers that are
+  already on**；上面執行中的一切會直接中斷，不會正常關機。
+- BMC 屬於既有的 Server 時會被拒絕，請改用該 Server 的
+  [Boot Media](os-provisioning.md#沒有-provisioner-dhcp-的網路boot-media)。
+- 關閉 dialog 不會停止掛載，再次開啟這一步就能繼續追蹤。重啟 swallow 的 API 服務則會
+  中斷它，重新送出即可。
+- swallow 必須能以 HTTPS 連到 BMC，BMC 也必須能連到 Boot ISO URL。
+
+Server 納管後，swallow 會認出它、在該列附上連結，並以同一個 Boot ISO 啟用它的 Boot
+Media，所以接下來的硬體檢視與每次 OS deployment 都會再從這個 ISO 開機。你可以隨時在該
+Server 停用它。之後 swallow 使用 MAAS 持有的 BMC 帳號；如果那個帳號不能使用 Redfish，
+檢視會停下並要求處理。
+
+從 BMC console 自行開機的 server，swallow 認不出來：請在檢視重開它之前，按它旁邊的
+**Enable Boot Media**。
+
+swallow 連不到 BMC 時，**Swallow cannot reach the BMC?** 會顯示 `curl` 指令：插入 virtual
+media、設定下次從它開機一次，並開機；`curl` 會詢問 BMC 密碼。指令假設 system 為 `1`、
+virtual media 為 `CD1`，並附上列出實際 ID 的方式。
+
+### 保留 OS
 
 保留 OS 的指令不需要事先安裝任何東西：
 

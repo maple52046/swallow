@@ -184,11 +184,22 @@ func RunAPI(cfg config.APIConfig) error {
 		serverErr <- fiberApp.Listen(cfg.Addr)
 	}()
 
+	// Running Boot ISO mounts end with the process and record that they were interrupted, before the
+	// store is disconnected and before the drain below, which an open event stream can use up.
+	closeMounts := func() {
+		closeCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+		if err := process.bootISOMounts.Close(closeCtx); err != nil {
+			slog.Warn("boot ISO mounts did not stop in time", "error", err)
+		}
+	}
 	select {
 	case err := <-serverErr:
+		closeMounts()
 		return err
 	case <-ctx.Done():
 		slog.Info("shutdown requested; draining in-flight requests")
+		closeMounts()
 		if err := fiberApp.ShutdownWithTimeout(shutdownTimeout); err != nil && !errors.Is(err, context.DeadlineExceeded) {
 			return fmt.Errorf("shutdown: %w", err)
 		}
@@ -202,6 +213,8 @@ func RunAPI(cfg config.APIConfig) error {
 type apiProcess struct {
 	app   *fiber.App
 	relay *serverapp.ServerEventRelay
+	// bootISOMounts owns the goroutines of the running Boot ISO mounts; whoever serves app closes it.
+	bootISOMounts *serverapp.BootISOMountUseCase
 }
 
 // assembleAPI builds the API role over db: every repository, use case, and handler, and the routes
@@ -511,10 +524,18 @@ func assembleAPI(ctx context.Context, cfg config.APIConfig, modules composedModu
 	)
 	bootISOFiles := genfsimg.NewGenfsimgBuilder(cfg.BootMedia.Dir, cfg.BootMedia.IPXEDir, cfg.BootMedia.BaseURL)
 	bootISOs := newBootISOCatalog(bootISORepo, bootISOFiles, cfg.BootMedia.BaseURL)
+	bootISOMountRepo, err := serverstore.NewMongoBootISOMountRepo(db)
+	if err != nil {
+		return nil, fmt.Errorf("boot ISO mount repo init: %w", err)
+	}
 	bootISOHandler := provisioningdelivery.NewBootISOHandler(provisioningapp.NewBootISOService(
-		bootISORepo, integrationReader, bootISOFiles, bootISOUsage{servers: mongoServerRepo}, bootChainRenderers()))
+		bootISORepo, integrationReader, bootISOFiles, bootISOUsage{servers: mongoServerRepo, mounts: bootISOMountRepo}, bootChainRenderers()))
+	redfishController := redfish.NewController()
 	bootMediaUC := serverapp.NewBootMediaUseCase(serverRepo, mongoServerRepo, serverProtection,
-		newBootMediaEndpointSource(providerFactory, serverRepo), redfish.NewController(), libvirtHosts, bootISOs)
+		newBootMediaEndpointSource(providerFactory, serverRepo), redfishController, libvirtHosts, bootISOs)
+	// Boot ISO mounts boot machines that are not Servers yet, with the BMC account of the request.
+	// They run in this process because the account must not be stored; RunAPI closes them.
+	bootISOMounts := serverapp.NewBootISOMountUseCase(bootISOMountRepo, serverRepo, redfishController, bootISOs)
 	bootMediaHandler := serverdelivery.NewBootMediaHandler(bootMediaUC)
 	bootMediaPlan := bootMediaPlanner{servers: serverRepo, isos: bootISOs}
 	runner := ansible.NewLocalRunner(
@@ -734,6 +755,7 @@ func assembleAPI(ctx context.Context, cfg config.APIConfig, modules composedModu
 		bootMediaISO:    serveBootISO(bootISOFiles),
 		cliBinary:       serveCLIBinary(cfg.CLIBinary),
 		bootISOs:        bootISOHandler,
+		bootISOMounts:   serverdelivery.NewBootISOMountHandler(bootISOMounts),
 		serverStream:    serverStreamHandler,
 		provisioning:    provisioningHandler,
 		operations:      operationHandler,
@@ -765,8 +787,9 @@ func assembleAPI(ctx context.Context, cfg config.APIConfig, modules composedModu
 	})
 
 	return &apiProcess{
-		app:   fiberApp,
-		relay: serverapp.NewServerEventRelay(storemongo.NewChangeFeed(db), mongoServerRepo, serverEventBroker),
+		app:           fiberApp,
+		relay:         serverapp.NewServerEventRelay(storemongo.NewChangeFeed(db), mongoServerRepo, serverEventBroker),
+		bootISOMounts: bootISOMounts,
 	}, nil
 }
 
@@ -792,6 +815,7 @@ type routeDeps struct {
 	cliBinary fiber.Handler
 	// bootISOs builds, lists, and deletes Boot ISOs (decision 047).
 	bootISOs       *provisioningdelivery.BootISOHandler
+	bootISOMounts  *serverdelivery.BootISOMountHandler
 	serverStream   *serverdelivery.ServerStreamHandler
 	provisioning   *provisioningdelivery.ProvisioningHandler
 	operations     *workflowdelivery.ExecutionHandler
@@ -1137,6 +1161,9 @@ func registerRoutes(app *fiber.App, deps routeDeps) {
 		provisioning.Get("/boot-isos/:id", adminRoute(deps.bootISOs.Get)...)
 		provisioning.Post("/boot-isos/:id/rebuild", adminRoute(deps.bootISOs.Rebuild)...)
 		provisioning.Delete("/boot-isos/:id", adminRoute(deps.bootISOs.Delete)...)
+		// Boots a machine that is not a Server yet from the ISO, through the BMC the request names.
+		provisioning.Get("/boot-isos/:id/mounts", adminRoute(deps.bootISOMounts.List)...)
+		provisioning.Post("/boot-isos/:id/mounts", adminRoute(deps.bootISOMounts.Create)...)
 	}
 
 	// swallow owns Platform registration and policy; membership is observed from the

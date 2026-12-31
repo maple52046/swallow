@@ -210,7 +210,8 @@ development build 的實驗功能，CLI 與 API 則在每個 release 都提供�
   use**，連到 provisioner Integration，並在 all-sites scope 顯示 Site。
   **Download** 固定顯示；**Technical details** 收納 ID、rack、BIOS 與 UEFI chain
   URL、ISO URL、SHA-256、iPXE version、大小，以及建置與 rebuild 資訊。**More** 可開啟
-  render 後的開機 script（BIOS 的 iPXE、UEFI 的 GRUB）、Rebuild 或 Delete。只要仍有 enabled Server 使用，Delete 就會停用或被拒絕；
+  render 後的開機 script（BIOS 的 iPXE、UEFI 的 GRUB）、Rebuild 或 Delete。只要仍有 enabled Server 使用，Delete 就會停用或被拒絕；swallow 用它開機的 machine 還沒
+  出現為 Server 時，最長一天內也會被拒絕；
   刪除後會移除檔案，原本的 URL 也會停止運作。
 - **逐台選擇：** 在 **Server → Summary → Management controller → Boot media**，
   **Enable Boot Media** 必須選擇為該 Server 自己的 provisioner 建置的 Boot ISO。
@@ -239,11 +240,12 @@ development build 的實驗功能，CLI 與 API 則在每個 release 都提供�
   BMC 仍可能可以使用，由 preflight 判斷。BMC 拒絕 Boot Media 需要的請求（例如需要
   授權的功能）時顯示為不支援 Boot Media，並附上 BMC 自己的訊息；BMC 拒絕帳號時顯示為
   unreachable。
-- **納管與檢視：** 這類網路上的 machine 還不是 Server，因此第一次 enlist 開機需要
-  手動掛載 ISO：在 BMC 以 virtual media 掛上 ISO URL 並開機一次。Server 出現後立即
-  啟用 Boot Media。硬體檢視每次執行前都會套用 Boot Media，且在執行當下讀取設定，
-  因此啟用後 retry 就會從 ISO 開機（見
-  [Server 與 infrastructure](servers-and-infrastructure.md#新增-server)）。
+- **納管與檢視：** 這類網路上的 machine 還不是 Server，因此第一次 enlist 開機從
+  **Servers → Add servers** 開始：swallow 會
+  [透過它的 BMC 掛載 ISO](servers-and-infrastructure.md#透過-redfish-從-boot-iso-開機)，
+  並在 Server 出現後啟用 Boot Media。若你自己在 BMC console 掛上 ISO URL，請在 Server
+  出現後立即啟用 Boot Media。硬體檢視每次執行前都會套用 Boot Media，且在執行當下讀取
+  設定，因此啟用後 retry 就會從 ISO 開機。
 
 API 與 CLI 使用者可透過 `GET /api/v1/servers/{id}/boot-media` 查看進度；idle
 時 `apply` 為 `null`，preflight 期間則包含 ISO ID、目前的 `probing`、`ejecting`、

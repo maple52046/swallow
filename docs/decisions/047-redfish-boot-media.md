@@ -45,6 +45,13 @@ and every disk deployment failed in curtin.
   in order: for AMI an Aptio fixed boot order with the USB group first (persistent), then the virtual
   CD first in `BootOrder` with a one-time `BootNext`, then the DMTF `Cd` override. A BMC that refuses
   a request (HTTP 403) is unsupported, not unreachable. The probe reports the profile for display.
+- **A machine that is not a Server yet is booted from a Boot ISO with an account the request carries.**
+  The provisioner does not hold its BMC yet, so the user gives the address and account in Add servers.
+  They stay in the API process's memory for that one mount, which therefore runs there rather than as a
+  Workflow; only its progress and outcome are stored, for a day.
+- **The Server that machine becomes keeps the Boot ISO.** swallow matches it by hardware UUID, or by BMC
+  address when a UUID is missing, and enables its Boot Media with the same Boot ISO before its first
+  inspection. A Server that already has a setting keeps it.
 - **Every hardware inspection and OS deployment re-ensures** with an `internal` `ensure-boot-media`
   Task that re-applies mount and boot direction unconditionally; an OS deployment freezes its Boot ISO.
   The provisioner's own power-on starts the host, after a fresh mount has settled.
@@ -116,6 +123,11 @@ and every disk deployment failed in curtin.
   loader, and would need a kernel and initramfs build.
 - **Only warn about a layout that needs a new inspection:** rejected; every disk deployment of such a
   Server fails after minutes of work.
+- **Run the mount before enrollment as a Workflow:** rejected; resuming in another process needs the BMC
+  password in the store. **Hand the entered account to the provisioner:** left out; the provisioner sets
+  up its own account while it enlists the machine.
+- **Only offer to enable Boot Media on the Server afterwards:** rejected by the user; automatic inspection
+  restarts the machine first, without the ISO being applied again.
 
 ## Consequences
 
@@ -133,6 +145,8 @@ and every disk deployment failed in curtin.
 - Every boot from a Boot ISO waits up to ten seconds at the boot mode menu. A network without any
   DHCP still cannot enlist, commission, or deploy through a Boot ISO; there a static address only lets
   a deployed Machine boot its disk, typed again at every boot.
+- Stopping the API process interrupts the mounts it runs, and the user starts them again. A recognized
+  Server's inspection needs the provisioner's own BMC account to be allowed to use Redfish.
 - Boot Media is not yet a spec/status resource under
   [decision 069](069-swallow-owns-desired-state.md) (swallow owns desired state); it keeps this
   behavior until its migration is designed.
@@ -146,3 +160,4 @@ and every disk deployment failed in curtin.
 - 2026-11-10: Boot ISOs open with a boot mode menu, DHCP by default or a static IPv4 address typed at the console that only reaches the rack, because MAAS's ephemeral environment cannot take a static address.
 - 2026-11-10: the UEFI GRUB also loads MAAS's default configuration after the per-MAC one, because the rack answers an unknown MAC with 404 and a new UEFI machine (pvt250) never enlisted.
 - 2026-11-10: vendor behavior moved into BMC Profiles (default, ami, supermicro), with a DMTF-only default for unrecognized BMCs and a refused request (HTTP 403) reported as unsupported, because Supermicro (pvt250) refuses the BIOS read the AMI strategy needs.
+- 2027-01-01: swallow mounts a Boot ISO for a machine that is not a Server yet, with a BMC account the request carries and nothing stores, and enables Boot Media on the Server it becomes, because such a Server otherwise arrived with Boot Media off while its BMC still held the ISO.

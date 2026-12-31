@@ -79,20 +79,25 @@ func (c *Controller) Probe(ctx context.Context, endpoint serverdomain.BMCEndpoin
 	capability.SystemID = found.system.ID
 	capability.VirtualMedia = len(found.cds()) > 0
 	capability.BootOverrideModes = overrideModes(found.system.Boot)
-	switch {
-	case !capability.VirtualMedia:
+	capability.Support = serverdomain.RedfishSupported
+	if capability.Reason = found.missing(); capability.Reason != "" {
 		capability.Support = serverdomain.RedfishUnsupported
-		capability.Reason = "The host System offers no virtual CD."
-	case len(capability.BootOverrideModes) == 0:
-		capability.Support = serverdomain.RedfishUnsupported
-		capability.Reason = "The host System offers no boot source override."
-	case !found.canTargetCD():
-		capability.Support = serverdomain.RedfishUnsupported
-		capability.Reason = found.profile.noDirection
-	default:
-		capability.Support = serverdomain.RedfishSupported
 	}
 	return capability, nil
+}
+
+// missing says what the host System lacks to boot from a virtual CD, or "" when it lacks nothing.
+func (d *discovered) missing() string {
+	switch {
+	case len(d.cds()) == 0:
+		return "The host System offers no virtual CD."
+	case len(overrideModes(d.system.Boot)) == 0:
+		return "The host System offers no boot source override."
+	case !d.canTargetCD():
+		return d.profile.noDirection
+	default:
+		return ""
+	}
 }
 
 // probeFailure turns a discovery error into a support value and a user reason: a rejected
@@ -114,6 +119,28 @@ func probeFailure(err error) (serverdomain.RedfishSupport, string) {
 	default:
 		return serverdomain.RedfishUnreachable, "No Redfish service answered: " + err.Error()
 	}
+}
+
+// ReadHost implements serverdomain.BMCBootController with the checks of Probe. The machine is the
+// host System discovery chooses, so a GPU baseboard's UUID or power state is never reported as the
+// host's.
+func (c *Controller) ReadHost(ctx context.Context, endpoint serverdomain.BMCEndpoint) (_ serverdomain.BMCHost, err error) {
+	defer func() { err = atEndpoint(endpoint, err) }()
+	s, err := c.open(endpoint)
+	if err != nil {
+		return serverdomain.BMCHost{}, &controllerError{sentinel: serverdomain.ErrBMCUnreachable, detail: err.Error(), permanent: true}
+	}
+	found, err := s.discover(ctx, endpoint)
+	if err != nil {
+		return serverdomain.BMCHost{}, discoveryError(err)
+	}
+	if reason := found.missing(); reason != "" {
+		return serverdomain.BMCHost{}, &controllerError{sentinel: serverdomain.ErrBootMediaUnsupported, detail: reason, operation: "check the host System", permanent: true}
+	}
+	return serverdomain.BMCHost{
+		UUID:       strings.TrimSpace(found.system.UUID),
+		PoweredOff: strings.EqualFold(found.system.PowerState, "Off"),
+	}, nil
 }
 
 // ReadBootMedia implements serverdomain.RedfishController.
@@ -142,7 +169,7 @@ func (c *Controller) ApplyBootMedia(ctx context.Context, endpoint serverdomain.B
 		return "", serverdomain.BootMediaState{}, discoveryError(err)
 	}
 	if len(found.cds()) == 0 {
-		return "", serverdomain.BootMediaState{}, &controllerError{sentinel: serverdomain.ErrRedfishUnsupported, detail: "The host System offers no virtual CD.", operation: "mount the ISO", permanent: true}
+		return "", serverdomain.BootMediaState{}, &controllerError{sentinel: serverdomain.ErrBootMediaUnsupported, detail: "The host System offers no virtual CD.", operation: "mount the ISO", permanent: true}
 	}
 	if found.mediaHolding(isoURL) == nil {
 		serverdomain.ReportBootMediaPhase(ctx, serverdomain.BootMediaPhaseMounting, nil)
@@ -211,7 +238,7 @@ func (c *Controller) MountBootMedia(ctx context.Context, endpoint serverdomain.B
 		return serverdomain.BootMediaState{}, discoveryError(err)
 	}
 	if len(found.cds()) == 0 {
-		return serverdomain.BootMediaState{}, &controllerError{sentinel: serverdomain.ErrRedfishUnsupported, detail: "The host System offers no virtual CD.", operation: "mount the ISO", permanent: true}
+		return serverdomain.BootMediaState{}, &controllerError{sentinel: serverdomain.ErrBootMediaUnsupported, detail: "The host System offers no virtual CD.", operation: "mount the ISO", permanent: true}
 	}
 	if found.mediaHolding(isoURL) == nil {
 		if found, err = c.prepareMount(ctx, s, endpoint, found, isoURL); err != nil {
@@ -261,7 +288,7 @@ func (c *Controller) ResetHost(ctx context.Context, endpoint serverdomain.BMCEnd
 	}
 	target := actionTarget(found.system.Actions, "#ComputerSystem.Reset")
 	if target == "" {
-		return &controllerError{sentinel: serverdomain.ErrRedfishUnsupported, detail: "The host System offers no reset action.", operation: "restart the host", permanent: true}
+		return &controllerError{sentinel: serverdomain.ErrBootMediaUnsupported, detail: "The host System offers no reset action.", operation: "restart the host", permanent: true}
 	}
 	resetType := "ForceRestart"
 	if strings.EqualFold(found.system.PowerState, "Off") {
@@ -300,7 +327,7 @@ func atEndpoint(endpoint serverdomain.BMCEndpoint, err error) error {
 func discoveryError(err error) error {
 	var unsupported *unsupportedError
 	if errors.As(err, &unsupported) {
-		return &controllerError{sentinel: serverdomain.ErrRedfishUnsupported, detail: unsupported.reason, operation: "discover the host System", permanent: true}
+		return &controllerError{sentinel: serverdomain.ErrBootMediaUnsupported, detail: unsupported.reason, operation: "discover the host System", permanent: true}
 	}
 	return classify(err)
 }
@@ -756,7 +783,7 @@ func (c *Controller) awaitInserted(ctx context.Context, s *session, endpoint ser
 // eject removes the media from one device.
 func (c *Controller) eject(ctx context.Context, s *session, media virtualMedia) error {
 	if media.Actions.Eject == nil || media.Actions.Eject.Target == "" {
-		return &controllerError{sentinel: serverdomain.ErrRedfishUnsupported, detail: "The virtual CD offers no eject action.", operation: "eject the ISO", permanent: true}
+		return &controllerError{sentinel: serverdomain.ErrBootMediaUnsupported, detail: "The virtual CD offers no eject action.", operation: "eject the ISO", permanent: true}
 	}
 	resp, err := s.do(ctx, http.MethodPost, media.Actions.Eject.Target, map[string]any{}, nil)
 	if err != nil {

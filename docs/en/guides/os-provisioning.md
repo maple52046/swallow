@@ -258,7 +258,8 @@ with a Boot ISO sets this up for you.
   **Technical details** discloses the ID, rack, BIOS and UEFI chain URLs, ISO
   URL, SHA-256, iPXE version, size, and build and rebuild facts. **More** opens
   the rendered boot scripts (iPXE for BIOS, GRUB for UEFI), Rebuild, or Delete. Delete is disabled or refused while any enabled Server uses
-  the ISO; after deletion, its file is removed and its URL stops working.
+  the ISO, and refused for up to a day while a machine that swallow booted from it
+  has not appeared as a Server; after deletion, its file is removed and its URL stops working.
 - **Choose per Server:** on **Server → Summary → Management controller → Boot
   media**, **Enable Boot Media** requires a Boot ISO built for that Server's own
   provisioner. If none exists, follow the link to the **Boot ISOs** tab and build one.
@@ -297,11 +298,12 @@ with a Boot ISO sets this up for you.
   shows as without Boot Media support, with the BMC's own message; a rejected
   BMC account shows as unreachable.
 - **Enroll and inspect:** a machine on such a network is not a Server yet, so its
-  first, enlisting boot needs the ISO mounted by hand: mount the ISO URL as
-  virtual media in its BMC and boot it once. Enable Boot Media as soon as the
-  Server appears. Hardware inspection applies Boot Media before every run and
-  reads the setting when it runs, so a retry after enabling it boots the ISO (see
-  [Servers and infrastructure](servers-and-infrastructure.md#add-servers)).
+  first, enlisting boot starts from **Servers → Add servers**: swallow
+  [mounts the ISO through its BMC](servers-and-infrastructure.md#boot-from-the-boot-iso-over-redfish)
+  and enables Boot Media when the Server appears. If you mount the ISO URL
+  yourself in the BMC console, enable Boot Media as soon as the Server appears.
+  Hardware inspection applies Boot Media before every run and reads the setting
+  when it runs, so a retry after enabling it boots the ISO.
 
 For API and CLI users, `GET /api/v1/servers/{id}/boot-media` returns `apply` as
 `null` while idle. During a preflight, `apply` contains `isoId`, the current

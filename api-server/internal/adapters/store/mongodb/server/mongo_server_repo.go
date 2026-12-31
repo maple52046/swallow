@@ -663,13 +663,30 @@ func (r *MongoServerRepo) SetBootMedia(ctx context.Context, id string, setting *
 	if setting == nil {
 		update["$unset"] = bson.M{"bootMedia": ""}
 	} else {
-		update["$set"].(bson.M)["bootMedia"] = bootMediaDoc{
-			Enabled: setting.Enabled, ISOID: setting.ISOID, UpdatedAt: setting.UpdatedAt,
-			LastAppliedAt: setting.LastAppliedAt, LastAppliedBy: string(setting.LastAppliedBy),
-			BootOverride: setting.BootOverride, LastError: setting.LastError, LastErrorAt: setting.LastErrorAt,
-		}
+		update["$set"].(bson.M)["bootMedia"] = newBootMediaDoc(setting)
 	}
 	return r.updateExisting(ctx, id, update)
+}
+
+func newBootMediaDoc(setting *serverdomain.BootMediaSetting) bootMediaDoc {
+	return bootMediaDoc{
+		Enabled: setting.Enabled, ISOID: setting.ISOID, UpdatedAt: setting.UpdatedAt,
+		LastAppliedAt: setting.LastAppliedAt, LastAppliedBy: string(setting.LastAppliedBy),
+		BootOverride: setting.BootOverride, LastError: setting.LastError, LastErrorAt: setting.LastErrorAt,
+	}
+}
+
+// SetBootMediaIfUnset implements serverdomain.BootMediaStore with one conditional update, so it is
+// safe in a transaction and against a user who sets Boot Media at the same time. A disabled setting
+// is a setting: only a document without the field matches.
+func (r *MongoServerRepo) SetBootMediaIfUnset(ctx context.Context, id string, setting *serverdomain.BootMediaSetting) (bool, error) {
+	result, err := r.col.UpdateOne(ctx,
+		bson.M{"_id": id, "bootMedia": bson.M{"$exists": false}},
+		bson.M{"$set": bson.M{"bootMedia": newBootMediaDoc(setting), "updatedAt": time.Now().UTC()}})
+	if err != nil {
+		return false, err
+	}
+	return result.ModifiedCount == 1, nil
 }
 
 // CountBootMediaUsing counts the Servers whose enabled Boot Media uses the Boot ISO isoID; a Boot

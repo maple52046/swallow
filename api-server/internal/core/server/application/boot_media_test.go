@@ -52,6 +52,17 @@ func (r *bootMediaRepo) SetBootMedia(_ context.Context, id string, setting *serv
 	return nil
 }
 
+func (r *bootMediaRepo) SetBootMediaIfUnset(_ context.Context, id string, setting *serverdomain.BootMediaSetting) (bool, error) {
+	server, ok := r.servers[id]
+	if !ok || server.BootMedia != nil {
+		return false, nil
+	}
+	copied := *setting
+	server.BootMedia = &copied
+	r.settings = append(r.settings, copied)
+	return true, nil
+}
+
 func (r *bootMediaRepo) SetRedfishCapability(_ context.Context, id string, capability *serverdomain.RedfishCapability) error {
 	server, ok := r.servers[id]
 	if !ok {
@@ -209,6 +220,7 @@ func (f *fakeLibvirt) ClearBootMedia(context.Context, serverdomain.HypervisorLog
 // fakeRedfish records calls and returns the configured outcomes.
 type fakeRedfish struct {
 	capability serverdomain.RedfishCapability
+	host       serverdomain.BMCHost
 	state      serverdomain.BootMediaState
 	// afterReset, when set, replaces state at ResetHost (a BMC that drops the mount at a reset).
 	afterReset *serverdomain.BootMediaState
@@ -218,13 +230,24 @@ type fakeRedfish struct {
 	mode       string
 	calls      []string
 	isoURLs    []string
-	// onApply runs inside ApplyBootMedia, after the mount phases are reported.
+	// onApply runs inside ApplyBootMedia, after the mount phases are reported, and onReset inside
+	// ResetHost.
 	onApply func()
+	onReset func()
+	// endpoint is the one ReadHost was last called with, and hostErr its answer when set.
+	endpoint serverdomain.BMCEndpoint
+	hostErr  error
 }
 
 func (f *fakeRedfish) Probe(context.Context, serverdomain.BMCEndpoint) (serverdomain.RedfishCapability, error) {
 	f.calls = append(f.calls, "probe")
 	return f.capability, nil
+}
+
+func (f *fakeRedfish) ReadHost(_ context.Context, endpoint serverdomain.BMCEndpoint) (serverdomain.BMCHost, error) {
+	f.calls = append(f.calls, "host")
+	f.endpoint = endpoint
+	return f.host, f.hostErr
 }
 
 func (f *fakeRedfish) ReadBootMedia(_ context.Context, _ serverdomain.BMCEndpoint, isoURL string) (serverdomain.BootMediaState, error) {
@@ -272,6 +295,9 @@ func (f *fakeRedfish) ResetHost(context.Context, serverdomain.BMCEndpoint) error
 	f.calls = append(f.calls, "reset")
 	if f.afterReset != nil {
 		f.state = *f.afterReset
+	}
+	if f.onReset != nil {
+		f.onReset()
 	}
 	return nil
 }
@@ -425,7 +451,7 @@ func TestBootMediaErrorKeepsTheEvidence(t *testing.T) {
 	server := physicalServer("srv-1")
 	uc := &BootMediaUseCase{}
 	err := uc.explain(server, &locatedError{
-		detailError: detailError{sentinel: serverdomain.ErrRedfishUnsupported, detail: "The BMC refused GET /redfish/v1/Systems/1/Bios with HTTP 403."},
+		detailError: detailError{sentinel: serverdomain.ErrBootMediaUnsupported, detail: "The BMC refused GET /redfish/v1/Systems/1/Bios with HTTP 403."},
 		endpoint:    "https://10.0.0.9/redfish/v1", operation: "GET /redfish/v1/Systems/1/Bios", permanent: true,
 	})
 	var bootErr *serverdomain.BootMediaError
@@ -456,7 +482,7 @@ func TestBootMediaEnableRefusesUnsupportedBMC(t *testing.T) {
 		support serverdomain.RedfishSupport
 		want    error
 	}{
-		{"no virtual media", serverdomain.RedfishUnsupported, serverdomain.ErrRedfishUnsupported},
+		{"no virtual media", serverdomain.RedfishUnsupported, serverdomain.ErrBootMediaUnsupported},
 		{"no redfish service", serverdomain.RedfishUnreachable, serverdomain.ErrBMCUnreachable},
 	}
 	for _, tc := range cases {

@@ -420,8 +420,12 @@ export interface HypervisorVirtualMachines {
   items: VirtualMachine[]
 }
 
-/** What last applied Boot Media to the BMC: the user's enable (`preflight`) or an OS deployment's `ensure` Task. */
-export type BootMediaApplier = 'preflight' | 'ensure'
+/**
+ * What last applied Boot Media to the BMC: the user's enable (`preflight`), the `ensure` Task of an
+ * inspection or OS deployment, or the Boot ISO mount that booted the machine before it was a Server
+ * (`enrollment`), after which swallow enabled Boot Media by itself.
+ */
+export type BootMediaApplier = 'preflight' | 'ensure' | 'enrollment'
 
 /**
  * A Server's Boot Media setting (glossary Boot Media): the user's intent that the Server boot

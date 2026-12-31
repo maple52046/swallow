@@ -6,7 +6,9 @@ import type {
 import type {
   BootISO,
   BootISOCatalog,
+  BootISOMount,
   CreateBootISOInput,
+  MountBootISOInput,
   CreateDeploymentTemplateInput,
   CreateImageVerificationInput,
   DeploymentTemplate,
@@ -357,6 +359,29 @@ export class ApiProvisioningRepository implements ProvisioningRepository {
       `/api/v1/provisioning/boot-isos/${encodeURIComponent(id)}/rebuild`,
       { method: "POST" },
     );
+  }
+
+  async mountBootISO(isoId: string, input: MountBootISOInput): Promise<BootISOMount> {
+    // The body carries a BMC password (contract boot-isos.md); it is sent and nothing here keeps or
+    // logs it.
+    return apiRequest<BootISOMount>(this.bootISOMountsPath(isoId), {
+      method: "POST",
+      cache: "no-store",
+      body: JSON.stringify(input),
+    });
+  }
+
+  async listBootISOMounts(isoId: string): Promise<BootISOMount[]> {
+    const response = await apiRequest<{ items: BootISOMount[] }>(
+      this.bootISOMountsPath(isoId),
+      { cache: "no-store" },
+    );
+    return response.items;
+  }
+
+  /** The `/mounts` route of one Boot ISO. */
+  private bootISOMountsPath(isoId: string): string {
+    return `/api/v1/provisioning/boot-isos/${encodeURIComponent(isoId)}/mounts`;
   }
 
   async getHostEnrollmentBundle(

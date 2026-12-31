@@ -2111,7 +2111,7 @@ components:
             - $ref: '#/components/schemas/Timestamp'
         lastAppliedBy:
           type: string
-          enum: [preflight, ensure]
+          enum: [preflight, ensure, enrollment]
         bootOverride:
           type: string
           description: The persistence the BMC accepted, `Continuous` or `Once`.
