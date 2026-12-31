@@ -54,7 +54,7 @@ test('external DHCP: the Boot ISO can still be mounted by hand', async ({ page }
   await expect(commands).toHaveCount(0)
   await dialog.getByRole('textbox', { name: /^BMC addresses/ }).fill('10.0.0.50')
   await fillAccount(dialog)
-  await dialog.getByRole('button', { name: 'swallow cannot reach the BMC?' }).click()
+  await dialog.getByRole('button', { name: 'Swallow cannot reach the BMC?' }).click()
   await expect(commands).toContainText("BMC='https://10.0.0.50'")
   await expect(commands).toContainText(`"Image":"${isoURL}"`)
   await expect(commands).toContainText("curl -sk -u 'root' -X PATCH")
@@ -113,7 +113,7 @@ test('external DHCP: several BMCs share one account, and each succeeds or fails 
   const requests: Record<string, unknown>[] = []
   await installApiFixtures(page, {
     fleetSize: 0, bootISOMounts: mounts,
-    bootISOMountErrors: { '10.0.0.500': { status: 400, code: 'validation_error', message: 'bmcAddress must be a host, host:port, or https://host[:port].' } },
+    bootISOMountErrors: { '10.0.0.500': { status: 400, code: 'validation_error', message: 'invalid boot ISO mount: the BMC address must be a host, host:port, or https://host[:port]' } },
     onBootISOMountRequest: (_isoId, body) => requests.push(body),
   })
   await page.goto('/servers?site=site-a')
@@ -123,9 +123,12 @@ test('external DHCP: several BMCs share one account, and each succeeds or fails 
   await dialog.getByRole('button', { name: 'Mount and boot 3 servers' }).click()
 
   await expect(dialog.getByRole('group', { name: '10.0.0.500' })).toContainText('Not started')
-  await expect(dialog.getByRole('group', { name: '10.0.0.500' })).toContainText('bmcAddress must be a host')
+  await expect(dialog.getByRole('group', { name: '10.0.0.500' })).toContainText('the BMC address must be a host')
   await expect(dialog.getByRole('group', { name: '10.0.0.50', exact: true })).toContainText('Mounting')
   expect(requests.map((body) => body.bmcAddress).sort()).toEqual(['10.0.0.50', '10.0.0.500', '10.0.0.51'])
+  // The refused address comes first, then the others in the order given.
+  const addressesShown = () => dialog.getByRole('group', { name: 'Machines' }).getByRole('group').evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label')))
+  expect(await addressesShown()).toEqual(['10.0.0.500', '10.0.0.50', '10.0.0.51'])
 
   const at = new Date().toISOString()
   Object.assign(mounts.find((mount) => mount.bmcAddress === '10.0.0.50')!, { status: 'succeeded', phase: 'restarting', appliedAt: at, finishedAt: at })
@@ -143,6 +146,7 @@ test('external DHCP: several BMCs share one account, and each succeeds or fails 
   await dialog.getByRole('button', { name: 'Retry 10.0.0.51' }).click()
   await expect(running).toHaveCount(1)
   await expect(running).toContainText('Step 1 of 6')
+  expect(await addressesShown()).toEqual(['10.0.0.500', '10.0.0.50', '10.0.0.51'])
   expect(requests.at(-1)).toEqual({ bmcAddress: '10.0.0.51', username: 'root', password: 'bmc-secret', restartRunning: true })
   expect(requests).toHaveLength(4)
 })

@@ -213,7 +213,7 @@ function RedfishMount({ iso, servers, onServersRecognized }: RedfishMountProps) 
             </Field.Root>
           </SimpleGrid>
           <Text fontSize="sm" color="fg.muted">
-            swallow uses this account for the mount only and does not store it.
+            Swallow uses this account for the mount only and does not store it.
           </Text>
           <Stack gap="1">
             <Checkbox checked={restartRunning} onCheckedChange={setRestartRunning}>
@@ -254,7 +254,7 @@ function RedfishCommands({ iso, bmcAddress, bmcUser }: { iso: BootISO; bmcAddres
       <Collapsible.Trigger asChild>
         <Button type="button" variant="ghost" size="sm" px="1">
           <ChevronRight size={16} aria-hidden style={{ transform: open ? 'rotate(90deg)' : undefined }} />
-          swallow cannot reach the BMC?
+          Swallow cannot reach the BMC?
         </Button>
       </Collapsible.Trigger>
       <Collapsible.Content>

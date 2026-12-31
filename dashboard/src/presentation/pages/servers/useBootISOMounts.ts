@@ -14,11 +14,14 @@ export interface RefusedBootISOMount {
   failure: DisplayedFailure
 }
 
+/** The API's answer to one submitted address. */
+type MountAnswer = { status: 'accepted'; mount: BootISOMount } | { status: 'refused'; refusal: RefusedBootISOMount }
+
 /** What the hook gives the Boot ISO step. */
 export interface BootISOMounts {
   /**
-   * The mounts to show, newest first and one per BMC: those running when the step opened and those
-   * started from it.
+   * The mounts to show, one per BMC: the latest submission first, in the order its addresses were
+   * given, then the earlier ones. A retry keeps its row.
    */
   mounts: readonly BootISOMount[]
   /** The addresses the API refused, until each is submitted again. */
@@ -100,18 +103,21 @@ export function useBootISOMounts(provisioning: ProvisioningRepository, isoId: st
     async (inputs: readonly MountBootISOInput[]) => {
       const addresses = new Set(inputs.map((input) => input.bmcAddress))
       setRefused((current) => current.filter((item) => !addresses.has(item.bmcAddress)))
-      // Each answer is shown as it arrives, so a slow one does not hide the others.
-      await Promise.all(
-        inputs.map(async (input) => {
+      // Accepting takes the API a moment, so the answers are shown together, in the order given.
+      const answers = await Promise.all(
+        inputs.map(async (input): Promise<MountAnswer> => {
           try {
-            const mount = await provisioning.mountBootISO(isoId, input)
-            setMounts((current) => merge(current, [mount]))
+            return { status: 'accepted', mount: await provisioning.mountBootISO(isoId, input) }
           } catch (caught) {
             const failure = failureOf(caught, 'The mount could not be started.')
-            setRefused((current) => [...current, { bmcAddress: input.bmcAddress, failure }])
+            return { status: 'refused', refusal: { bmcAddress: input.bmcAddress, failure } }
           }
         }),
       )
+      const accepted = answers.flatMap((answer) => (answer.status === 'accepted' ? [answer.mount] : []))
+      const rejected = answers.flatMap((answer) => (answer.status === 'refused' ? [answer.refusal] : []))
+      if (accepted.length > 0) setMounts((current) => merge(current, accepted))
+      if (rejected.length > 0) setRefused((current) => [...rejected, ...current])
     },
     [provisioning, isoId],
   )
@@ -119,8 +125,16 @@ export function useBootISOMounts(provisioning: ProvisioningRepository, isoId: st
   return { mounts, refused, start }
 }
 
-/** Puts `added` before `current`, dropping the older mounts on the same BMCs (a retry replaces its row). */
+/**
+ * Puts the mounts of BMCs not shown yet first and a newer mount of a shown BMC in its place, so a retry
+ * does not move its row. A mount already shown stays as it is: a poll may have read it since.
+ */
 function merge(current: readonly BootISOMount[], added: readonly BootISOMount[]): readonly BootISOMount[] {
-  const replaced = new Set(added.map((mount) => mount.bmcAddress))
-  return [...added, ...current.filter((mount) => !replaced.has(mount.bmcAddress))]
+  const shownBMCs = new Set(current.map((mount) => mount.bmcAddress))
+  const shownIds = new Set(current.map((mount) => mount.id))
+  const next = new Map(added.filter((mount) => !shownIds.has(mount.id)).map((mount) => [mount.bmcAddress, mount]))
+  return [
+    ...added.filter((mount) => !shownBMCs.has(mount.bmcAddress)),
+    ...current.map((mount) => next.get(mount.bmcAddress) ?? mount),
+  ]
 }

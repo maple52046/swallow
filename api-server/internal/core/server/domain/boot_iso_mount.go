@@ -219,9 +219,9 @@ func isBMCHostname(host string) bool {
 func NormalizeBMCAddress(raw string) (string, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
-		return "", fmt.Errorf("%w: bmcAddress is required", ErrInvalidBootISOMount)
+		return "", fmt.Errorf("%w: the BMC address is required", ErrInvalidBootISOMount)
 	}
-	refused := fmt.Errorf("%w: bmcAddress must be a host, host:port, or https://host[:port]", ErrInvalidBootISOMount)
+	refused := fmt.Errorf("%w: the BMC address must be a host, host:port, or https://host[:port]", ErrInvalidBootISOMount)
 	if scheme, _, found := strings.Cut(trimmed, "://"); found && !strings.EqualFold(scheme, "https") {
 		return "", refused
 	}

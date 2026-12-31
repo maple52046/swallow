@@ -50,7 +50,7 @@ Server 停用它。之後 swallow 使用 MAAS 持有的 BMC 帳號；如果那�
 從 BMC console 自行開機的 server，swallow 認不出來：請在檢視重開它之前，按它旁邊的
 **Enable Boot Media**。
 
-swallow 連不到 BMC 時，**swallow cannot reach the BMC?** 會顯示 `curl` 指令：插入 virtual
+swallow 連不到 BMC 時，**Swallow cannot reach the BMC?** 會顯示 `curl` 指令：插入 virtual
 media、設定下次從它開機一次，並開機；`curl` 會詢問 BMC 密碼。指令假設 system 為 `1`、
 virtual media 為 `CD1`，並附上列出實際 ID 的方式。
 

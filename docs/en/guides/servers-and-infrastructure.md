@@ -57,7 +57,7 @@ that account may not use Redfish, the inspection asks for attention.
 swallow cannot recognize a server you booted from the BMC console: choose **Enable
 Boot Media** next to it, before its inspection restarts it.
 
-For a BMC that swallow cannot reach, **swallow cannot reach the BMC?** shows `curl`
+For a BMC that swallow cannot reach, **Swallow cannot reach the BMC?** shows `curl`
 commands that insert the virtual media, set a one-time boot from it, and power
 the system on; `curl` asks for the BMC password. They assume system `1` and
 virtual media `CD1` and show how to list the real IDs.

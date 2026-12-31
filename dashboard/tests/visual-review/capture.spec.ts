@@ -1379,7 +1379,7 @@ test.describe('Add servers Boot ISO visual review', () => {
     const withheldServerIds = new Set(['srv-1'])
     await installApiFixtures(page, {
       withheldServerIds, bootISOMounts: mounts,
-      bootISOMountErrors: { '10.0.0.500': { status: 400, code: 'validation_error', message: 'bmcAddress must be a host, host:port, or https://host[:port].' } },
+      bootISOMountErrors: { '10.0.0.500': { status: 400, code: 'validation_error', message: 'invalid boot ISO mount: the BMC address must be a host, host:port, or https://host[:port]' } },
       bootMediaSetting: {
         enabled: true, isoId: 'iso-taipei', updatedAt: '2026-08-27T02:00:00Z', lastAppliedAt: '2026-08-27T02:00:00Z',
         lastAppliedBy: 'enrollment', bootOverride: 'Once', lastErrorAt: null,
@@ -1432,7 +1432,7 @@ test.describe('Add servers Boot ISO visual review', () => {
     await dialog.getByRole('group', { name: 'Machines' }).screenshot({
       path: testInfo.outputPath(`add-servers-boot-iso-machines-${testInfo.project.name}.png`), animations: 'disabled', caret: 'hide',
     })
-    await dialog.getByRole('button', { name: 'swallow cannot reach the BMC?' }).click()
+    await dialog.getByRole('button', { name: 'Swallow cannot reach the BMC?' }).click()
     await dialog.getByLabel('Redfish commands', { exact: true }).scrollIntoViewIfNeeded()
     if (mobile) await expectNoHorizontalOverflow(page)
     await capture(page, testInfo, 'add-servers-boot-iso-commands', false)

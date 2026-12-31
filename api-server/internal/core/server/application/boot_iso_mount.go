@@ -98,7 +98,7 @@ func (uc *BootISOMountUseCase) Start(ctx context.Context, input StartBootISOMoun
 	}
 	username := strings.TrimSpace(input.Username)
 	if username == "" || input.Password == "" {
-		return nil, fmt.Errorf("%w: username and password are required", serverdomain.ErrInvalidBootISOMount)
+		return nil, fmt.Errorf("%w: the BMC username and password are required", serverdomain.ErrInvalidBootISOMount)
 	}
 	image, err := uc.isos.Resolve(ctx, input.ISOID)
 	if err != nil {
@@ -331,7 +331,7 @@ func (uc *BootISOMountUseCase) failure(mount *serverdomain.BootISOMount, err err
 		return bmcFailure(serverdomain.BootISOMountRejected, mount.BMCAddress, detail)
 	}
 	slog.Error("boot ISO mount", "mountId", mount.ID, "phase", mount.Phase, "error", err)
-	return &serverdomain.BootISOMountFailure{Code: serverdomain.BootISOMountInternal, Message: "swallow could not complete the mount."}
+	return &serverdomain.BootISOMountFailure{Code: serverdomain.BootISOMountInternal, Message: "Swallow could not complete the mount."}
 }
 
 // bmcFailure is a failure the BMC caused, in user terms, followed by its own explanation.
