@@ -1,8 +1,7 @@
 /**
- * Builds the Redfish commands a user runs from a workstation to mount a Boot ISO on a
- * Server's BMC and boot it once (Add servers, external-DHCP path; decision 053). swallow cannot do
- * this itself yet: the machine is not in the provisioner, so swallow knows neither its BMC nor
- * its credentials.
+ * Builds the Redfish commands a user runs from a workstation to mount a Boot ISO on a machine's BMC
+ * and boot it once (Add servers, external-DHCP path; decision 053). swallow does the same by itself
+ * (decision 047); the commands are for a BMC on a network that swallow cannot reach.
  *
  * The commands use the DMTF standard actions (`VirtualMedia.InsertMedia`, a one-time
  * `BootSourceOverrideTarget: Cd`, `ComputerSystem.Reset`). Resource IDs differ by vendor, so the
