@@ -185,6 +185,10 @@ by git) and is deleted when the work ends; issues and pull requests keep what
 lasts. Before starting a feature, bug fix, or refactor, follow
 `skills/plan-work/SKILL.md`.
 
+Work in the repository's main directory, on a branch. When a task needs a git
+worktree, create it only under `.worktrees/` (ignored by git) and remove it when
+the work ends; never create another checkout beside the repository.
+
 ## Project Management
 
 swallow's work is tracked in GitHub: issues in this repository, in the private

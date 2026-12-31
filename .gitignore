@@ -3,3 +3,4 @@ docs/plans/manuscripts/*
 dashboard/.vite/
 out/
 /.agent-tasks/
+/.worktrees/
