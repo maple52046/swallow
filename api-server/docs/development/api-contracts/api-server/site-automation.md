@@ -69,9 +69,14 @@ not accepted as mapped kinds (`400 validation_error`). The host exporter is the 
 installed as Managed Software ([software.md](software.md#node-exporter)), and like every software
 kind its playbooks are named by the release, not by a Site mapping.
 
-`uninstall-kubernetes` is selected explicitly by the Platform uninstall use case from the
-release manifest. It needs no Site mapping, so existing automation configurations remain
-valid.
+No deployment needs a Site mapping: the Platform, software, and other feature launchers name
+their playbooks from the release manifest (`uninstall-kubernetes` by the Platform uninstall use
+case, for example). A Kubernetes deploy runs the release's `deploy-kubernetes` playbook unless
+the Site maps `deploy-kubernetes` to another registered playbook, which it then runs instead; no
+other launcher consults the mappings. A Site whose `playbookMappings` is empty, the installation's
+bootstrap default, therefore deploys Kubernetes without further configuration. Only
+`POST /workflows` ([workflows.md](workflows.md)) still selects a built-in kind's playbook from the
+mappings.
 
 ## Configuration Response
 
@@ -153,3 +158,9 @@ refused with `400 validation_error`: the Kubernetes exporter DaemonSets they app
 because OS provisioning installs the Node Exporter on every Server. The schema v12 migration removes
 both keys from every stored configuration, so a configuration that had them reads and saves
 without them.
+
+Since 2027-01-01 a Kubernetes deploy needs no `deploy-kubernetes` mapping: the release's
+`deploy-kubernetes` playbook is its default and a mapping overrides it. Before, a Site without
+the mapping (the installation's bootstrap default) accepted the Platform, but its approved
+Change Plan never started a Workflow; only the Platform's `realized` Condition and the worker log
+said `no playbook mapping for deploy-kubernetes`.

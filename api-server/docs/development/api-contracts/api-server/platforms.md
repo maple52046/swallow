@@ -297,7 +297,11 @@ Every Platform response also carries `generation`, `spec`, and `status`:
   when a destructive change has no plan waiting (it was rejected or expired; write the spec again,
   or for an uninstall delete the Platform again), and `failed` when the Workflow failed (it is not
   started again for the same generation: rerun it or write a new spec, or delete the Platform again
-  for a failed uninstall). An `uninstalled` Platform whose record remains has realized its absent
+  for a failed uninstall) or when the controller could not start it; the message then carries the
+  refusal (the Site's Local Repository is not ready, an installation setting is missing, or the
+  Site's `playbookMappings` name a playbook the release does not ship), the approved Change Plan stays
+  `approved`, and the Workflow starts at a later pass once the cause is fixed. An `uninstalled`
+  Platform whose record remains has realized its absent
   spec and reads `converged`. `drifted` lists members the Platform does not report and Servers that
   report membership without being members.
 
@@ -1997,6 +2001,11 @@ transport/auth failures return `provider_unavailable`; provider rejection return
 
 ## Compatibility Notes
 
+- Since 2027-01-01 an approved Kubernetes install starts on a Site whose automation has no
+  `deploy-kubernetes` mapping: the deploy runs the release's `deploy-kubernetes` playbook unless the
+  Site maps the kind elsewhere ([site-automation.md](site-automation.md)). Before, such a Site (the
+  installation's bootstrap default) accepted the Platform, but its approved Change Plan never started
+  a Workflow and `realized` reported `failed` with `no playbook mapping for deploy-kubernetes`.
 - Since 2026-11-30 `gpuOperator` carries `autoNodeRemediationOutcome` (additive): the last GPU
   Operator run's report on [Auto Node Remediation](#auto-node-remediation), `null` for a record no run
   has reported on since. While a run's outcome says remediation stayed off for SR-IOV virtual
