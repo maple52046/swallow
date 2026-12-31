@@ -2,6 +2,7 @@ import type { OSImage, OSImageMetadata, ProvisionerImageCatalog } from "@/domain
 import type {
   BootISO,
   BootISOCatalog,
+  BootISOMount,
   CreateBootISOInput,
   CreateDeploymentTemplateInput,
   CreateImageVerificationInput,
@@ -10,6 +11,7 @@ import type {
   DeployServersInput,
   EditServerTagsInput,
   HostEnrollmentBundle,
+  MountBootISOInput,
   ProvisionerHttpProxy,
   ProvisionerSubnet,
   ProvisioningOperationReference,
@@ -173,7 +175,8 @@ export interface ProvisioningRepository {
   createBootISO(input: CreateBootISOInput): Promise<BootISO>;
   /**
    * Deletes a Boot ISO and its file. Rejects with `conflict` while a Server's enabled Boot Media
-   * uses it (the message names how many), and `not_found` when it is already gone.
+   * uses it or a machine booted from it has no Server yet (the message names how many), and
+   * `not_found` when it is already gone.
    */
   deleteBootISO(id: string): Promise<void>;
   /**
@@ -184,6 +187,20 @@ export interface ProvisioningRepository {
    * `internal_error` carrying the packaging tool's summary; a failed rebuild keeps the previous file.
    */
   rebuildBootISO(id: string): Promise<BootISO>;
+  /**
+   * Mounts a Boot ISO on one BMC of a machine that is not a Server yet and boots the machine from it
+   * (contract boot-isos.md, Mounts). Resolves with the running mount as soon as it is accepted; it
+   * continues in the API, so follow it with `listBootISOMounts`. The BMC account in `input` is a
+   * secret: implementations send it and keep nothing. Rejects with `validation_error` (the address or
+   * account), `not_found`, or `conflict` (the ISO is not served, a mount already runs on the BMC, the
+   * BMC belongs to a Server, or too many run at once).
+   */
+  mountBootISO(isoId: string, input: MountBootISOInput): Promise<BootISOMount>;
+  /**
+   * Lists a Boot ISO's mounts of the last 24 hours, newest first, never from a cache because callers
+   * poll it for progress. Rejects with `not_found` for an unknown Boot ISO.
+   */
+  listBootISOMounts(isoId: string): Promise<BootISOMount[]>;
   /**
    * Reads the existing-OS enrollment bundle of one provisioner Integration (contract
    * server-enrollment.md): its endpoint, its credential, and the one-line command a host runs to

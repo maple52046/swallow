@@ -27,6 +27,7 @@ import type {
 import type {
   BootISO,
   BootISOCatalog,
+  BootISOMount,
   DeploymentTargetPreflightResult,
   DeploymentTemplate,
   HostEnrollmentBundle,
@@ -276,6 +277,10 @@ export type ContractCompatibility = [
   Assert<Readable<JsonResponse<operations['createBootIso'], 201>, BootISO>>,
   // rebuildBootISO: POST /api/v1/provisioning/boot-isos/{id}/rebuild
   Assert<Readable<JsonResponse<operations['rebuildBootIso'], 200>, BootISO>>,
+  // mountBootISO: POST /api/v1/provisioning/boot-isos/{id}/mounts
+  Assert<Readable<JsonResponse<operations['mountBootIso'], 202>, BootISOMount>>,
+  // listBootISOMounts: GET /api/v1/provisioning/boot-isos/{id}/mounts
+  Assert<Readable<JsonResponse<operations['listBootIsoMounts'], 200>, { items: BootISOMount[] }>>,
   // getHostEnrollmentBundle: POST /api/v1/provisioning/integrations/{id}/enroll-bundle
   Assert<Readable<JsonResponse<operations['createServerEnrollmentBundle'], 200>, HostEnrollmentBundle>>,
   // enrollVirtualMachines: POST /api/v1/provisioning/virtual-machine-enrollments

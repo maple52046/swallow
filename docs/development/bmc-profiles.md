@@ -53,7 +53,7 @@ profile 屬於 provider adapter（[core-and-extensions.md](core-and-extensions.m
 | BMC 的回應 | 錯誤 | 永久性 | probe 的 `support` |
 | --- | --- | --- | --- |
 | HTTP 401 | `ErrBMCUnreachable`（帳號被拒） | 永久 | `unreachable` |
-| HTTP 403 | `ErrRedfishUnsupported`，detail 帶出請求與 BMC 的訊息（例如 `OemLicenseNotPassed`） | 永久 | `unsupported` |
+| HTTP 403 | `ErrBootMediaUnsupported`，detail 帶出請求與 BMC 的訊息（例如 `OemLicenseNotPassed`） | 永久 | `unsupported` |
 | 其他 4xx／5xx | `ErrBootMediaRejected`，detail 是 BMC 的訊息 | 依狀態碼 | — |
 | 連不上、逾時、忙碌到 context 結束 | `ErrBMCUnreachable` | 暫時 | `unreachable` |
 

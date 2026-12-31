@@ -52,7 +52,7 @@ type session struct {
 // newHTTPClient builds the client for BMC traffic. Certificate verification is disabled on
 // purpose: BMCs ship self-signed certificates for their own IPs, and swallow has no trust anchor
 // for them. The exposure is limited to the BMC network the provisioner already uses, and the
-// credential is the provisioner's BMC account, not a swallow secret.
+// credential is a BMC account the provisioner holds or a user gave for one call, not a swallow secret.
 func newHTTPClient() *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
@@ -319,15 +319,17 @@ func extractMessage(data []byte) redfishMessage {
 	return picked
 }
 
-// rejectedAccount is the explanation of a 401: the BMC refused the credential itself.
-const rejectedAccount = "The BMC rejected the provisioner's BMC account for Redfish."
+// rejectedAccount is the explanation of a 401: the BMC refused the credential itself. It does not say
+// whose account it was, because the adapter does not know: a Server's comes from its provisioner, a
+// Boot ISO mount's from the user.
+const rejectedAccount = "The BMC rejected the account for Redfish."
 
 // classify maps a transport or status failure onto the domain sentinels, keeping the BMC's own
 // words as the detail for the user and the failed request as the operation:
 //
 //   - not reached, or busy until ctx ended: ErrBMCUnreachable, transient;
 //   - 401: ErrBMCUnreachable, permanent — the account itself was rejected;
-//   - 403: ErrRedfishUnsupported, permanent — the account works but the BMC refuses this request
+//   - 403: ErrBootMediaUnsupported, permanent — the account works but the BMC refuses this request
 //     (a privilege or a license it lacks), so the refused request and the BMC's message are kept;
 //   - any other answer: ErrBootMediaRejected, with the status's own permanence.
 func classify(err error) error {
@@ -339,7 +341,7 @@ func classify(err error) error {
 	case errors.As(err, &status) && status.Status == http.StatusUnauthorized:
 		return &controllerError{sentinel: serverdomain.ErrBMCUnreachable, detail: rejectedAccount, operation: status.operation(), permanent: true}
 	case errors.As(err, &status) && status.Status == http.StatusForbidden:
-		return &controllerError{sentinel: serverdomain.ErrRedfishUnsupported, detail: status.refusal(), operation: status.operation(), permanent: true}
+		return &controllerError{sentinel: serverdomain.ErrBootMediaUnsupported, detail: status.refusal(), operation: status.operation(), permanent: true}
 	case errors.As(err, &status):
 		return &controllerError{sentinel: serverdomain.ErrBootMediaRejected, detail: status.Error(), operation: status.operation(), permanent: status.permanent()}
 	default:

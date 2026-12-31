@@ -27,6 +27,7 @@ func observationPasses(
 	inventory *provisioningapp.InventorySweepUseCase,
 	membership *platformapp.MembershipSyncUseCase,
 	bootMedia *serverapp.BootMediaUseCase,
+	mounts *serverapp.BootISOMountAdoption,
 ) []convergence.Periodic {
 	return []convergence.Periodic{
 		{Name: "reconcile", Interval: cfg.ReconcileInterval, Run: func(ctx context.Context) error {
@@ -46,6 +47,13 @@ func observationPasses(
 		// probed on the next pass, a few BMCs in parallel, failures logged per Server.
 		{Name: "redfish-capability-sweep", Interval: cfg.RedfishProbeInterval, Run: func(ctx context.Context) error {
 			_, err := bootMedia.ProbeStale(ctx, cfg.RedfishProbeMaxAge, 4)
+			return err
+		}},
+		// Recognizes the Servers a Boot ISO mount booted, for Integrations without automatic inspection
+		// and so the dashboard shows them soon. It is not part of the sweep above, which can probe a
+		// Server before the provisioner knows its BMC and then leaves it alone for a day.
+		{Name: "boot-iso-mount-adoption", Interval: cfg.ReconcileInterval, Run: func(ctx context.Context) error {
+			_, err := mounts.AdoptAll(ctx)
 			return err
 		}},
 	}

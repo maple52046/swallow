@@ -22,7 +22,8 @@ machine's console) and hand off to that provisioner's MAAS rack
 configuration on UEFI) ([decision 047](../../../../../docs/decisions/047-redfish-boot-media.md) (redfish boot media),
 decision 047). A Server's Boot
 Media mounts one of them through its BMC or its hypervisor
-([server-detail-actions.md](server-detail-actions.md#boot-media)).
+([server-detail-actions.md](server-detail-actions.md#boot-media)). A machine that is not a Server yet
+can be booted from one by giving its BMC address and account ([Mounts](#mounts)).
 
 ## Related Glossary Terms
 
@@ -40,6 +41,8 @@ POST   /api/v1/provisioning/boot-isos
 GET    /api/v1/provisioning/boot-isos/{id}
 POST   /api/v1/provisioning/boot-isos/{id}/rebuild
 DELETE /api/v1/provisioning/boot-isos/{id}
+GET    /api/v1/provisioning/boot-isos/{id}/mounts
+POST   /api/v1/provisioning/boot-isos/{id}/mounts
 GET    /boot-media/ipxe/{id}/swallow-ipxe.iso
 ```
 
@@ -156,15 +159,116 @@ record unchanged. Rebuilds run one at a time per API process.
 
 `DELETE /api/v1/provisioning/boot-isos/{id}` removes the record and its file, `204 No Content`.
 It is refused with `409` while any Server has Boot Media enabled with it; disable Boot Media on
-those Servers or switch them to another Boot ISO first.
+those Servers or switch them to another Boot ISO first. It is also refused while one of its
+[mounts](#mounts) is running, or was applied in the last 24 hours and has no Server yet, because the
+machine still boots from the file.
+
+## Mounts
+
+A mount puts a Boot ISO on the BMC of a machine that is **not a Server yet**, so that it boots into
+the provisioner's enrollment on a network whose DHCP is not the provisioner's. A Server uses its Boot
+Media instead. swallow does not know the machine's BMC, so the request carries it.
+
+`POST /api/v1/provisioning/boot-isos/{id}/mounts`
+
+```json
+{ "bmcAddress": "10.140.168.231", "username": "admin", "password": "…", "restartRunning": false }
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `bmcAddress` | Yes | A host, `host:port`, or `https://host[:port]`. The Redfish service is always reached over HTTPS. |
+| `username`, `password` | Yes | A BMC account that may use virtual media, boot settings, and power. It is kept in the API process's memory until the mount ends, and is never stored, logged, or returned. |
+| `restartRunning` | No | Restart a machine that is not off. Default `false`: such a machine fails with `host_running` and is not changed. |
+
+One request takes one BMC; a client mounts on several with several requests. The response is
+`202 Accepted` with the mount, which continues in the background:
+
+```json
+{
+  "id": "0d6c…",
+  "isoId": "6b3f0c1e-4f7a-4f53-9d2a-2a7f1d0c9e11",
+  "bmcAddress": "10.140.168.231",
+  "status": "running",
+  "phase": "settling",
+  "phaseStartedAt": "2027-01-02T02:01:10Z",
+  "phaseEndsAt": "2027-01-02T02:04:10Z",
+  "error": null,
+  "startedAt": "2027-01-02T02:00:05Z",
+  "appliedAt": null,
+  "finishedAt": null,
+  "requestedBy": "admin",
+  "serverId": null
+}
+```
+
+`phase` is, in order:
+
+1. `probing` — checks that the BMC supports Boot Media, which machine it belongs to, and whether that
+   machine is off. Nothing is changed until this has passed.
+2. `mounting`, `settling` — mounts the ISO and waits three minutes to see that the BMC keeps it; both
+   are skipped when the BMC already holds this ISO. `phaseEndsAt` is set only while `settling`.
+3. `directing`, `verifying` — directs the next boots at the virtual CD and reads both back. `appliedAt`
+   is set when this has passed.
+4. `restarting` — powers the machine on, or restarts it when it was not off, then checks after
+   45 seconds that the BMC still holds the ISO and mounts it again if not.
+
+`status` is `running`, `succeeded`, or `failed`. `succeeded` means that the ISO is mounted and the BMC
+accepted the power-on; it does not mean that the machine has enrolled. A failed mount has an `error`:
+
+| `error.code` | Meaning |
+| --- | --- |
+| `bmc_unreachable` | The BMC's Redfish service did not answer, stayed busy, or rejected the account; or the mount did not finish within nine minutes. |
+| `boot_media_unsupported` | The BMC has no virtual CD or boot direction swallow can use, or refused a needed request with `403 Forbidden`. |
+| `boot_media_rejected` | The BMC refused the ISO, the boot direction, or the restart. |
+| `host_running` | The machine is not off, and `restartRunning` was not set. |
+| `server_exists` | The machine is already a Server; use that Server's Boot Media. |
+| `interrupted` | The API process stopped during the mount. |
+| `internal_error` | swallow could not complete the mount. |
+
+`host_running` and `server_exists` are decided before anything is changed on the BMC. Mounting again is
+safe: a step whose result already holds is not repeated. A mount is not resumed after the API process
+stops, because the account is gone; one whose process ended without recording it reads as `interrupted`
+once it is ten minutes old.
+
+`GET /api/v1/provisioning/boot-isos/{id}/mounts` returns `200 OK` with `{ "items": [ … ] }`, the
+Boot ISO's mounts of the last 24 hours, newest first. Clients poll it every few seconds while a mount
+runs. Records are removed after 24 hours.
+
+### Recognizing the Server
+
+When the machine appears as a Server, swallow matches it to the mount, sets `serverId`, and enables the
+Server's Boot Media with the same Boot ISO (`lastAppliedBy` `enrollment`), so that its hardware
+inspection and OS deployments apply the ISO again. The candidates are the mounts applied in the last
+24 hours, whatever their `status`, that have no `serverId`, on a Boot ISO of the Server's own
+provisioner Integration. The Server must be present and first observed after the mount started.
+
+| Hardware UUID | BMC address | Matched |
+| --- | --- | --- |
+| The same | Any | Yes |
+| Missing on either side | The same host | Yes |
+| Different | Any | No |
+| Missing on either side | Different, or unknown | No |
+
+UUIDs are compared without regard to case, dashes, or the byte order of their first three fields. The
+BMC address is the one in the Server's Power Configuration, compared without its port. When several
+mounts match, the one applied last is used and all of them get the `serverId`.
+
+A Server that already has a Boot Media setting, a disabled one included, keeps it; only `serverId` is
+set. Enabling this way does not contact the BMC. From then on swallow uses the BMC account the
+provisioner holds, not the one given for the mount.
+
+Matching happens before `ensure-boot-media` of an `inspect-hardware` Workflow reads the Server's Boot
+Media, so the first automatic inspection already applies the ISO, and periodically (every 30 seconds by
+default).
 
 ## Errors
 
 | Status | Code | When |
 | --- | --- | --- |
-| 400 | `validation_error` | Missing or invalid `name`, `integrationId`, or `rackAddress`, or a body that is not valid JSON; the Integration (including the list's `integrationId`) is not a provisioner; on rebuild, the stored `rackAddress` is refused by the current rules. |
+| 400 | `validation_error` | Missing or invalid `name`, `integrationId`, or `rackAddress`, or a body that is not valid JSON; the Integration (including the list's `integrationId`) is not a provisioner; on rebuild, the stored `rackAddress` is refused by the current rules; on a mount, `bmcAddress` is not one of its forms, or `username` or `password` is missing. |
 | 404 | `not_found` | The Boot ISO, or the `integrationId` (or the list's `siteId`), does not exist. |
-| 409 | `conflict` | The name is taken for that Integration; the builder is unavailable on build or rebuild (the message says why); the Boot ISO is in use (delete). |
+| 409 | `conflict` | The name is taken for that Integration; the builder is unavailable on build or rebuild (the message says why); the Boot ISO is in use, by a Server or by a mount (delete); on a mount, the Boot ISO is not served (its file is missing or there is no Boot Media base URL), a mount is already running on the BMC, the BMC belongs to an existing Server, or 32 mounts are already running. |
 | 500 | `internal_error` | Building failed; the message carries the packaging tool's summary. A build stores nothing; a rebuild keeps the previous file and record. |
 
 ## Compatibility Notes
@@ -174,3 +278,6 @@ fixed route `/boot-media/ipxe/swallow-ipxe.iso`, which are removed. 2026-10-13
 (decision 047): additive
 `uefiChainUrl`, `grubConfig`, `rebuiltAt`, `rebuiltBy`, and the rebuild route; ISOs built earlier
 keep working on BIOS and need a rebuild to boot UEFI firmware through MAAS's UEFI path.
+
+Added 2027-01-01 (decision 047): the mount routes. Deleting a Boot ISO is also refused for a mount that
+is running or has no Server yet.

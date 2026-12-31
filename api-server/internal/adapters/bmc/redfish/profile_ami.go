@@ -100,7 +100,7 @@ func (c *Controller) amiEnableRemoteMedia(ctx context.Context, s *session, found
 		target = oemActionTarget(found.manager.Actions, "#AMIVirtualMedia.EnableRMedia")
 	}
 	if target == "" {
-		return false, &controllerError{sentinel: serverdomain.ErrRedfishUnsupported, detail: "The BMC's remote media service is disabled and it offers no action to enable it.", operation: "enable remote media", permanent: true}
+		return false, &controllerError{sentinel: serverdomain.ErrBootMediaUnsupported, detail: "The BMC's remote media service is disabled and it offers no action to enable it.", operation: "enable remote media", permanent: true}
 	}
 	if _, err := s.do(ctx, http.MethodPost, target, map[string]string{"RMediaState": "Enable"}, nil); err != nil {
 		return false, classify(err)

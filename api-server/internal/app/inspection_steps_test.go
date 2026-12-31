@@ -378,7 +378,7 @@ func TestEnsureBootMediaResolvesLive(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ensurer := &fakeEnsurer{err: tc.ensureErr}
 			executor := platformWorkflowStepExecutor{
-				bootMedia: ensurer, bootISOs: plannerISOs{},
+				bootMedia: ensurer, bootISOs: plannerISOs{}, bootISOMounts: &fakeRecognizer{},
 				servers: bootMediaServers{servers: map[string]*serverdomain.Server{"srv": {ID: "srv", BootMedia: tc.setting}}},
 			}
 			result := executor.Execute(context.Background(), live)
@@ -396,4 +396,51 @@ func TestEnsureBootMediaResolvesLive(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The inspection's ensure-boot-media Task recognizes a Server that a Boot ISO mount booted before it
+// reads Boot Media, so the first inspection already applies the ISO. When that cannot be decided it
+// fails retryably instead of taking Boot Media as off. An OS deployment's Task does not recognize:
+// its Boot ISO was frozen when the deployment was accepted.
+func TestEnsureBootMediaRecognizesABootISOMount(t *testing.T) {
+	task := func(parameters map[string]any) temporalworkflow.StepExecutionInput {
+		return temporalworkflow.StepExecutionInput{Step: workflowdomain.Task{
+			ID: "ensure-boot-media-srv", Kind: ensureBootMediaTaskKind,
+			Targets: []workflowdomain.ResourceReference{{Kind: "server", ID: "srv"}}, Parameters: parameters,
+		}}
+	}
+	live := task(map[string]any{resolveBootMediaLiveParameter: true})
+	build := func(recognizer *fakeRecognizer) (platformWorkflowStepExecutor, *fakeEnsurer, *serverdomain.Server) {
+		server, ensurer := &serverdomain.Server{ID: "srv"}, &fakeEnsurer{}
+		return platformWorkflowStepExecutor{
+			bootMedia: ensurer, bootISOs: plannerISOs{}, bootISOMounts: recognizer,
+			servers: bootMediaServers{servers: map[string]*serverdomain.Server{"srv": server}},
+		}, ensurer, server
+	}
+
+	t.Run("recognized", func(t *testing.T) {
+		recognizer := &fakeRecognizer{}
+		executor, ensurer, server := build(recognizer)
+		recognizer.onAdopt = func(string) { server.BootMedia = &serverdomain.BootMediaSetting{Enabled: true, ISOID: "iso-a"} }
+		if result := executor.Execute(context.Background(), live); result.Status != workflowdomain.TaskSucceeded || ensurer.isoID != "iso-a" {
+			t.Errorf("result = %+v with ISO %q, want the mount's ISO ensured", result, ensurer.isoID)
+		}
+	})
+	t.Run("undecided", func(t *testing.T) {
+		executor, ensurer, _ := build(&fakeRecognizer{err: serverdomain.ErrBMCConnectionUnavailable})
+		result := executor.Execute(context.Background(), live)
+		if result.Status != workflowdomain.TaskFailed || result.Error == nil || result.Error.Code != "boot_media_ensure_failed" || !result.Error.Retryable {
+			t.Errorf("result = %+v, want retryable boot_media_ensure_failed", result)
+		}
+		if ensurer.serverID != "" {
+			t.Error("Boot Media was ensured although the mount was undecided")
+		}
+	})
+	t.Run("OS deployment", func(t *testing.T) {
+		recognizer := &fakeRecognizer{}
+		executor, _, _ := build(recognizer)
+		if result := executor.Execute(context.Background(), task(map[string]any{ensureISOIDParameter: "iso-a"})); result.Status != workflowdomain.TaskSucceeded || recognizer.calls != 0 {
+			t.Errorf("result = %+v after %d recognitions, want success without any", result, recognizer.calls)
+		}
+	})
 }

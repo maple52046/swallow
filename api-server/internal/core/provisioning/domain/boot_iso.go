@@ -90,10 +90,13 @@ type BootISOBuilder interface {
 	URL(id string) string
 }
 
-// BootISOUsage counts the Servers whose enabled Boot Media uses a Boot ISO; a Boot ISO in use
-// cannot be deleted.
+// BootISOUsage counts what still boots a Boot ISO; a Boot ISO in use cannot be deleted.
 type BootISOUsage interface {
+	// CountEnabledUsing counts the Servers whose enabled Boot Media uses it.
 	CountEnabledUsing(ctx context.Context, isoID string) (int, error)
+	// CountMountsHolding counts the machines booted from it that are not Servers yet: a mount on
+	// their BMC is running, or was applied within the time in which the machine can still enroll.
+	CountMountsHolding(ctx context.Context, isoID string) (int, error)
 }
 
 var (
@@ -103,7 +106,8 @@ var (
 	ErrBootISONameTaken = errors.New("a boot ISO with this name already exists for the integration")
 	// ErrInvalidBootISO marks invalid build input (name, rack address).
 	ErrInvalidBootISO = errors.New("invalid boot ISO")
-	// ErrBootISOInUse means a Server's enabled Boot Media uses the Boot ISO.
+	// ErrBootISOInUse means a Server's enabled Boot Media, or a machine being enrolled, uses the
+	// Boot ISO.
 	ErrBootISOInUse = errors.New("boot ISO is in use")
 	// ErrBootISOBuilderUnavailable means this installation cannot build Boot ISOs.
 	ErrBootISOBuilderUnavailable = errors.New("boot ISOs cannot be built on this installation")

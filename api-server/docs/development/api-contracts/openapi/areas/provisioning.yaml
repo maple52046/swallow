@@ -1374,7 +1374,90 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: '`conflict`: a Server has Boot Media enabled with this Boot ISO.'
+          description: >-
+            `conflict`: a Server has Boot Media enabled with this Boot ISO, or one of its mounts is
+            running or was applied and has no Server yet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/provisioning/boot-isos/{id}/mounts:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The Boot ISO's opaque id.
+        schema:
+          type: string
+    get:
+      tags: [provisioning]
+      operationId: listBootIsoMounts
+      summary: List the Boot ISO's mounts of the last 24 hours, newest first.
+      description: Requires role `admin`. Clients poll it for progress. No credential is returned.
+      responses:
+        '200':
+          description: The mounts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BootIsoMountList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: '`not_found`: the Boot ISO does not exist.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [provisioning]
+      operationId: mountBootIso
+      summary: Mount the Boot ISO on a machine's BMC over Redfish and boot the machine from it.
+      description: >-
+        Requires role `admin`. For a machine that is not a Server yet. Accepts one BMC and continues
+        in the background; follow it with the list. The BMC account is used in memory for this mount
+        only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BootIsoMountRequest'
+      responses:
+        '202':
+          description: The accepted mount, running.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BootIsoMount'
+        '400':
+          description: >-
+            `validation_error`: the body is not valid JSON, `bmcAddress` is not a host, `host:port`,
+            or `https://host[:port]`, or `username` or `password` is missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: '`not_found`: the Boot ISO does not exist.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: >-
+            `conflict`: the Boot ISO is not served; a mount is already running on the BMC; the BMC
+            belongs to an existing Server; or 32 mounts are already running.
           content:
             application/json:
               schema:
@@ -2712,6 +2795,108 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BootIso'
+    BootIsoMountRequest:
+      type: object
+      required:
+        - bmcAddress
+        - username
+        - password
+      properties:
+        bmcAddress:
+          type: string
+          description: The BMC as a host, `host:port`, or `https://host[:port]`.
+        username:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+          description: Used in memory for this mount; never stored, logged, or returned.
+        restartRunning:
+          type: boolean
+          description: Restart a machine that is not off instead of failing with `host_running`; default false.
+    BootIsoMountList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BootIsoMount'
+    BootIsoMount:
+      type: object
+      description: One mount of a Boot ISO on the BMC of a machine that was not a Server when it started.
+      required:
+        - id
+        - isoId
+        - bmcAddress
+        - status
+        - phase
+        - phaseStartedAt
+        - phaseEndsAt
+        - error
+        - startedAt
+        - appliedAt
+        - finishedAt
+        - serverId
+      properties:
+        id:
+          type: string
+        isoId:
+          type: string
+        bmcAddress:
+          type: string
+          description: The normalized BMC address, `host` or `host:port`.
+        status:
+          type: string
+          enum: [running, succeeded, failed]
+        phase:
+          type: string
+          enum: [probing, mounting, settling, directing, verifying, restarting]
+          description: The step running now, or the last one a finished mount reached.
+        phaseStartedAt:
+          $ref: '#/components/schemas/Timestamp'
+        phaseEndsAt:
+          nullable: true
+          description: Set only while `settling`.
+          allOf:
+            - $ref: '#/components/schemas/Timestamp'
+        error:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/BootIsoMountError'
+        startedAt:
+          $ref: '#/components/schemas/Timestamp'
+        appliedAt:
+          nullable: true
+          description: When the BMC confirmed the ISO and the boot direction; `null` before that.
+          allOf:
+            - $ref: '#/components/schemas/Timestamp'
+        finishedAt:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Timestamp'
+        requestedBy:
+          type: string
+          description: The username that asked for it; omitted when unknown.
+        serverId:
+          type: string
+          nullable: true
+          description: The Server the machine became; `null` until it is recognized.
+    BootIsoMountError:
+      type: object
+      description: Why a mount failed.
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          enum: [bmc_unreachable, boot_media_unsupported, boot_media_rejected, host_running, server_exists, interrupted, internal_error]
+        message:
+          type: string
+          description: For people, with the BMC's own explanation when it gave one.
     BootIsoCreateRequest:
       type: object
       required:

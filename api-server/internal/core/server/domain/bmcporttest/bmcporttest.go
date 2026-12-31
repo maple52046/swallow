@@ -49,7 +49,7 @@ const ForbiddenMessage = "Not licensed to perform this request"
 type Fixture func(t *testing.T, scenario Scenario) (domain.RedfishController, domain.BMCEndpoint)
 
 // sentinels are the errors a RedfishController failure must wrap exactly one of.
-var sentinels = []error{domain.ErrBMCUnreachable, domain.ErrRedfishUnsupported, domain.ErrBootMediaRejected}
+var sentinels = []error{domain.ErrBMCUnreachable, domain.ErrBootMediaUnsupported, domain.ErrBootMediaRejected}
 
 // Run checks the port's contract against the fake BMC fixture builds, mounting isoURL.
 func Run(t *testing.T, fixture Fixture, isoURL string) {
@@ -103,6 +103,25 @@ func Run(t *testing.T, fixture Fixture, isoURL string) {
 		}
 	})
 
+	t.Run("reading the host changes nothing", func(t *testing.T) {
+		controller, endpoint := fixture(t, Usable)
+		ctx := testContext(t)
+		before, err := controller.ReadBootMedia(ctx, endpoint, isoURL)
+		if err != nil {
+			t.Fatalf("ReadBootMedia error = %v", err)
+		}
+		first, err := controller.ReadHost(ctx, endpoint)
+		if err != nil {
+			t.Fatalf("ReadHost error = %v", err)
+		}
+		if again, err := controller.ReadHost(ctx, endpoint); err != nil || again != first {
+			t.Errorf("second ReadHost = %+v, %v; want %+v", again, err, first)
+		}
+		if after, err := controller.ReadBootMedia(ctx, endpoint, isoURL); err != nil || after != before {
+			t.Errorf("ReadBootMedia after ReadHost = %+v, %v; want %+v", after, err, before)
+		}
+	})
+
 	t.Run("rejected account is unreachable", func(t *testing.T) {
 		controller, endpoint := fixture(t, RejectedAccount)
 		capability := probe(t, controller, endpoint)
@@ -111,6 +130,8 @@ func Run(t *testing.T, fixture Fixture, isoURL string) {
 		}
 		noLeak(t, endpoint, capability.Reason)
 		_, _, err := controller.ApplyBootMedia(testContext(t), endpoint, isoURL)
+		wantFailure(t, endpoint, err, domain.ErrBMCUnreachable)
+		_, err = controller.ReadHost(testContext(t), endpoint)
 		wantFailure(t, endpoint, err, domain.ErrBMCUnreachable)
 	})
 
@@ -122,7 +143,7 @@ func Run(t *testing.T, fixture Fixture, isoURL string) {
 		}
 		noLeak(t, endpoint, capability.Reason)
 		_, _, err := controller.ApplyBootMedia(testContext(t), endpoint, isoURL)
-		wantFailure(t, endpoint, err, domain.ErrRedfishUnsupported)
+		wantFailure(t, endpoint, err, domain.ErrBootMediaUnsupported)
 		if err != nil && !strings.Contains(err.Error(), ForbiddenMessage) {
 			t.Errorf("ApplyBootMedia error = %v, want the BMC's message %q", err, ForbiddenMessage)
 		}
@@ -135,7 +156,9 @@ func Run(t *testing.T, fixture Fixture, isoURL string) {
 			t.Errorf("Probe = %+v, want unsupported without virtual media", capability)
 		}
 		_, _, err := controller.ApplyBootMedia(testContext(t), endpoint, isoURL)
-		wantFailure(t, endpoint, err, domain.ErrRedfishUnsupported)
+		wantFailure(t, endpoint, err, domain.ErrBootMediaUnsupported)
+		_, err = controller.ReadHost(testContext(t), endpoint)
+		wantFailure(t, endpoint, err, domain.ErrBootMediaUnsupported)
 	})
 
 	t.Run("busy BMC is retried", func(t *testing.T) {

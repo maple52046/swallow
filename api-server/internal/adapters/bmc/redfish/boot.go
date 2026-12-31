@@ -165,7 +165,7 @@ func (d *discovered) overrideTargetsCD() bool {
 // the mode applied.
 func (c *Controller) setOverride(ctx context.Context, s *session, found *discovered) (string, error) {
 	if found.direction == nil {
-		return "", &controllerError{sentinel: serverdomain.ErrRedfishUnsupported, detail: found.profile.noDirection, operation: "direct the boot to the virtual CD", permanent: true}
+		return "", &controllerError{sentinel: serverdomain.ErrBootMediaUnsupported, detail: found.profile.noDirection, operation: "direct the boot to the virtual CD", permanent: true}
 	}
 	return found.direction.direct(ctx, c, s, found)
 }

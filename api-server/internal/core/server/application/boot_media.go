@@ -304,7 +304,7 @@ type BootMediaChange struct {
 // Errors: ErrServerNotFound, ErrBootISORequired, ErrBootISOUnknown, ErrBootISOWrongIntegration,
 // ErrBootMediaApplying, the Server Lock errors, a *HypervisorError, and a *BootMediaError wrapping
 // ErrBootMediaNotConfigured, ErrNoBMC, ErrNoHypervisor, ErrBMCCredentialUnavailable,
-// ErrBMCUnreachable, ErrRedfishUnsupported, or ErrBootMediaRejected.
+// ErrBMCUnreachable, ErrBootMediaUnsupported, or ErrBootMediaRejected.
 func (uc *BootMediaUseCase) SetEnabled(ctx context.Context, serverID string, enabled bool, isoID string) (*BootMediaChange, error) {
 	server, err := uc.servers.FindByID(ctx, serverID)
 	if err != nil {
@@ -389,7 +389,7 @@ func (uc *BootMediaUseCase) SetEnabled(ctx context.Context, serverID string, ena
 func (uc *BootMediaUseCase) enableRedfish(ctx context.Context, server *serverdomain.Server, previous *serverdomain.BootMediaSetting,
 	capability *serverdomain.RedfishCapability, image *serverdomain.BootISOImage, unserved error) (string, error) {
 	if capability.Support != serverdomain.RedfishSupported {
-		sentinel := serverdomain.ErrRedfishUnsupported
+		sentinel := serverdomain.ErrBootMediaUnsupported
 		switch capability.Support {
 		case serverdomain.RedfishNoBMC:
 			sentinel = serverdomain.ErrNoBMC
@@ -885,7 +885,7 @@ func (uc *BootMediaUseCase) explain(server *serverdomain.Server, err error) erro
 	}
 	for _, sentinel := range []error{
 		serverdomain.ErrBootMediaNotConfigured, serverdomain.ErrNoBMC, serverdomain.ErrNoHypervisor, serverdomain.ErrBMCCredentialUnavailable,
-		serverdomain.ErrBMCUnreachable, serverdomain.ErrRedfishUnsupported, serverdomain.ErrBootMediaRejected,
+		serverdomain.ErrBMCUnreachable, serverdomain.ErrBootMediaUnsupported, serverdomain.ErrBootMediaRejected,
 	} {
 		if errors.Is(err, sentinel) {
 			detail := ""

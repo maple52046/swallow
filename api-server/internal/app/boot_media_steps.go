@@ -52,6 +52,11 @@ const (
 	ensureISOURLParameter = "isoUrl"
 )
 
+// bootISOMountRecognizer is the slice of the Boot ISO mount adoption the internal executor needs.
+type bootISOMountRecognizer interface {
+	Adopt(ctx context.Context, serverID string) (bool, error)
+}
+
 // bootMediaBootRecoverer is the slice of the Boot Media use case the provision-os observer uses
 // to recover a deployment boot that missed the ISO.
 type bootMediaBootRecoverer interface {
@@ -136,7 +141,10 @@ func awaitingNetworkBoot(progress deploymentProgress) bool {
 // An OS deployment's Task carries the Boot ISO URL frozen at acceptance. An inspect-hardware
 // Task instead resolves the Server's Boot Media when it runs (resolveBootMediaLiveParameter), so
 // a user who enables Boot Media after an inspection stopped for attention gets it applied by
-// the retry; with Boot Media disabled that Task succeeds without touching the BMC.
+// the retry; with Boot Media disabled that Task succeeds without touching the BMC. Before reading
+// it, that Task recognizes a Server that a Boot ISO mount booted, which enables its Boot Media: the
+// commission that follows restarts the machine, and it is the first moment the provisioner's BMC
+// address is sure to be known. A failure to decide is retryable, never taken as disabled.
 func (e platformWorkflowStepExecutor) ensureBootMedia(ctx context.Context, input temporalworkflow.StepExecutionInput) temporalworkflow.StepExecutionResult {
 	if e.bootMedia == nil {
 		return internalStepFailed("boot_media_unavailable", "Boot Media is unavailable in this worker.", false)
@@ -150,6 +158,12 @@ func (e platformWorkflowStepExecutor) ensureBootMedia(ctx context.Context, input
 	}
 	live, _ := input.Step.Parameters[resolveBootMediaLiveParameter].(bool)
 	if live {
+		if e.bootISOMounts == nil {
+			return internalStepFailed("boot_media_unavailable", "Boot Media is unavailable in this worker.", false)
+		}
+		if _, err := e.bootISOMounts.Adopt(ctx, serverID); err != nil {
+			return withDiagnostic(internalStepFailed("boot_media_ensure_failed", err.Error(), true), bootMediaDiagnostic(serverID, err))
+		}
 		resolved, enabled, failure := e.liveBootMediaISO(ctx, serverID)
 		if failure != nil {
 			return *failure
@@ -186,7 +200,7 @@ func bootMediaDiagnostic(serverID string, err error) *workflowdomain.TaskDiagnos
 	permanent := failure != nil && failure.Permanent
 	class := workflowdomain.FailureUnknown
 	switch {
-	case permanent, errors.Is(err, serverdomain.ErrRedfishUnsupported), errors.Is(err, serverdomain.ErrNoBMC),
+	case permanent, errors.Is(err, serverdomain.ErrBootMediaUnsupported), errors.Is(err, serverdomain.ErrNoBMC),
 		errors.Is(err, serverdomain.ErrBMCCredentialUnavailable), errors.Is(err, serverdomain.ErrNoHypervisor):
 		class = workflowdomain.FailurePermanent
 	case errors.Is(err, serverdomain.ErrBMCUnreachable), errors.Is(err, serverdomain.ErrBMCConnectionUnavailable),
@@ -202,7 +216,7 @@ func bootMediaDiagnostic(serverID string, err error) *workflowdomain.TaskDiagnos
 	switch {
 	case errors.Is(err, serverdomain.ErrBMCUnreachable) && permanent:
 		diagnostic.Remediation = "Correct the BMC account in the Server's power settings, then retry this Task."
-	case errors.Is(err, serverdomain.ErrRedfishUnsupported):
+	case errors.Is(err, serverdomain.ErrBootMediaUnsupported):
 		diagnostic.Remediation = "Enable or license the BMC function the cause names, or turn Boot Media off for the Server, then retry this Task."
 	case errors.Is(err, serverdomain.ErrBMCCredentialUnavailable):
 		diagnostic.Remediation = "Give the Server's provisioner Integration a credential with administrator rights, so it can read the BMC connection, then retry this Task."

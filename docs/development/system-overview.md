@@ -79,7 +79,8 @@ flowchart LR
 ```
 
 - **api**：HTTP API；Workflow 只寫入 intent 與命令，不連 Temporal。不執行任何背景迴圈；按需的即時讀取（例如 refresh
-  一台 Server）在 request 內完成。Server 的 SSE：每個 api process 以 store 的 change feed 監看 Server 紀錄（從啟動的
+  一台 Server）在 request 內完成。唯一在 request 結束後繼續的工作是 Boot ISO mount（最長九分鐘，帳密只在記憶體，process
+  停止就中斷；[server-enrollment-and-boot-media.md](server-enrollment-and-boot-media.md) §1.1）。Server 的 SSE：每個 api process 以 store 的 change feed 監看 Server 紀錄（從啟動的
   當下開始，不存位置），讀出變更後的 Server 交給 process 內的 event broker 發送，所以 worker 與 executor 的寫入也會
   即時出現（relay 在 `internal/core/server/application/event_relay.go`）；只改觀察時間戳的寫入不送出。Prometheus 與
   discovery 只在查詢時讀取。
@@ -110,6 +111,7 @@ flowchart LR
   | `inventory-sweep` | 更新 GPU 與附屬硬體的 inventory | 15 分鐘（`inventoryInterval`） |
   | `membership-sync` | 讀 Platform 的 runtime API（Kubernetes、slurmrestd），寫入 membership | 30 秒（`reconcileInterval`） |
   | `redfish-capability-sweep` | 探測 Redfish capability 未知或超過 24 小時的 BMC | 10 分鐘（`redfishProbeInterval`） |
+  | `boot-iso-mount-adoption` | 把新出現的 Server 對應到讓它開機的 Boot ISO mount，並啟用它的 Boot Media；沒有待對應的 mount 時不做事 | 30 秒（`reconcileInterval`） |
 - **ansible-executor**：task queue `swallow-ansible` 的 activity worker，以 ansible-runner 執行 playbook，把即時事件寫進
   `ansible_task_events`；結果類完成行為（例如記錄 Kubernetes credential）只在這個 process 執行。它也每 24 小時刪除
   超過 retention（預設 30 天，`jobArtifactRetention`）的 job artifact 與它們的即時事件；不取 lease，因為每台主機清的是
@@ -190,7 +192,8 @@ collection 可能由多個 process 寫入，但每個欄位只有一個寫入者
 | access | `pool_memberships`、`pool_access_policies`、`access_settings`、`access_audit` | Pool Membership 與 sudo 覆寫、Pool 的 Sudo Policy 預設值、access settings、存取變更的稽核（保留一年） | api |
 | access | `posix_ids`、`directory_status` | POSIX ID 的計數與起點、群組的 `gidNumber` 分配；Directory controller 的狀態 | api（User 的 uid）；worker（群組的 gid、狀態） |
 | site | `sites`、`integrations` | Site；provider 的 Integration 與封存的 credential | api；worker（reconcile 記錄同步狀態）；ansible-executor 在部署完成時建立 Platform 的 Integration |
-| server | `servers` | Server 的投影、spec 與 conditions、Platform Claim、deployment 結果、membership | api（spec 寫入、按需 refresh）；worker（reconcile、inventory、membership 的 pass，Server controller、deployment 投影）；ansible-executor（membership） |
+| server | `servers` | Server 的投影、spec 與 conditions、Platform Claim、deployment 結果、membership、Boot Media | api（spec 寫入、按需 refresh、Boot Media）；worker（reconcile、inventory、membership 的 pass，Server controller、deployment 投影、Boot Media 的套用結果與自動啟用）；ansible-executor（membership） |
+| server | `boot_iso_mounts` | 對還不是 Server 的機器掛載 Boot ISO 的進度、結果與它成為的 Server（TTL 24 小時，不含 BMC 帳密） | api（受理與進度）；worker（對應到的 Server） |
 | provisioning | `deployment_templates`、`os_image_metadata`、`boot_isos` | Deployment Template、OS Image metadata、Boot ISO | api |
 | provisioning | `os_image_verifications`、`provisioning_tasks` | OS Image 的驗證證據、release 後的網路清理 | worker；api（刪除、重試） |
 | provisioning | `os_image_uploads` | OS Image 上傳的意圖：只用一次、未使用時以 TTL 過期，不含 artifact | api |

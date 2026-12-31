@@ -242,9 +242,16 @@ func assembleWorker(cfg config.APIConfig, modules composedModules, mongoClient *
 	bootISOs := newBootISOCatalog(bootISORepo,
 		genfsimg.NewGenfsimgBuilder(cfg.BootMedia.Dir, cfg.BootMedia.IPXEDir, cfg.BootMedia.BaseURL),
 		cfg.BootMedia.BaseURL)
+	bootMediaEndpoints := newBootMediaEndpointSource(providers, servers)
 	bootMedia := serverapp.NewBootMediaUseCase(servers, servers, protection,
-		newBootMediaEndpointSource(providers, servers), redfish.NewController(), libvirtHosts, bootISOs)
+		bootMediaEndpoints, redfish.NewController(), libvirtHosts, bootISOs)
 	providerExecutor.bootMedia = bootMedia
+	// The API process runs Boot ISO mounts; the worker only recognizes the Servers they became.
+	bootISOMountRepo, err := serverstore.NewMongoBootISOMountRepo(db)
+	if err != nil {
+		return nil, fmt.Errorf("boot ISO mount repo init: %w", err)
+	}
+	bootISOMounts := serverapp.NewBootISOMountAdoption(bootISOMountRepo, servers, servers, bootMediaEndpoints, transactor)
 	// The observation passes read external systems into swallow's observed state and need no
 	// Workflow executor, so they start before the worker waits for Temporal and keep running if
 	// Temporal is unavailable.
@@ -291,7 +298,7 @@ func assembleWorker(cfg config.APIConfig, modules composedModules, mongoClient *
 			workflowdomain.RunnerKindInternal: platformWorkflowStepExecutor{
 				servers: servers, configurations: automationConfigurations, membership: membership,
 				finalizer: platformFinalizer, imageVerifications: osImageVerifications,
-				software: softwareAssignments, bootMedia: bootMedia, bootISOs: bootISOs, validations: validations,
+				software: softwareAssignments, bootMedia: bootMedia, bootISOs: bootISOs, bootISOMounts: bootISOMounts, validations: validations,
 				poll: 5 * time.Second,
 			},
 			workflowdomain.RunnerKindProvisioner: providerExecutor,
@@ -452,7 +459,7 @@ func assembleWorker(cfg config.APIConfig, modules composedModules, mongoClient *
 	}
 	return &workerAssembly{
 		runtime:   runtime,
-		passes:    observationPasses(cfg, reconcile, inventory, membership, bootMedia),
+		passes:    observationPasses(cfg, reconcile, inventory, membership, bootMedia, bootISOMounts),
 		execution: execution,
 	}, nil
 }
